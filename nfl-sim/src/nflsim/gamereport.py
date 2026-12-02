@@ -299,7 +299,12 @@ def build(ctx, base, cfg, game_id: str, n_sims: int = 10000, B: int = 10, boot_s
         opp_ctx.append({"team": t, "opponent": o, "off_epa": fr.get(f"{me}_off_epa"), "off_sr": fr.get(f"{me}_off_sr"),
                         "qb_epa": fr.get(f"{me}_qb_epa"), "opp_def_epa_allowed": fr.get(f"{op}_def_epa"),
                         "opp_def_sr_allowed": fr.get(f"{op}_def_sr"), "lg_epa": fr.get("lg_epa"),
-                        "lg_sr": fr.get("lg_sr")})
+                        "lg_sr": fr.get("lg_sr"),
+                        # Milestone 5 context (which of these the model uses: see notes)
+                        "qb_p_plays": fr.get(f"{me}_qb_start_prob"), "qb_status": fr.get(f"{me}_qb_status"),
+                        "inj_skill": fr.get(f"{me}_inj_skill"), "inj_ol": fr.get(f"{me}_inj_ol"),
+                        "opp_inj_rush": fr.get(f"{op}_inj_rush"), "travel_mi": fr.get(f"{me}_travel_mi"),
+                        "tz_shift_h": fr.get(f"{me}_tz_shift")})
     sched = F.load_schedule()
     ko = sched.loc[sched["game_id"] == game_id, "kickoff_utc"]
     meta = {"game_id": game_id, "home": h, "away": a, "matchup": f"{a} @ {h}",

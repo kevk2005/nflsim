@@ -36,9 +36,15 @@ def market_wp(games: pd.DataFrame) -> pd.Series:
     return pd.Series(ph / (ph + pa), index=games.index)
 
 
-def load_inputs():
+def load_inputs(features_tag: str | None = None):
+    """features_tag: use data/processed/variants/game_features_<tag>.parquet
+    (a rating variant built with `python -m nflsim.features --tag ...`)."""
     games = read_processed("games")
-    gf = read_processed("game_features")
+    if features_tag:
+        from .features import variant_path
+        gf = pd.read_parquet(variant_path(features_tag))
+    else:
+        gf = read_processed("game_features")
     drives = read_processed("drives")
     pat = read_processed("pat")
     elo = compute_elo(games)
@@ -48,16 +54,25 @@ def load_inputs():
     return games, gf, drives, pat
 
 
-def _suffix(mode: str, qb_exits: bool = True, pass_shock: float = 0.0) -> str:
+def _suffix(mode: str, qb_exits: bool = True, pass_shock: float = 0.0,
+            m5_tag: str = "", features_tag: str = "") -> str:
+    """m5_tag / features_tag: Milestone 5 test runs (empty = the defaults)."""
     return (("" if mode == "independent" else "_anchored") + ("" if qb_exits else "_noexits")
-            + ("_shock" if pass_shock else ""))
+            + ("_shock" if pass_shock else "")
+            + (f"_m5-{m5_tag}" if m5_tag else "")
+            + (f"_f-{features_tag}" if features_tag else ""))
 
 
 def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
                  verbose: bool = True, end_season: int | None = None, save: bool = True,
                  mode: str = "independent", qb_exits: bool = True, pass_shock: float = 0.0,
+                 m5=None, features_tag: str | None = None, out_tag: str | None = None,
                  **fit_kwargs):
-    games, gf, drives, pat = load_inputs()
+    """m5: team_model.M5Options (default KEPT_M5). features_tag: rating-variant
+    feature file. out_tag: file suffix for M5 test runs (default: derived)."""
+    from .team_model import KEPT_M5
+    m5 = KEPT_M5 if m5 is None else m5
+    games, gf, drives, pat = load_inputs(features_tag)
     test = games[(games["season"] >= start_season) & games["label_home_score"].notna()]
     if end_season is not None:
         test = test[test["season"] <= end_season]
@@ -66,7 +81,7 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
     t0 = time.time()
     for (season, week), wk in test.groupby(["season", "week"], sort=True):
         cutoff = wk["gameday"].min()
-        tm = fit_team_model(cutoff, drives, pat, gf, **fit_kwargs)
+        tm = fit_team_model(cutoff, drives, pat, gf, m5=m5, **fit_kwargs)
         # Home-team baseline from prior non-neutral games (previous 5 seasons).
         hist = games[(games["gameday"] < cutoff) & (games["season"] >= season - 5)
                      & games["label_home_score"].notna() & (games["neutral"] == 0)]
@@ -76,7 +91,7 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
         base_total = float((hist["label_home_score"] + hist["label_away_score"]).mean())
         for g in wk.itertuples():
             row = gf[gf["game_id"] == g.game_id].iloc[0]
-            mu = replace(matchup_from_features(row), qb_exits=qb_exits, pass_shock=pass_shock)
+            mu = replace(matchup_from_features(row, tm), qb_exits=qb_exits, pass_shock=pass_shock)
             sseed = int(rng.integers(1 << 31))
             anc = {}
             if mode == "market_anchored":
@@ -112,7 +127,9 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
                 "home_score": g.label_home_score, "away_score": g.label_away_score,
                 "overtime": g.label_overtime, "n_train_drives": tm.n_train_drives,
                 "qb_source_home": row["home_qb_source"], "qb_source_away": row["away_qb_source"],
-                "mode": mode, **anc,
+                "mode": mode, "m5": m5.tag(), "features": features_tag or "", **anc,
+                **{f"sim_qb_scratch_{nm}": float(r.qb_scratch[:, sd].mean())
+                   for sd, nm in ((0, "home"), (1, "away")) if r.qb_scratch is not None},
                 **{f"sim_qb_exit_{nm}": float((np.bincount(r.drives["sim"][(r.drives["side"] == sd) & r.drives["qb_out"]],
                                                            minlength=n_sims) > 0).mean())
                    for sd, nm in ((0, "home"), (1, "away"))},
@@ -130,8 +147,9 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
     pr["mkt_wp"] = market_wp(gidx.loc[pr["game_id"]]).to_numpy()
     sm = pd.concat(samples, ignore_index=True)
     if save:
-        pr.to_parquet(PROCESSED / f"wf_predictions{_suffix(mode, qb_exits, pass_shock)}.parquet", index=False)
-        sm.to_parquet(PROCESSED / f"wf_sim_samples{_suffix(mode, qb_exits, pass_shock)}.parquet", index=False)
+        sfx = _suffix(mode, qb_exits, pass_shock) if out_tag is None else out_tag
+        pr.to_parquet(PROCESSED / f"wf_predictions{sfx}.parquet", index=False)
+        sm.to_parquet(PROCESSED / f"wf_sim_samples{sfx}.parquet", index=False)
     return pr, sm
 
 
@@ -296,11 +314,21 @@ def main(argv=None):
     ap.add_argument("--props", action="store_true",
                     help="M3: props at self-set lines, synthetic SGPs and real-line ROI walk-forward")
     ap.add_argument("--prop-seasons", type=int, nargs="*", default=[2024, 2025, 2026])
+    ap.add_argument("--m5", default=None,
+                    help="Milestone 5 options for the game walk-forward, e.g. "
+                         "'qb_split,qb_avail' or 'none' (default: the kept set, KEPT_M5)")
+    ap.add_argument("--features", default=None,
+                    help="rating-variant feature file tag (python -m nflsim.features --tag ...)")
     a = ap.parse_args(argv)
     qx = a.qb_exits == "on"
     from .simulator import PASS_SHOCK_SD
     shk = (a.pass_shock_sd if a.pass_shock_sd is not None else PASS_SHOCK_SD) if a.pass_shock == "on" else 0.0
-    sx = _suffix(a.mode, qx, shk) + a.tag
+    from .team_model import M5Options
+    m5 = M5Options.parse(a.m5)
+    test_run = a.m5 is not None or a.features is not None
+    wf_sfx = _suffix(a.mode, qx, shk, m5_tag=(m5.tag() or "none") if a.m5 is not None else "",
+                     features_tag=a.features or "")
+    sx = wf_sfx + a.tag
     if a.props:
         if a.reuse:
             pp = pd.read_parquet(PROCESSED / f"prop_wf_props{sx}.parquet")
@@ -336,7 +364,9 @@ def main(argv=None):
         pr = pd.read_parquet(PROCESSED / f"wf_predictions{sx}.parquet")
         sm = pd.read_parquet(PROCESSED / f"wf_sim_samples{sx}.parquet")
     else:
-        pr, sm = walk_forward(a.start, a.sims, mode=a.mode, qb_exits=qx, pass_shock=shk)
+        pr, sm = walk_forward(a.start, a.sims, mode=a.mode, qb_exits=qx, pass_shock=shk,
+                              m5=m5, features_tag=a.features,
+                              out_tag=wf_sfx if test_run else None)
     res = {"mode": a.mode, "qb_exits": a.qb_exits, "pass_shock_sd": shk, "evaluation": evaluate(pr),
            "league_validation": league_validation(pr, sm, read_processed("drives"))}
     if a.mode == "market_anchored":

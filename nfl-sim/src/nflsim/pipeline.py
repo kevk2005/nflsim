@@ -24,6 +24,7 @@ class Context:
     roles: pd.DataFrame
     hist_by_player: dict
     _priors: dict = field(default_factory=dict)
+    p_play: dict = field(default_factory=dict)   # (game_id, player) -> P(plays), injury report
 
     def priors(self, cutoff, season) -> PlayerPriors:
         key = (pd.Timestamp(cutoff), int(season))
@@ -37,7 +38,13 @@ def load_context() -> Context:
     plays, pg, roles = read_tables()
     tmpl = Templates(plays, int(drives["drive_uid"].max()) + 1)
     hist = {k: v for k, v in pg.groupby("player_id")}
-    return Context(games, gf, drives, pat, tmpl, pg, roles, hist)
+    try:
+        from .availability import p_play_lookup
+        from .features import read_processed
+        p_play = p_play_lookup(read_processed("availability"))
+    except FileNotFoundError:
+        p_play = {}
+    return Context(games, gf, drives, pat, tmpl, pg, roles, hist, p_play=p_play)
 
 
 @dataclass
@@ -60,7 +67,8 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
                   bootstrap_rng: np.random.Generator | None = None,
                   mode: str = "independent", home_spread: float | None = None,
                   total: float | None = None, qb_exits: bool = True,
-                  as_of: pd.Timestamp | None = None, pass_shock: float = 0.0) -> SimulatedGame:
+                  as_of: pd.Timestamp | None = None, pass_shock: float = 0.0,
+                  m5=None) -> SimulatedGame:
     """Simulate one game. Models are fit on data dated before `cutoff`
     (default: the game day). With `bootstrap_rng`, the drive model and every
     player's usage history are bootstrap-resampled (one model-uncertainty draw).
@@ -90,7 +98,8 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
     cutoff = pd.Timestamp(cutoff if cutoff is not None else row["gameday"])
     if team_model is None:
         team_model = fit_team_model(cutoff, ctx.drives, ctx.pat, ctx.gf,
-                                    rng=bootstrap_rng, bootstrap=bootstrap_rng is not None)
+                                    rng=bootstrap_rng, bootstrap=bootstrap_rng is not None,
+                                    m5=m5)
     pri = ctx.priors(cutoff, row["season"])
     teams = {}
     for side, t in ((0, row["home_team"]), (1, row["away_team"])):
@@ -99,8 +108,10 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
         teams[side] = fit_team_players(game_id, t, row[f"{side_name}_qb_id"], ctx.player_games,
                                        ctx.roles, pri, cutoff, int(row["season"]),
                                        rng=bootstrap_rng, hist_by_player=ctx.hist_by_player,
-                                       qb2_id=qb2 if isinstance(qb2, str) else None)
-    mu = replace(matchup_from_features(row), qb_exits=bool(qb_exits), pass_shock=float(pass_shock))
+                                       qb2_id=qb2 if isinstance(qb2, str) else None,
+                                       p_play=ctx.p_play if team_model.opts.player_avail else None)
+    mu = replace(matchup_from_features(row, team_model), qb_exits=bool(qb_exits),
+                 pass_shock=float(pass_shock))
     info = {"mode": "independent"}
     if mode == "market_anchored":
         grow = ctx.games[ctx.games["game_id"] == game_id].iloc[0]
@@ -125,10 +136,21 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
     else:
         sim = simulate(team_model, mu, n_sims, seed=seed)
     ps = simulate_players(sim, ctx.tmpl, teams, np.random.default_rng([seed, 1]))
+    from .weather import describe as weather_note, latest_forecast
+    o = team_model.opts
+    qsp = [row.get(f"{s}_qb_start_prob") for s in ("home", "away")]
     missing = [
-        "Weather: forecasts not available; game-time conditions are never used.",
-        "Injuries: final weekly report status assumed known before kickoff; "
-        "Out and Doubtful treated as inactive; Questionable treated as active.",
+        weather_note(latest_forecast(game_id)),
+        "Injuries: final weekly report status (and last practice) assumed known before kickoff; "
+        "Out and Doubtful skill players are left off the pregame roster"
+        + ("; a Questionable player's P(active) is capped at his estimated P(plays)."
+           if o.player_avail else "; Questionable players use their recent activity rate."),
+        ("Starting QB availability: P(plays) "
+         f"{row['home_team']} {float(qsp[0]) if pd.notna(qsp[0]) else 1.0:.2f}, "
+         f"{row['away_team']} {float(qsp[1]) if pd.notna(qsp[1]) else 1.0:.2f}"
+         + (" (backup plays the whole game in the other simulations)." if o.qb_avail
+            else " (not used: the expected starter always starts).")),
+        f"Milestone 5 options in the drive model: {o.tag() or 'none'} (see README).",
         "Inactives: official game-day inactive lists are not used.",
         ("QB early exits: simulated (blowout pulls and injury/benching, rates from 2018-20)."
          if qb_exits else "QB early exits: OFF (the starter plays every snap)."),

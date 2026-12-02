@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .team_model import (OUT_IDX, OUTCOMES, STATIC_COLS, TeamModel, dynamic_features)
+from .team_model import (KEPT_M5, OUT_IDX, OUTCOMES, M5Options, TeamModel, dynamic_features)
 
 TD, FG, MFG, PUNT, TO, DOWNS, EOH, SAF, OPPTD = (OUT_IDX[o] for o in OUTCOMES)
 
@@ -29,14 +29,15 @@ TD, FG, MFG, PUNT, TO, DOWNS, EOH, SAF, OPPTD = (OUT_IDX[o] for o in OUTCOMES)
 class Matchup:
     home_team: str
     away_team: str
-    home_static: np.ndarray   # STATIC_COLS for home offense vs away defense
-    away_static: np.ndarray   # STATIC_COLS for away offense vs home defense
+    home_static: np.ndarray   # static_cols (TeamModel.static_cols) for home offense vs away defense
+    away_static: np.ndarray   # static_cols for away offense vs home defense
     season: int
     playoff: bool = False
     # Market anchoring: additive log-odds on the offense's scoring outcomes
     # (TD and FG) in the drive-outcome model, per offense (home, away). 0 = off.
     score_shift: tuple = (0.0, 0.0)
-    # STATIC_COLS with the backup QB in; None disables starter exits for that team.
+    # static_cols with the backup QB in; None disables starter exits and pregame
+    # scratches for that team.
     home_static_backup: np.ndarray | None = None
     away_static_backup: np.ndarray | None = None
     qb_exits: bool = True
@@ -44,6 +45,10 @@ class Matchup:
     # simulation, and every drive's template is drawn with pass-share tilt
     # pass_shock * z. 0 = off.
     pass_shock: float = 0.0
+    # Milestone 5 (qb_avail): P(expected starter plays), (home, away), from the
+    # final injury report. Where he is ruled out pregame the backup plays the whole
+    # game. 1.0 = always plays (the default, and the pre-M5 behavior).
+    qb_start_probs: tuple = (1.0, 1.0)
 
 
 @dataclass
@@ -57,6 +62,7 @@ class SimResult:
     overtime: np.ndarray
     drive_log: pd.DataFrame | None
     drives: dict | None = None   # flat per-drive arrays, in simulation order
+    qb_scratch: np.ndarray | None = None   # [n, 2] starter ruled out pregame (qb_avail)
 
     @property
     def margin(self):
@@ -71,8 +77,12 @@ class SimResult:
         return float(((m > 0).sum() + 0.5 * (m == 0).sum()) / len(m))
 
 
-def matchup_from_features(gf_row: pd.Series) -> Matchup:
+def matchup_from_features(gf_row: pd.Series, m5: "M5Options | TeamModel | None" = None) -> Matchup:
+    """m5: the Milestone 5 options (or the fitted TeamModel whose options to
+    match); default KEPT_M5. The static columns must match the TeamModel used."""
     from .team_model import team_side_features
+    m5 = KEPT_M5 if m5 is None else getattr(m5, "opts", m5)
+    cols = m5.static_cols
     sides = team_side_features(gf_row.to_frame().T.reset_index(drop=True))
     backup = {}
     for side in ("home", "away"):
@@ -80,15 +90,23 @@ def matchup_from_features(gf_row: pd.Series) -> Matchup:
         # starter exits are only simulated when the depth chart names a backup
         if "qb_epa_b" in x and np.isfinite(x["qb_epa_b"].iloc[0]) and \
                 isinstance(gf_row.get(f"{side}_qb2_id"), str):
-            b = x[STATIC_COLS].copy()
-            b["qb_epa"], b["qb_delta"] = x["qb_epa_b"], x["qb_delta_b"]
+            b = x[cols].copy()
+            b["qb_epa"] = x["qb_epa_b"]
+            if "qb_delta" in cols:
+                b["qb_delta"] = x["qb_delta_b"]
             backup[side] = b.to_numpy(float)[0]
+    qsp = [1.0, 1.0]
+    if m5.qb_avail:
+        for i, sd in enumerate(("home", "away")):
+            v = pd.to_numeric(gf_row.get(f"{sd}_qb_start_prob"), errors="coerce")
+            qsp[i] = float(np.clip(v, 0.0, 1.0)) if pd.notna(v) else 1.0
     return Matchup(
         home_team=gf_row["home_team"], away_team=gf_row["away_team"],
-        home_static=sides["home"][STATIC_COLS].to_numpy(float)[0],
-        away_static=sides["away"][STATIC_COLS].to_numpy(float)[0],
+        home_static=sides["home"][cols].to_numpy(float)[0],
+        away_static=sides["away"][cols].to_numpy(float)[0],
         season=int(gf_row["season"]), playoff=gf_row.get("game_type", "REG") != "REG",
         home_static_backup=backup.get("home"), away_static_backup=backup.get("away"),
+        qb_start_probs=tuple(qsp),
     )
 
 
@@ -150,11 +168,26 @@ def simulate(tm: TeamModel, mu: Matchup, n_sims: int = 2000, seed: int | None = 
     ot_len = 900.0 if (mu.season < 2017 or mu.playoff) else 600.0
     guaranteed = (mu.playoff and mu.season >= 2022) or mu.season >= 2025
     static = np.vstack([mu.home_static, mu.away_static])
-    has_b = np.array([mu.home_static_backup is not None, mu.away_static_backup is not None]) & mu.qb_exits
-    static_b = np.vstack([mu.home_static_backup if has_b[0] else mu.home_static,
-                          mu.away_static_backup if has_b[1] else mu.away_static])
+    if len(mu.home_static) != len(tm.static_cols):
+        raise ValueError(f"Matchup has {len(mu.home_static)} static columns but the TeamModel "
+                         f"uses {len(tm.static_cols)} ({tm.opts.tag() or 'no M5 options'}); "
+                         "build it with matchup_from_features(row, tm)")
+    backup = np.array([mu.home_static_backup is not None, mu.away_static_backup is not None])
+    has_b = backup & mu.qb_exits                      # in-game starter exits
+    static_b = np.vstack([mu.home_static_backup if backup[0] else mu.home_static,
+                          mu.away_static_backup if backup[1] else mu.away_static])
     qb_out = np.zeros((n, 2), bool)   # starter has left the game (permanent)
     qb_blow = np.zeros((n, 2), bool)  # ...and it was a blowout pull (other starters sit too)
+    # Milestone 5 (qb_avail): the expected starter is ruled out pregame with
+    # probability 1 - P(plays); the backup then plays the whole game. Drawn from its
+    # own stream so the main stream (common random numbers) is unchanged.
+    scratch = np.zeros((n, 2), bool)
+    if mu.qb_start_probs != (1.0, 1.0):
+        us = np.random.default_rng(None if seed is None else [seed, 11]).random((n, 2))
+        for sd, ps in enumerate(mu.qb_start_probs):
+            if ps < 1.0 and backup[sd]:
+                scratch[:, sd] = us[:, sd] >= ps
+        qb_out |= scratch
     # Shared passing shock per (simulation, team), from its own stream so the
     # main stream (and so the simulation with the shock off) is unchanged.
     shock = (mu.pass_shock * np.random.default_rng(None if seed is None else [seed, 7])
@@ -185,7 +218,7 @@ def simulate(tm: TeamModel, mu: Matchup, n_sims: int = 2000, seed: int | None = 
             qb_blow[a[blow], p[blow]] = True
         cur_out = qb_out[a, p]
         cur_blow = qb_blow[a, p]
-        X, st = dynamic_features(np.where(cur_out[:, None], static_b[p], static[p]), STATIC_COLS,
+        X, st = dynamic_features(np.where(cur_out[:, None], static_b[p], static[p]), tm.static_cols,
                                  yl[a], h, half_secs[a], diff)
         if mu.score_shift != (0.0, 0.0):
             off = np.zeros((a.size, len(OUTCOMES)))
@@ -291,6 +324,7 @@ def simulate(tm: TeamModel, mu: Matchup, n_sims: int = 2000, seed: int | None = 
         drives={k: np.concatenate([x[i] for x in drv]) for i, k in
                 enumerate(["sim", "side", "outcome", "start_yl", "uid", "half", "qb_out",
                            "qb_blowout"])},
+        qb_scratch=scratch,
     )
 
 
@@ -321,7 +355,7 @@ def main(argv=None):
         raise SystemExit("game not found in schedule")
     row = row.iloc[0]
     tm = fit_team_model(row["gameday"], drives, pat, gf)
-    mu = matchup_from_features(row)
+    mu = matchup_from_features(row, tm)
     r = simulate(tm, mu, a.sims, seed=a.seed, log_drives=True)
     print(f"{row['game_id']}  {row['gameday']:%Y-%m-%d}  model trained on {tm.n_train_drives} "
           f"drives before {tm.cutoff:%Y-%m-%d}; features as of {row['asof_date']:%Y-%m-%d}")

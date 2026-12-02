@@ -88,13 +88,18 @@ def test_out_players_excluded(ctx):
 
 
 def test_correlation_emerges(sims):
-    """QB passing yards and his top target's receiving yards move together."""
+    """QB passing yards and his top target's receiving yards move together
+    (in the simulations where the receiver is active: with `player_avail`, a
+    Questionable top target such as Kelce in 2023_01_DET_KC, who did not play,
+    is inactive in about half of them, and those zeros are not correlation)."""
     g = sims[0]
     for side in (0, 1):
         tp = g.players.teams[side]
         st = g.players.stats[side]
         top = int(np.argmax(tp.tgt_share))
-        r = np.corrcoef(st["pass_yards"][:, tp.qb_idx], st["rec_yards"][:, top])[0, 1]
+        on = g.players.active[side][:, top]
+        assert on.sum() > 500
+        r = np.corrcoef(st["pass_yards"][on, tp.qb_idx], st["rec_yards"][on, top])[0, 1]
         assert r > 0.25
 
 

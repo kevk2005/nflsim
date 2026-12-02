@@ -253,7 +253,7 @@ Hypothesis: real games have a shared per-game passing shock (one team's whole pa
 - **If it fails, it is reported as a failure. No tuning until it passes.**
 
 ## Milestone 5: More pregame context (in priority order)
-**Status: NOT STARTED**
+**Status: DONE (2026-12-02).** Kept: `qb_split` (within noise) and `player_avail`. Failed and off: `--qb-prior draft`, 1c tuning (500/20), `qb_avail`, `key_injuries` (total MAE +0.0202 vs the 0.02 limit), `travel`, `--sos-current`, `--fumble-luck`. Weather: display only. Numbers in README "Milestone 5".
 
 Add one at a time, and keep each only if the walk-forward test shows it helps:
 1. QB availability and backup quality.
@@ -262,13 +262,38 @@ Add one at a time, and keep each only if the walk-forward test shows it helps:
 4. Weather forecasts for upcoming games only (from a forecast API), clearly marked as unavailable in backtests.
 5. Strength of schedule and regression toward underlying performance (records and streaks are not direct evidence of ability).
 
+**Candidates, in test order** (each tested on top of everything kept before it):
+- 1a `qb_split`: offense rated as QB + non-QB parts (designed-run EPA rating and a non-QB passing residual replace `off_epa` and `qb_delta`).
+- 1b `--qb-prior draft`: data-driven prior for QBs with little history (early-career EPA by draft round, estimated on earlier seasons only), replacing the hand-set −0.10.
+- 1c QB rating prior strength × half-life grid, chosen on 2018–2020 only.
+- 1d `qb_avail`: P(expected starter plays) from status × last practice, estimated on the previous 3 seasons; the backup plays the whole game in the simulations where the starter is ruled out.
+- 2 `key_injuries`: expected missing skill-player usage, OL starters and top-2 pass rushers (same P(plays) estimates). Player layer: `player_avail` caps a listed player's P(active) at his P(plays).
+- 3 `travel`: travel distance and time-zone shift differences.
+- 4 Weather: forecast display for upcoming games only. Not testable (no historical forecasts are used), so never a model input.
+- 5a `--sos-current`: past games re-adjusted by the opponents' current ratings. 5b `--fumble-luck`: fumble-recovery luck removed from EPA.
+
+**Keep rule (written 2026-12-02, before any candidate was run):**
+- **Test:** game walk-forward 2021 → 2026 week 12 (all completed games), weekly refits, independent mode, QB exits on, pass shock off, 4,000 simulations, seed 0. Candidate vs current default on identical games with common random numbers.
+- **Keep** a candidate only if all three hold:
+  - (a) win-probability Brier **and** log loss both improve on all games;
+  - (b) neither margin MAE nor total MAE is worse by more than 0.02 points (about 2× the seed-only noise);
+  - (c) for candidates aimed at a subset of games, Brier on that subset does not get worse. Subsets:
+    - QB items: games where either expected starter changed, has < 8 prior games, or is < 50% of the rating's QB mix;
+    - `qb_avail`: games where either expected starter has P(plays) < 1;
+    - `key_injuries`: games where either team has inj_skill ≥ 0.10, inj_ol ≥ 1 or inj_rush ≥ 1;
+    - `travel`: games with a travel difference ≥ 1,000 miles or a time-zone difference ≥ 2 hours.
+- Every delta is reported with a paired bootstrap 95% CI over games. A kept change that is within noise is reported as "within noise", not as a gain.
+- **Tuning (1c)** chooses on 2018–2020 only. The chosen setting must then pass the rule above on 2021+.
+- **`player_avail`:** kept if Brier and log loss of P(active) against actual activity improve, for players on the final report (Questionable/Doubtful), 2021+.
+- If a candidate fails it stays off. Its code and switch stay, and the failure is reported. No re-tuning to make it pass.
+
 ## Backlog (not scheduled)
 - **End-of-game clock, possessions and timeouts:** too few close games reach the last 2:00, the one-score share is low (45.5% vs 49.8%), ties are about double actual (0.65% vs 0.33%), and timeouts are not modeled.
 - **QB exit rate below actual:** simulated 12% of team-games vs 16–19% actual (the hazards were estimated on 2018–2020, when exits were rarer).
 - **Team pass tendency / clock-neutral pass shock (from Milestone 2.7):** about half the within-game pass-volume correlation is a persistent team pass tendency (pregame-predictable; templates are league-wide). A shock that leaves run volume and drive clock unchanged might avoid 2.7's side effects. Each needs its own keep test.
 - **Prop prices on real lines (from Milestone 3):** the model is overconfident against book lines and adds no information beyond them. Candidates: shrink player-level means toward the market line, or widen player distributions where the market disagrees. Each needs its own walk-forward test on saved lines.
 - **Unmatched odds player names:** 13 names remain from the 2026 backfill (e.g. "Joshua Palmer"). Each needs a by-hand roster check, then an entry in the reviewed alias list (`odds_feed.REVIEWED_ALIASES`; "Hollywood Brown" → Marquise Brown was added 2026-10-26). No fuzzy matching.
-- **Milestone 5 QB items (from the README backlog):** split the offense rating into QB and non-QB parts; a data-driven prior for QBs with little history (the current −0.10 EPA prior is hand-set); tune the QB rating's prior strength and recency on 2018–2020; use Questionable/Doubtful status and practice participation for the probability that the listed starter plays.
+- **`key_injuries` near miss (Milestone 5):** improved win-probability Brier and log loss (both CIs exclude zero) but failed the MAE limit by 0.0002 on total MAE. A retest would need its own pre-written rule (for example, a variant that leaves totals unchanged), not a looser limit after the fact.
 
 ## Final report (after each milestone and at the end)
 - How to install and run everything (data download, tests, backtest, app).

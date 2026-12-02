@@ -190,3 +190,86 @@ def test_prop_report_scores():
     t = r["sgp_by_template"]["QB+WR1|median"]
     assert t["n"] == 2 and t["actual_rate"] == 0.5
     assert t["brier_joint"] == pytest.approx(((0.3 - 1) ** 2 + 0.3 ** 2) / 2)
+
+
+# --------------------------------------------------------------------------- #
+# Parlay builder: categories, main lines, conflicts, Popular
+# --------------------------------------------------------------------------- #
+def test_category_mapping_and_unknown_keys(caplog):
+    assert A.category_for_key("player_pass_yds") == "Passing"
+    assert A.category_for_key("player_reception_yds_alternate") == "Receiving"
+    assert A.category_for_key("alternate_spreads") == "Game Lines"
+    assert A.category_for_key("player_sacks") == "Defense / Special Teams"
+    assert A.category_for_key("player_kicking_points") == "Defense / Special Teams"
+    assert A.category_for_key("totals_h1") == "Halves / Quarters"
+    assert A.category_for_key("player_rush_reception_yds") == "Combos"
+    with caplog.at_level("WARNING"):
+        assert A.category_for_key("player_mystery_market") == A.OTHER
+    assert "player_mystery_market" in A.unknown_market_keys()
+    assert "player_mystery_market" in caplog.text
+    # every key the feed pulls has a real category (none fall into Other)
+    from nflsim.odds_feed import ALT_PROP_MARKETS, PROP_MARKETS
+    for k in list(PROP_MARKETS.values()) + list(ALT_PROP_MARKETS.values()) + ["h2h", "spreads", "totals"]:
+        assert A.category_for_key(k) in A.CATEGORIES
+    assert A.POPULAR not in A.CATEGORIES                 # Popular is a view, not a category
+
+
+def _gl_board():
+    rows = []
+    for team, pt, pr in (("SEA", -7, -110), ("DAL", 7, -110), ("SEA", -6.5, -125), ("DAL", 6.5, 105)):
+        rows.append({"group": "Game lines", "market_key": "spreads", "market": "Spread", "side": team,
+                     "point": pt, "price": pr, "player_id": None, "leg": Leg("spread", team, pt),
+                     "label": f"{team} {pt:+g}", "priceable": True})
+    for side, pt, pr in (("Over", 51, -110), ("Under", 51, -110), ("Over", 51.5, -102), ("Under", 51.5, -120)):
+        rows.append({"group": "Game lines", "market_key": "totals", "market": "Total", "side": side,
+                     "point": pt, "price": pr, "player_id": None, "leg": Leg("total", side.lower(), pt),
+                     "label": f"{side} {pt}", "priceable": True})
+    for team, pr in (("SEA", -295), ("DAL", 265)):
+        rows.append({"group": "Game lines", "market_key": "h2h", "market": "Moneyline", "side": team,
+                     "point": np.nan, "price": pr, "player_id": None, "leg": Leg("moneyline", team),
+                     "label": f"{team} ML", "priceable": True})
+    for pid, nm, pt, po, pu in (("WR1", "CeeDee Lamb", 74.5, -115, -115), ("WR1", "CeeDee Lamb", 89.5, 160, -210),
+                                ("WR2", "Cooper Kupp", 55.5, -110, -120)):
+        for side, pr in (("over", po), ("under", pu)):
+            rows.append({"group": nm, "market_key": "player_reception_yds", "market": "receiving yards",
+                         "side": side, "point": pt, "price": pr, "player_id": pid,
+                         "leg": Leg("receiving_yards", side, pt, pid), "label": f"{nm} {side} {pt}",
+                         "priceable": True})
+    rows.append({"group": "Dallas Cowboys Defense", "market_key": "player_anytime_td", "market": "anytime td",
+                 "side": "yes", "point": np.nan, "price": 1500, "player_id": None, "leg": None,
+                 "label": "Dallas Cowboys Defense anytime td yes", "priceable": False})
+    return pd.DataFrame(rows)
+
+
+def test_main_lines_closest_to_even_and_grid_has_six():
+    b = A.prepare_board(_gl_board(), {"WR1": "DAL", "WR2": "SEA"}, {"WR1": "WR", "WR2": "WR"})
+    main_gl = b[(b["category"] == "Game Lines") & b["main"]]
+    assert len(main_gl) == 6                                    # 2 spread + 2 total + 2 ML
+    assert set(main_gl.loc[main_gl["market_key"] == "spreads", "point"]) == {-7, 7}
+    assert set(main_gl.loc[main_gl["market_key"] == "totals", "point"]) == {51}
+    lamb = b[b["player"] == "CeeDee Lamb"]
+    assert set(lamb.loc[lamb["main"], "point"]) == {74.5}
+    assert b.loc[b["market_key"] == "h2h", "team"].tolist() == ["SEA", "DAL"]
+    d = b[b["group"] == "Dallas Cowboys Defense"].iloc[0]
+    assert d["position"] == "DEF" and d["category"] == "TD Scorers" and not d["priceable"]
+    # every row in exactly one category, none dropped
+    assert b["category"].notna().all() and len(b) == len(_gl_board())
+
+
+def test_leg_conflicts():
+    assert A.legs_conflict(Leg("spread", "SEA", -7), Leg("spread", "DAL", 7))
+    assert A.legs_conflict(Leg("moneyline", "SEA"), Leg("moneyline", "DAL"))
+    assert A.legs_conflict(Leg("receiving_yards", "over", 74.5, "WR1"),
+                           Leg("receiving_yards", "under", 74.5, "WR1"))
+    assert not A.legs_conflict(Leg("total", "over", 51), Leg("total", "over", 51.5))      # same side stacks
+    assert not A.legs_conflict(Leg("receiving_yards", "over", 74.5, "WR1"),
+                               Leg("receiving_yards", "under", 55.5, "WR2"))            # other player
+    assert not A.legs_conflict(Leg("spread", "SEA", -7), Leg("moneyline", "DAL"))
+
+
+def test_popular_rids():
+    b = A.prepare_board(_gl_board(), {"WR1": "DAL", "WR2": "SEA"}, {"WR1": "WR", "WR2": "WR"})
+    ids = A.popular_rids(b, {})
+    pop = b[b["rid"].isin(ids)]
+    assert len(pop[pop["category"] == "Game Lines"]) == 6
+    assert set(pop.loc[pop["market_key"] == "player_reception_yds", "point"]) == {74.5, 55.5}

@@ -19,7 +19,10 @@ Each template play is then assigned to a player of the simulated offense:
 Shares and efficiency come from each player's recent games (recency-weighted),
 shrunk toward the average for his pregame role (position + depth-chart rank).
 Players listed Out or Doubtful on the final injury report get zero, and their
-share goes to teammates through re-normalization.
+share goes to teammates through re-normalization. With the Milestone 5
+`player_avail` option a Questionable player's P(active) is capped at his
+estimated P(plays) (availability.py); with `qb_avail` the expected starting QB
+is inactive in the simulations where he is ruled out pregame.
 
 Because every player stat is built from the same plays, consistency holds by
 construction: receptions <= targets, team completions = sum of receptions,
@@ -353,9 +356,14 @@ class PlayerPriors:
 def fit_team_players(game_id: str, team: str, qb_id: str | None, player_games: pd.DataFrame,
                      roles: pd.DataFrame, priors: PlayerPriors, cutoff, season,
                      p: PlayerParams | None = None, rng: np.random.Generator | None = None,
-                     hist_by_player: dict | None = None, qb2_id: str | None = None) -> TeamPlayers:
+                     hist_by_player: dict | None = None, qb2_id: str | None = None,
+                     p_play: dict | None = None) -> TeamPlayers:
     """Shares/efficiency for one team in one game from games strictly before `cutoff`.
-    With `rng`, each player's game history is bootstrap-resampled (model uncertainty)."""
+    With `rng`, each player's game history is bootstrap-resampled (model uncertainty).
+
+    p_play (Milestone 5, player_avail): {(game_id, player_id): P(plays)} from the
+    final injury report (availability.py). A listed player's P(active) is capped
+    at it. The expected starting QB is not capped here (qb_avail handles him)."""
     p = p or PlayerParams()
     cutoff = pd.Timestamp(cutoff)
     ro = roles[(roles["game_id"] == game_id) & (roles["team"] == team)]
@@ -433,6 +441,11 @@ def fit_team_players(game_id: str, team: str, qb_id: str | None, player_games: p
     for i, (pid, ps) in enumerate(zip(ids, pos)):
         if ps == "QB" and pid != qb_id:
             car[i] = 0.0
+    if p_play:
+        for i, pid in enumerate(ids):
+            cap = p_play.get((game_id, pid))
+            if cap is not None and pid != qb_id:
+                p_active[i] = min(p_active[i], float(cap))
     if tgt.sum() > 0:
         tgt = tgt / tgt.sum()
     if car.sum() > 0:
@@ -575,6 +588,10 @@ def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator
         pa = tp.p_active if tp.p_active is not None else np.ones(K)
         active = rng.random((n, K)) < pa[None, :]
         b2 = tp.qb2_idx
+        scr = getattr(sim, "qb_scratch", None)
+        if scr is not None and tp.qb_idx >= 0:
+            # starter ruled out pregame (qb_avail): inactive, so his legs void
+            active[:, tp.qb_idx] &= ~scr[:, side]
         if b2 >= 0:   # the backup plays in every simulation where the starter left
             exited = np.bincount(D["sim"][(D["side"] == side) & D.get("qb_out", np.zeros(len(uid), bool))],
                                  minlength=n) > 0

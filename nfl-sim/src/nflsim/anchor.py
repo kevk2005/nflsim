@@ -135,11 +135,11 @@ def shifted(mu: Matchup, s_home: float, s_away: float) -> Matchup:
 def ep_change(tm, mu: Matchup, side: int, shift: float, n: int = 4000) -> float:
     """Change in expected points per neutral-state drive (1st half, 15:00, tied,
     kickoff field position) implied by a scoring log-odds shift for one offense."""
-    from .team_model import STATIC_COLS, dynamic_features
+    from .team_model import dynamic_features
     rng = np.random.default_rng(0)
     yl = tm.fieldpos.sample_kick(rng, n)
     st = mu.home_static if side == 0 else mu.away_static
-    X, _ = dynamic_features(np.asarray(st, float), STATIC_COLS, yl, np.ones(n, int),
+    X, _ = dynamic_features(np.asarray(st, float), tm.static_cols, yl, np.ones(n, int),
                             np.full(n, 900.0), np.zeros(n))
     pts = np.zeros(tm.drive.W.shape[0])
     pts[OUT_IDX["TD"]] = 6 + tm.pat.xp_rate
