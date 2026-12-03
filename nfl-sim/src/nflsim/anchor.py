@@ -166,14 +166,22 @@ class AnchorResult:
 
 
 def solve_anchor(tm, mu: Matchup, target_margin: float, target_total: float, n_sims: int,
-                 seed: int, tol: float = TOL, max_iter: int = 20, h: float = 0.1) -> AnchorResult:
+                 seed: int, tol: float = TOL, max_iter: int = 20, h: float = 0.1,
+                 keep_margin: bool = False) -> AnchorResult:
+    """keep_margin: the margin target is the unshifted simulation's own mean
+    margin (same seed), so only the total moves (Milestone 5 retest inj_margin)."""
+    tgt = [target_margin, target_total]
+
     def run(d):
         r = simulate(tm, shifted(mu, d[0], d[1]), n_sims, seed=seed)
-        return r, np.array([r.margin.mean() - target_margin, r.total.mean() - target_total])
+        return r, np.array([r.margin.mean() - tgt[0], r.total.mean() - tgt[1]])
 
     d = np.zeros(2)
     r, f = run(d)
     base = (float(r.margin.mean()), float(r.total.mean()))
+    if keep_margin:
+        tgt[0] = base[0]
+        f = np.array([0.0, base[1] - tgt[1]])
     best = (np.abs(f).max(), r, d.copy(), f.copy())
     it = 0
     if np.abs(f).max() > tol:

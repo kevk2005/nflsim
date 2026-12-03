@@ -1,7 +1,7 @@
 # nfl-sim
 
 A Monte Carlo simulator for NFL games, built from pregame information. See `../SPEC.md` for the full plan.
-**Status: Milestones 1 (data, team model, drive-level simulator) and 2 (players, markets, parlays, odds) are done, plus a market-anchored simulation mode and a cleanup round (template-leakage check, QB early exits, close-game endings).** Milestone 2.6 (live odds feed that builds our own line history) is done. Milestone 2.7 (correlation fix) is done: a per-game passing shock was tested and built behind `--pass-shock`, but it failed the keep test, so it is **off** by default. Milestone 3 (prop/SGP backtest, real-line ROI, Streamlit market browser and parlay builder) is done. Milestone 4 (game report on the Tail scanner page) is built. Its keep test **failed** on one low-level calibration band; receiving stats and pass TDs are trusted, QB volume and rushing are not, and the app greys out untrusted rows. **Milestone 5 (more pregame context) is done:** 9 candidates were tested against a rule written before any was run. Two are kept and on by default: `qb_split` (offense rated as QB + non-QB parts; gain within noise) and `player_avail` (Questionable/Doubtful players' P(active) capped at their estimated P(plays); clear gain). The other seven failed and are off. Weather forecasts are shown for upcoming games, as information only.
+**Status: Milestones 1 (data, team model, drive-level simulator) and 2 (players, markets, parlays, odds) are done, plus a market-anchored simulation mode and a cleanup round (template-leakage check, QB early exits, close-game endings).** Milestone 2.6 (live odds feed that builds our own line history) is done. Milestone 2.7 (correlation fix) is done: a per-game passing shock was tested and built behind `--pass-shock`, but it failed the keep test, so it is **off** by default. Milestone 3 (prop/SGP backtest, real-line ROI, Streamlit market browser and parlay builder) is done. Milestone 4 (game report on the Tail scanner page) is built. Its keep test **failed** on one low-level calibration band; receiving stats and pass TDs are trusted, QB volume and rushing are not, and the app greys out untrusted rows. **Milestone 5 (more pregame context) is done:** 9 candidates were tested against a rule written before any was run, plus one pre-registered retest. On by default: `qb_split` (offense rated as QB + non-QB parts; gain within noise), `player_avail` (Questionable/Doubtful players' P(active) capped at their estimated P(plays); clear gain), and `key_injuries` with `inj_margin` (missing key players move the predicted margin but not the expected total; passed the retest). The others failed and are off. Weather forecasts are shown for upcoming games, as information only.
 
 ## Install
 ```bash
@@ -50,6 +50,7 @@ python3 -m venv .venv            # Python 3.11+ (built and tested on 3.13)
 .venv/bin/python scripts/m5_report.py _m5-qb_split _m5-qb_split+travel travel     # paired keep test (writes data/processed/m5/)
 .venv/bin/python scripts/tune_m5_qb.py --m5 qb_split --workers 3                  # 1c grid, 2018-2020 only (~3 GB RAM per worker)
 .venv/bin/python scripts/m5_player_avail.py                                       # player_avail keep test
+.venv/bin/python scripts/m5_retest_inj_margin.py --workers 3                      # retest 2b (~25 min); --check-seeds verifies common random numbers
 ```
 **Milestone 3:**
 ```bash
@@ -691,7 +692,7 @@ Two kinds, always reported separately:
 ## Data gaps and fallbacks
 - **Weather**: nflverse has actual game-time conditions, not forecasts. They are never used, and every feature row is marked `weather = unavailable`. Since Milestone 5, kickoff **forecasts** for upcoming games (`python -m nflsim.weather`, Open-Meteo, every pull saved with its time) are shown in the app as information only. There are no historical forecasts, so weather can't be walk-forward tested and is never a model input.
 - **Starting QB**: the schedule's QB columns are postgame facts and are used only for scoring the guess. The pregame QB is the depth-chart QB1 (weekly charts ≤2024; the latest timestamped snapshot before game day for 2025+). If that QB's final injury status is *Out*, the next QB on the chart is used. If there's no depth chart, the previous game's main passer is used. It matched the actual starter 89–96% of the time, depending on season.
-- **Injury timing**: the final weekly report status and that week's last practice participation are assumed to be known before kickoff. Out → inactive. Questionable/Doubtful → the player layer caps P(active) at P(plays | status, last practice), estimated on earlier seasons only (`availability.py`; kept in Milestone 5 as `player_avail`). The team drive model does not use injuries (`qb_avail` and `key_injuries` failed their keep tests).
+- **Injury timing**: the final weekly report status and that week's last practice participation are assumed to be known before kickoff. Out → inactive. Questionable/Doubtful → the player layer caps P(active) at P(plays | status, last practice), estimated on earlier seasons only (`availability.py`; kept in Milestone 5 as `player_avail`). The team drive model uses expected missing skill usage, OL starters and opposing top pass rushers (`key_injuries`), with the expected total held at the no-injury model's (`inj_margin`). It does not use the starting QB's P(plays) (`qb_avail` failed).
 - **Game-day inactives** (90 minutes before kickoff) are not used; availability uncertainty is modeled with P(active) instead.
 - **Prop lines and SGP prices**: not in nflverse. Real prop prices come only from our own live pulls (Milestone 2.6), saved from now on; there is no history before the first pull. Same-game-parlay prices are not available from any source here.
 - **Return TDs** are not credited to any player (anytime-TD probability is slightly low for returners).
@@ -699,7 +700,7 @@ Two kinds, always reported separately:
 - **Kickoff rule changes (2024, 2025)**: field position after kicks comes from the most recent 1,200 kicks, so the model takes part of a season to adapt after a rule change.
 - Schemes, coaching changes and pressure/charting data are not used.
 
-## Milestone 5: more pregame context — done (2 kept, 7 failed)
+## Milestone 5: more pregame context — done (3 kept, 7 failed)
 The keep rule was written in SPEC.md before any candidate was run:
 - **Test:** game walk-forward 2021 → 2026 week 12 (1,603 games), weekly refits, independent mode, QB exits on, pass shock off, 4,000 sims, seed 0. Candidate vs current default on the same games with the same random numbers.
 - **Keep** only if (a) Brier **and** log loss both improve on all games, (b) neither margin MAE nor total MAE gets worse by more than 0.02 points, and (c) Brier doesn't get worse on the candidate's target subset.
@@ -714,6 +715,7 @@ Deltas are candidate − baseline (negative = better), with paired bootstrap 95%
 | 1c | QB prior strength × half-life, chosen on 2018–20: 500 dropbacks, 20 games | +0.00005 | **+0.00015** | −0.002 / −0.006 | −0.0001 | Failed (a) |
 | 1d | `qb_avail`: P(starter plays) from status × practice; backup plays when he's out | −0.0001 | **+0.00002** | +0.002 / −0.028 | −0.0009 (n = 150) | Failed (a) |
 | 2 | `key_injuries`: missing skill usage, OL starters, top-2 pass rushers | **−0.0012 (−0.0023 to −0.0002)** | **−0.0024 (−0.0047 to −0.0002)** | −0.006 / **+0.0202** | −0.0021 (n = 920) | Failed (b), by 0.0002 |
+| 2b | `key_injuries` + `inj_margin` (retest): injury model's margin, no-injury model's total | **−0.0012 (−0.0023 to −0.0002)** | **−0.0025 (−0.0048 to −0.0002)** | −0.006 / −0.0001 | −0.0021 (n = 920) | **Kept** (retest; see below) |
 | 3 | `travel`: travel miles and time-zone shift differences | +0.0001 | +0.0002 | +0.014 / −0.004 | −0.0009 (n = 621) | Failed (a) |
 | 4 | Weather forecasts | — | — | — | — | Display only; can't be tested (no historical forecasts) |
 | 5a | `--sos-current`: past games re-adjusted by opponents' current ratings | +0.00005 | +0.00008 | +0.004 / −0.008 | — | Failed (a) |
@@ -722,21 +724,25 @@ Deltas are candidate − baseline (negative = better), with paired bootstrap 95%
 **Player layer, `player_avail`: kept.** 2,173 Questionable/Doubtful players (2021+). Capping P(active) at the estimated P(plays) improved Brier from 0.2588 to 0.2213 (95% CI of the change −0.046 to −0.030) and log loss from 0.854 to 0.636. The old rule treated Questionable as "usually plays": it said 76% on average, but 68% actually played.
 
 Notes:
-- **`key_injuries` is the near miss.** It is the only candidate that clearly improved win probability (both CIs exclude zero). It failed rule (b) because total MAE got worse by 0.0202, against a 0.02 limit. Per the rule it is off and was not re-tuned. Changing the rule or re-running it would be a new, separately pre-registered test.
+- **`key_injuries` and its retest.** Alone, it was the only candidate that clearly improved win probability (both CIs exclude zero), but it failed rule (b): total MAE got worse by 0.0202, against a 0.02 limit. Its mean predicted total didn't move (46.04 → 46.03). The harm came from per-game total shifts (sd 0.63 points) that didn't track actual totals: their correlation with the old prediction's total miss was −0.009. Its margin shifts did track actual margins (+0.066).
+  - **Per-team effects** (drive model, fit as of Nov 2025): an offense loses about 0.2 points per 15% of skill usage out and 0.36 per OL starter out. It gains about 1.6 per opposing top pass rusher out.
+  - **Retest 2b (`inj_margin`).** Written into SPEC.md before it was built or run, with the rule and limits unchanged. Each game's injury-model simulation is shifted with the market-anchoring solver so its mean total equals the no-injury model's (same seed), while its mean margin stays its own. The solver converged in all 1,603 games (mean miss 0.019 points, max 0.050). Result: the same win-probability gain, and total MAE −0.0001 instead of +0.0202. **Kept.**
+  - **Weaker evidence than a first-time pass:** the same games were used, and the variant was designed after seeing why the first version failed. As pre-registered, the same comparison will be reported on the first 100+ completed games after 2026 week 12, whatever it shows.
+  - **Cost in the app:** each game fits a second (no-injury) drive model and runs about 4 solver simulations, so game simulation and bootstrap refits are slower: one 10,000-sim game went from 3.3 s to 5.3 s (DAL @ SEA); games needing more solver iterations take longer.
 - **1c** picked a corner of the grid (the strongest prior and longest half-life tried). The grid was not extended, because the chosen point already failed on 2021+.
 - **`qb_split` passed but the gain is within noise.** Its Brier CI includes zero. It is kept because it met the rule, not because it measurably helps.
 - Kept options live in `team_model.KEPT_M5` (`--m5` on the backtest overrides it). Rating variants are switches on `features.RatingParams` (`--tag` builds a variant feature file without touching the default tables).
 
-**Default after Milestone 5** (2021 → 2026 week 12, 1,603 games; 5 ties excluded from win probability). The game numbers are those of `qb_split`; `player_avail` only changes the player layer:
+**Default after Milestone 5** (2021 → 2026 week 12, 1,603 games; 5 ties excluded from win probability). The game numbers are those of `qb_split` + `key_injuries` + `inj_margin`; `player_avail` only changes the player layer:
 
 | | Brier | Log loss | Accuracy | Margin MAE | Total MAE |
 |---|---|---|---|---|---|
-| **Model (simulation)** | 0.2198 | 0.6295 | 64.1% | 10.04 | 10.68 |
+| **Model (simulation)** | 0.2185 | 0.6270 | 65.0% | 10.04 | 10.68 |
 | Elo alone | 0.2236 | 0.6380 | 63.9% | | |
 | Home-team baseline | 0.2485 | 0.6901 | 54.1% | 10.98 | 10.97 |
 | Closing market | **0.2114** | **0.6102** | 66.8% | **9.71** | |
 
-The model is still clearly worse than the closing market. The player-prop and game-report backtests (Milestones 3 and 4) were not re-run with `player_avail`.
+The model is still clearly worse than the closing market. The player-prop and game-report backtests (Milestones 3 and 4) were not re-run with the Milestone 5 defaults.
 
 ### App: parlay builder redesign (sportsbook layout)
 - **Category bar:** Popular · Game Lines · TD Scorers · Passing · Rushing · Receiving · Combos · Defense / Special Teams · Halves / Quarters · Other.

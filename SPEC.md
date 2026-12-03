@@ -253,7 +253,7 @@ Hypothesis: real games have a shared per-game passing shock (one team's whole pa
 - **If it fails, it is reported as a failure. No tuning until it passes.**
 
 ## Milestone 5: More pregame context (in priority order)
-**Status: DONE (2026-12-02).** Kept: `qb_split` (within noise) and `player_avail`. Failed and off: `--qb-prior draft`, 1c tuning (500/20), `qb_avail`, `key_injuries` (total MAE +0.0202 vs the 0.02 limit), `travel`, `--sos-current`, `--fumble-luck`. Weather: display only. Numbers in README "Milestone 5".
+**Status: DONE (2026-12-02).** Kept: `qb_split` (within noise), `player_avail`, and `key_injuries` + `inj_margin` (retest 2b below: passed). Failed and off: `--qb-prior draft`, 1c tuning (500/20), `qb_avail`, `key_injuries` alone (total MAE +0.0202 vs the 0.02 limit), `travel`, `--sos-current`, `--fumble-luck`. Weather: display only. Numbers in README "Milestone 5".
 
 Add one at a time, and keep each only if the walk-forward test shows it helps:
 1. QB availability and backup quality.
@@ -287,13 +287,25 @@ Add one at a time, and keep each only if the walk-forward test shows it helps:
 - **`player_avail`:** kept if Brier and log loss of P(active) against actual activity improve, for players on the final report (Questionable/Doubtful), 2021+.
 - If a candidate fails it stays off. Its code and switch stay, and the failure is reported. No re-tuning to make it pass.
 
+**Retest 2b `inj_margin` (written 2026-12-02, before the variant was built or run):**
+- **Why:** `key_injuries` improved win probability (Brier −0.0012, log loss −0.0024; both CIs exclude 0) but failed rule (b) on total MAE (+0.0202 vs 0.02). Its mean predicted total did not move (46.04 → 46.03); the harm came from per-game total shifts (sd 0.63 points) that did not track actual totals. This variant lets injuries move the margin but not the expected total.
+- **Variant:** the drive model uses `key_injuries`. For each game, the injury model's simulation is shifted with the market-anchored solver (`anchor.solve_anchor`: per-offense scoring log-odds shift, same seed and N) to two targets:
+  - mean margin = the injury model's own unshifted mean margin;
+  - mean total = the no-injury model's (current default's) mean total for that game, same seed and N.
+  - Solver tolerance 0.05 points on both targets (tighter than the 0.25 used for market anchoring, since the rule's MAE limit is 0.02). Games where the solver does not converge are kept as they come out (best iterate) and counted in the report.
+- **Test and rule: unchanged from the Milestone 5 rule above.** Same games (2021 → 2026 week 12), same settings, same seed per game (common random numbers), baseline = current default (`qb_split`), keep only if (a), (b) and (c) all hold, with the `key_injuries` subset for (c). No limit is changed.
+- **Caveat, stated up front:** these 1,603 games were already used for the first `key_injuries` test, and the variant was designed after seeing where it failed. A pass here is weaker evidence than a first-time pass, and the README will say so.
+- **Confirmation on new games (report only, not a keep criterion):** once at least 100 completed games after 2026 week 12 are available, the same comparison is run on them alone and reported, whatever it shows.
+- **If kept:** the same shift is added to the live pipeline (`pipeline.simulate_game`, independent mode), and the app and README are updated. If it fails it stays off, its switch stays, and `key_injuries` is closed for Milestone 5.
+- **Result (2026-12-02): KEPT.** Brier −0.0012 (−0.0023 to −0.0002), log loss −0.0025 (−0.0048 to −0.0002), margin MAE −0.006, total MAE −0.0001, key_injuries-subset Brier −0.0021 (n = 920). Solver converged in 1,603/1,603 games. Confirmation on games after 2026 week 12: pending (needs 100+ completed games).
+
 ## Backlog (not scheduled)
 - **End-of-game clock, possessions and timeouts:** too few close games reach the last 2:00, the one-score share is low (45.5% vs 49.8%), ties are about double actual (0.65% vs 0.33%), and timeouts are not modeled.
 - **QB exit rate below actual:** simulated 12% of team-games vs 16–19% actual (the hazards were estimated on 2018–2020, when exits were rarer).
 - **Team pass tendency / clock-neutral pass shock (from Milestone 2.7):** about half the within-game pass-volume correlation is a persistent team pass tendency (pregame-predictable; templates are league-wide). A shock that leaves run volume and drive clock unchanged might avoid 2.7's side effects. Each needs its own keep test.
 - **Prop prices on real lines (from Milestone 3):** the model is overconfident against book lines and adds no information beyond them. Candidates: shrink player-level means toward the market line, or widen player distributions where the market disagrees. Each needs its own walk-forward test on saved lines.
 - **Unmatched odds player names:** 13 names remain from the 2026 backfill (e.g. "Joshua Palmer"). Each needs a by-hand roster check, then an entry in the reviewed alias list (`odds_feed.REVIEWED_ALIASES`; "Hollywood Brown" → Marquise Brown was added 2026-10-26). No fuzzy matching.
-- **`key_injuries` near miss (Milestone 5):** improved win-probability Brier and log loss (both CIs exclude zero) but failed the MAE limit by 0.0002 on total MAE. A retest would need its own pre-written rule (for example, a variant that leaves totals unchanged), not a looser limit after the fact.
+- **`inj_margin` confirmation (Milestone 5 retest 2b):** once 100+ games after 2026 week 12 are completed, run the same comparison on them alone and report it, whatever it shows.
 
 ## Final report (after each milestone and at the end)
 - How to install and run everything (data download, tests, backtest, app).

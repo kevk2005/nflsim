@@ -191,3 +191,15 @@ def test_weather_forecasts_upcoming_only():
     assert "past" not in r.index
     assert r.loc["dome", "status"] == "indoor" and pd.isna(r.loc["dome", "temp_f"])
     assert r.loc["open", "temp_f"] == 30.0 and len(calls) == 1
+
+
+def test_inj_margin_option():
+    """Retest 2b: inj_margin needs key_injuries; its total target comes from the
+    same options with injuries off."""
+    from nflsim.team_model import M5Options
+    o = M5Options.parse("qb_split,key_injuries,inj_margin")
+    assert o.tag() == "qb_split+key_injuries+inj_margin"
+    assert o.without_injuries() == M5Options(qb_split=True)
+    assert "inj_skill" in o.static_cols and "inj_skill" not in o.without_injuries().static_cols
+    with pytest.raises(ValueError):
+        M5Options(inj_margin=True)

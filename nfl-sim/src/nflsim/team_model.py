@@ -154,12 +154,26 @@ class M5Options:
                   tz_diff (|time-zone shift| offense minus defense, hours).
     player_avail  player layer only: a Questionable/Doubtful player's P(active) is
                   capped at his estimated P(plays) (players.fit_team_players).
+    inj_margin    retest 2b (SPEC.md): with key_injuries, each game's simulation is
+                  shifted (anchor.solve_anchor) so its mean total equals the
+                  no-injury model's and its mean margin stays the injury model's.
+                  Injuries then move the margin, not the expected total.
     """
     qb_split: bool = False
     qb_avail: bool = False
     key_injuries: bool = False
     travel: bool = False
     player_avail: bool = False
+    inj_margin: bool = False
+
+    def __post_init__(self):
+        if self.inj_margin and not self.key_injuries:
+            raise ValueError("inj_margin needs key_injuries")
+
+    def without_injuries(self) -> "M5Options":
+        """The same options with key_injuries and inj_margin off (the total target)."""
+        from dataclasses import replace as _r
+        return _r(self, key_injuries=False, inj_margin=False)
 
     @property
     def static_cols(self) -> list[str]:
@@ -191,9 +205,10 @@ class M5Options:
 
 
 # Options that passed the Milestone 5 keep test (README "Milestone 5"; results in
-# data/processed/m5/). qb_split passed within noise; player_avail passed clearly.
-# Failed and left off: qb_avail, key_injuries (total MAE +0.0202 vs the 0.02 limit), travel.
-KEPT_M5 = M5Options(qb_split=True, player_avail=True)
+# data/processed/m5/). qb_split passed within noise; player_avail passed clearly;
+# key_injuries + inj_margin passed the pre-registered retest 2b (key_injuries alone
+# failed: total MAE +0.0202 vs the 0.02 limit). Failed and off: qb_avail, travel.
+KEPT_M5 = M5Options(qb_split=True, player_avail=True, key_injuries=True, inj_margin=True)
 
 
 def _col(gf: pd.DataFrame, name: str, default: float = 0.0) -> pd.Series:

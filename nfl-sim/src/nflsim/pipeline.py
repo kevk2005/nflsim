@@ -62,6 +62,26 @@ class SimulatedGame:
     anchor: dict = None          # mode + line + solved offense shifts (see anchor.py)
 
 
+def _independent_sim(ctx, team_model, mu, row, cutoff, n_sims, seed, bootstrap_rng,
+                     qb_exits, pass_shock):
+    """Independent-mode simulation. With M5 option inj_margin (Milestone 5 retest
+    2b, kept), the injury model's simulation is shifted (anchor.solve_anchor) so
+    its mean total equals the no-injury model's mean total (same seed) while its
+    mean margin stays its own: injuries move the margin, not the total."""
+    from .anchor import solve_anchor
+    from .backtest import INJ_MARGIN_TOL
+    if not team_model.opts.inj_margin:
+        return simulate(team_model, mu, n_sims, seed=seed), {}
+    tm0 = fit_team_model(cutoff, ctx.drives, ctx.pat, ctx.gf, rng=bootstrap_rng,
+                         bootstrap=bootstrap_rng is not None, m5=team_model.opts.without_injuries())
+    mu0 = replace(matchup_from_features(row, tm0), qb_exits=bool(qb_exits), pass_shock=float(pass_shock))
+    t_total = float(simulate(tm0, mu0, n_sims, seed=seed).total.mean())
+    a = solve_anchor(team_model, mu, float("nan"), t_total, n_sims, seed, tol=INJ_MARGIN_TOL,
+                     keep_margin=True)
+    return a.sim, {"inj_target_total": t_total, "inj_unshifted_total": a.base_total,
+                   "inj_margin": a.base_margin, "inj_converged": a.converged}
+
+
 def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0,
                   cutoff=None, team_model: TeamModel | None = None,
                   bootstrap_rng: np.random.Generator | None = None,
@@ -132,9 +152,13 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
             info["ep_away"] = ep_change(team_model, mu, 1, a.d_away)
         else:
             info = {"mode": "independent", "fallback": f"{line.note} ({line.source})"}
-            sim = simulate(team_model, mu, n_sims, seed=seed)
+            sim, extra = _independent_sim(ctx, team_model, mu, row, cutoff, n_sims, seed,
+                                          bootstrap_rng, qb_exits, pass_shock)
+            info.update(extra)
     else:
-        sim = simulate(team_model, mu, n_sims, seed=seed)
+        sim, extra = _independent_sim(ctx, team_model, mu, row, cutoff, n_sims, seed,
+                                      bootstrap_rng, qb_exits, pass_shock)
+        info.update(extra)
     ps = simulate_players(sim, ctx.tmpl, teams, np.random.default_rng([seed, 1]))
     from .weather import describe as weather_note, latest_forecast
     o = team_model.opts
@@ -151,6 +175,11 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
          + (" (backup plays the whole game in the other simulations)." if o.qb_avail
             else " (not used: the expected starter always starts).")),
         f"Milestone 5 options in the drive model: {o.tag() or 'none'} (see README).",
+        ("Injuries move the margin, not the total: the simulation is shifted so its mean total "
+         f"equals the no-injury model's ({info['inj_target_total']:.1f}; unshifted "
+         f"{info['inj_unshifted_total']:.1f})." if "inj_target_total" in info else
+         "Key injuries (skill usage, OL, pass rushers): not in the drive model."
+         if not o.key_injuries else "Key injuries: in the drive model (total not held)."),
         "Inactives: official game-day inactive lists are not used.",
         ("QB early exits: simulated (blowout pulls and injury/benching, rates from 2018-20)."
          if qb_exits else "QB early exits: OFF (the starter plays every snap)."),

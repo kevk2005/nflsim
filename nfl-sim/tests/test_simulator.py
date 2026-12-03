@@ -75,12 +75,16 @@ def test_reproducible(model, matchup):
 
 
 def test_drive_probs_and_monotonic(model):
-    base = np.zeros(len(STATIC_COLS))
+    # the model's own columns (Milestone 5 options change them: qb_split replaces
+    # off_epa with off_run + off_pass_resid, key_injuries adds three)
+    cols = model.static_cols
+    off = "off_epa" if "off_epa" in cols else "off_pass_resid"
+    base = np.zeros(len(cols))
     good = base.copy()
-    good[STATIC_COLS.index("off_epa")] = 0.15
+    good[cols.index(off)] = 0.15
     rows = []
     for s in (base, good):
-        X, _ = dynamic_features(s, STATIC_COLS, np.array([75.0]), np.array([1]),
+        X, _ = dynamic_features(s, cols, np.array([75.0]), np.array([1]),
                                 np.array([900.0]), np.array([0.0]))
         rows.append(model.drive.predict_proba(X)[0])
     assert np.allclose([r.sum() for r in rows], 1)

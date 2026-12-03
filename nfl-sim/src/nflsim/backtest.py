@@ -22,6 +22,7 @@ from .anchor import get_line, solve_anchor
 from .team_model import compute_elo, fit_team_model, with_elo
 
 N_KEEP = 200  # simulated games kept per real game for distribution checks
+INJ_MARGIN_TOL = 0.05  # points; retest 2b solver tolerance (SPEC.md)
 
 
 def american_to_prob(ml: pd.Series) -> pd.Series:
@@ -67,9 +68,12 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
                  verbose: bool = True, end_season: int | None = None, save: bool = True,
                  mode: str = "independent", qb_exits: bool = True, pass_shock: float = 0.0,
                  m5=None, features_tag: str | None = None, out_tag: str | None = None,
-                 **fit_kwargs):
+                 seed_from_season: int | None = None, **fit_kwargs):
     """m5: team_model.M5Options (default KEPT_M5). features_tag: rating-variant
-    feature file. out_tag: file suffix for M5 test runs (default: derived)."""
+    feature file. out_tag: file suffix for M5 test runs (default: derived).
+    seed_from_season: draw per-game seeds as if the run had started in that
+    season (so a run split by season gets the same seed per game as one full
+    run: common random numbers with the baseline)."""
     from .team_model import KEPT_M5
     m5 = KEPT_M5 if m5 is None else m5
     games, gf, drives, pat = load_inputs(features_tag)
@@ -77,11 +81,19 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
     if end_season is not None:
         test = test[test["season"] <= end_season]
     rng = np.random.default_rng(seed)
+    if seed_from_season is not None and seed_from_season < start_season:
+        skip = int(((games["season"] >= seed_from_season) & (games["season"] < start_season)
+                    & games["label_home_score"].notna()).sum())
+        for _ in range(skip):            # one draw per earlier game, as in the loop below
+            rng.integers(1 << 31)
     preds, samples = [], []
     t0 = time.time()
     for (season, week), wk in test.groupby(["season", "week"], sort=True):
         cutoff = wk["gameday"].min()
         tm = fit_team_model(cutoff, drives, pat, gf, m5=m5, **fit_kwargs)
+        # inj_margin (retest 2b): the no-injury model supplies each game's total target.
+        tm0 = (fit_team_model(cutoff, drives, pat, gf, m5=m5.without_injuries(), **fit_kwargs)
+               if m5.inj_margin else None)
         # Home-team baseline from prior non-neutral games (previous 5 seasons).
         hist = games[(games["gameday"] < cutoff) & (games["season"] >= season - 5)
                      & games["label_home_score"].notna() & (games["neutral"] == 0)]
@@ -110,6 +122,16 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
                 else:
                     r = simulate(tm, mu, n_sims, seed=sseed)
                     anc = {"anchored": False, "fallback": line.note}
+            elif m5.inj_margin:
+                mu0 = replace(matchup_from_features(row, tm0), qb_exits=qb_exits, pass_shock=pass_shock)
+                t_total = float(simulate(tm0, mu0, n_sims, seed=sseed).total.mean())
+                a = solve_anchor(tm, mu, float("nan"), t_total, n_sims, sseed, tol=INJ_MARGIN_TOL,
+                                 keep_margin=True)
+                r = a.sim
+                anc = {"inj_target_total": t_total, "inj_target_margin": a.base_margin,
+                       "inj_unshifted_total": a.base_total, "inj_d_home": a.d_home,
+                       "inj_d_away": a.d_away, "inj_converged": a.converged,
+                       "inj_iterations": a.iterations}
             else:
                 r = simulate(tm, mu, n_sims, seed=sseed)
             preds.append({
