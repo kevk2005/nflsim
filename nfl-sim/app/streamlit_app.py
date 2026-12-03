@@ -176,6 +176,127 @@ h1, h2, h3 { letter-spacing: -.3px; }
 """, unsafe_allow_html=True)
 
 
+# ── redesign: type, hero, slate, take cards, motion ─────────────────────────
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap');
+.stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp li, .stApp h1, .stApp h2, .stApp h3,
+.stApp h4, .stApp h5 { font-family: 'Inter', sans-serif; }
+.stAppDeployButton { display:none; }
+.block-container { padding-top: 3.2rem !important; }
+
+/* brand bar */
+.brand { display:flex; align-items:baseline; gap:14px; margin:0 0 6px; }
+.brand-title { font-family:'Bebas Neue', sans-serif; font-size:44px; line-height:1; letter-spacing:2px;
+  background:linear-gradient(90deg,#f8fafc 0%,#60a5fa 35%,#4ade80 65%,#f8fafc 100%);
+  background-size:250% auto; -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation: shine 7s linear infinite; }
+.brand-sub { color:#64748b; font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:1.5px; }
+@keyframes shine { to { background-position: 250% center; } }
+
+/* slate: one card per game */
+.st-key-slate [data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:8px !important; }
+.st-key-slate [data-testid="stColumn"] { flex:1 1 150px !important; min-width:150px !important; max-width:200px; }
+.st-key-slate button { min-height:66px; border-radius:12px; border:1px solid #1e2d44;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.st-key-slate button:hover { transform: translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.45); }
+.st-key-slate button p { white-space:pre-line; line-height:1.3; font-size:12px; color:#cbd5e1; }
+.st-key-slate button p strong { font-family:'Bebas Neue',sans-serif; font-size:23px; font-weight:400;
+  letter-spacing:1px; color:#f8fafc; }
+@media (max-width: 640px) {
+  .st-key-slate [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; overflow-x:auto; padding-bottom:6px; }
+  .st-key-slate [data-testid="stColumn"] { flex:0 0 140px !important; }
+}
+
+/* hero matchup banner */
+.hero { position:relative; overflow:hidden; border-radius:18px; padding:22px 26px 16px; margin:8px 0 12px;
+  border:1px solid #1e2d44; background:#0f1520; animation: rise .45s ease-out both; }
+.hero::before { content:""; position:absolute; inset:0; opacity:.55;
+  background: radial-gradient(ellipse at 0% 50%, var(--ac) 0%, transparent 55%),
+              radial-gradient(ellipse at 100% 50%, var(--hc) 0%, transparent 55%); }
+.hero::after { content:""; position:absolute; inset:0; opacity:.035;      /* yard lines */
+  background: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10%); }
+.hero > * { position:relative; z-index:1; }
+.hero-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.hero-team { min-width:0; }
+.hero-team.home { text-align:right; }
+.hero-abbr { font-family:'Bebas Neue',sans-serif; font-size:64px; line-height:.9; letter-spacing:2px; color:#fff;
+  text-shadow:0 4px 18px rgba(0,0,0,.6); }
+.hero-name { font-size:14px; font-weight:700; color:#e2e8f0; }
+.hero-rec { font-size:12px; color:#94a3b8; font-weight:600; margin-top:2px; }
+.hero-mid { text-align:center; }
+.hero-proj { font-family:'Bebas Neue',sans-serif; font-size:52px; line-height:1; color:#f8fafc; letter-spacing:1px; }
+.hero-proj span { color:#64748b; padding:0 10px; }
+.hero-tag { display:inline-block; font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase;
+  color:#0b1220; background:#e2e8f0; border-radius:6px; padding:2px 8px; margin-bottom:6px; }
+.hero-tag.final { background:#4ade80; }
+.hero-sub { font-size:11px; color:#94a3b8; text-transform:uppercase; letter-spacing:1.2px; margin-top:4px; }
+.wp { display:flex; height:30px; border-radius:15px; overflow:hidden; margin:16px 0 10px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.wp > div { display:flex; align-items:center; font-weight:800; font-size:13px; color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.6); animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+.wp-a { background:linear-gradient(90deg, var(--ac), color-mix(in srgb, var(--ac) 70%, #fff)); padding-left:12px;
+  transform-origin:left; }
+.wp-h { background:linear-gradient(90deg, color-mix(in srgb, var(--hc) 70%, #fff), var(--hc)); justify-content:flex-end;
+  padding-right:12px; transform-origin:right; }
+@keyframes grow { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.hero-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { display:inline-flex; align-items:center; gap:5px; background:rgba(15,21,32,.75); border:1px solid #23324a;
+  border-radius:999px; padding:3px 10px; font-size:12px; color:#cbd5e1; font-weight:600; }
+.chip.live { color:#fbbf24; border-color:#5b4a1a; }
+.chip.live::before { content:""; width:7px; height:7px; border-radius:50%; background:#fbbf24;
+  animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.7); } }
+@media (max-width: 640px) {
+  .hero { padding:16px 14px 12px; }
+  .hero-abbr { font-size:40px; } .hero-proj { font-size:34px; } .hero-name { display:none; }
+}
+
+/* the model's take cards */
+.take { background:linear-gradient(180deg,#141b27,#10151f); border:1px solid #1e2d44; border-radius:14px;
+  padding:14px 16px; height:100%; transition: transform .15s ease, border-color .15s ease; animation: rise .5s ease-out both; }
+.take:hover { transform: translateY(-2px); border-color:#2c4266; }
+.take-h { font-size:11px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase; color:#64748b; }
+.take-vs { display:flex; justify-content:space-between; gap:8px; margin:8px 0 10px; }
+.take-vs div { flex:1; }
+.take-lbl { font-size:11px; color:#64748b; font-weight:600; }
+.take-val { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:.5px; color:#f8fafc; line-height:1.05; }
+.verdict { display:inline-block; border-radius:8px; padding:4px 10px; font-size:13px; font-weight:700; }
+.v-none { background:#1a2333; color:#94a3b8; }
+.v-lean { background:#2a2410; color:#fbbf24; }
+.v-strong { background:#2b1410; color:#fb923c; box-shadow:0 0 18px rgba(251,146,60,.25); }
+.v-na { background:#1a2333; color:#64748b; }
+
+/* section headings */
+.sec { font-family:'Bebas Neue',sans-serif; font-size:26px; letter-spacing:1px; color:#f1f5f9; margin:18px 0 6px; }
+.sec small { font-family:'Inter',sans-serif; font-size:12px; color:#64748b; letter-spacing:0; margin-left:8px; font-weight:600; }
+
+/* prop edge cards */
+.edge { border-radius:14px; padding:12px 14px; border:1px solid #1e2d44; background:#121a26; height:100%;
+  transition: transform .15s ease; animation: rise .5s ease-out both; }
+.edge:hover { transform: translateY(-2px); }
+.edge.up { border-left:4px solid #4ade80; } .edge.down { border-left:4px solid #f87171; }
+.edge-name { font-weight:800; color:#f8fafc; font-size:14px; }
+.edge-mkt { color:#94a3b8; font-size:12px; margin-bottom:6px; }
+.edge-num { font-family:'Bebas Neue',sans-serif; font-size:30px; line-height:1; }
+.edge.up .edge-num { color:#4ade80; } .edge.down .edge-num { color:#f87171; }
+.edge-foot { font-size:12px; color:#94a3b8; margin-top:4px; }
+
+/* metric tiles + buttons + tabs */
+[data-testid="stMetric"] { transition: transform .15s ease, border-color .15s ease; }
+[data-testid="stMetric"]:hover { transform: translateY(-2px); border-color:#2c4266 !important; }
+.stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricValue"] * {
+  font-family:'Bebas Neue',sans-serif !important; letter-spacing:.5px; font-size:34px; }
+.stButton button { transition: transform .12s ease, box-shadow .12s ease, background .12s ease; }
+.stButton button:active { transform: scale(.97); }
+.stTabs [data-baseweb="tab"] { font-size:14px; }
+.stTabs [aria-selected="true"] { border-bottom: 3px solid #4ade80 !important; }
+[data-testid="stAlert"] { border-radius:12px; }
+</style>
+""", unsafe_allow_html=True)
+
+
 # ── chart helpers ────────────────────────────────────────────────────────────
 _C = dict(
     background="transparent",
@@ -223,7 +344,8 @@ def _dc(chart):
     return chart.configure(**_C)
 
 
-def margin_chart(margins: np.ndarray, away: str, home: str) -> alt.Chart:
+def margin_chart(margins: np.ndarray, away: str, home: str, home_c: str = HOME_C,
+                 away_c: str = AWAY_C) -> alt.Chart:
     # Colour by winner. Done in pandas: after Altair bins `margin`, `datum.margin` no
     # longer exists, so a condition on it was always false and every bar was away-coloured.
     df = pd.DataFrame({"margin": margins})
@@ -232,7 +354,7 @@ def margin_chart(margins: np.ndarray, away: str, home: str) -> alt.Chart:
         x=alt.X("margin:Q", bin=alt.Bin(step=3), title="Margin  (home − away)"),
         y=alt.Y("count():Q", title="Simulations", stack=True),
         color=alt.Color("winner:N", scale=alt.Scale(domain=[home, away, "Tie"],
-                                                     range=[HOME_C, AWAY_C, NEUT_C]),
+                                                     range=[home_c, away_c, NEUT_C]),
                         legend=alt.Legend(title=None, orient="top-left")),
         tooltip=["winner:N", alt.Tooltip("margin:Q", bin=alt.Bin(step=3)), "count():Q"],
     )
@@ -242,7 +364,8 @@ def margin_chart(margins: np.ndarray, away: str, home: str) -> alt.Chart:
     return _dc((base.mark_bar(opacity=0.85) + zero).properties(height=200))
 
 
-def scores_chart(home_s: np.ndarray, away_s: np.ndarray, home: str, away: str) -> alt.Chart:
+def scores_chart(home_s: np.ndarray, away_s: np.ndarray, home: str, away: str,
+                 home_c: str = HOME_C, away_c: str = AWAY_C) -> alt.Chart:
     df = pd.concat([
         pd.DataFrame({"score": home_s, "team": home}),
         pd.DataFrame({"score": away_s, "team": away}),
@@ -253,7 +376,7 @@ def scores_chart(home_s: np.ndarray, away_s: np.ndarray, home: str, away: str) -
         alt.Chart(df).mark_bar(opacity=0.55, binSpacing=0).encode(
             x=alt.X("score:Q", bin=alt.Bin(step=3), title="Score"),
             y=alt.Y("count():Q", title="Simulations", stack=None),
-            color=alt.Color("team:N", scale=alt.Scale(domain=[home, away], range=[HOME_C, AWAY_C]),
+            color=alt.Color("team:N", scale=alt.Scale(domain=[home, away], range=[home_c, away_c]),
                             legend=alt.Legend(title=None, orient="top-left")),
             tooltip=["team:N", alt.Tooltip("score:Q", bin=alt.Bin(step=3)), "count():Q"],
         ).properties(height=200)
@@ -460,30 +583,61 @@ def _sync_with_refresh():
 
 _sync_with_refresh()
 
-# ── sidebar ──────────────────────────────────────────────────────────────────
+# ── data + which game is open ────────────────────────────────────────────────
 lines, props = snapshots()
 ctx = context()
 glist = A.game_list(lines, props, ctx.games)
 best  = best_config()
 
+if glist.empty:
+    st.error("No saved odds yet. Pull lines with `python -m nflsim.odds_feed pull-lines`, then reload.")
+    st.stop()
+
+glist["kick"] = [A.kickoff_utc(r.gameday, r.gametime) for r in glist.itertuples()]
+# Book consensus (median over books' latest saved snapshot); handicap form: home fav = negative.
+_cons = A.consensus_lines(lines).set_index("game_id")
+glist["book_spread"] = glist["game_id"].map(_cons["home_spread"]) if len(_cons) else np.nan
+glist["book_total"] = glist["game_id"].map(_cons["total"]) if len(_cons) else np.nan
+
+
+def _spread_txt(home: str, away: str, hs) -> str:
+    if hs is None or pd.isna(hs):
+        return ""
+    return "PK" if hs == 0 else (f"{home} {hs:g}" if hs < 0 else f"{away} {-hs:g}")
+
+glist["_k"] = [k if k is not None else pd.Timestamp(r.gameday, tz="UTC") for k, r in zip(glist["kick"], glist.itertuples())]
+weeks = (glist[["season", "week"]].drop_duplicates()
+         .sort_values(["season", "week"], ascending=False).itertuples(index=False, name=None))
+weeks = list(weeks)
+
+
+def _default_game(wk) -> str:
+    g = glist[(glist["season"] == wk[0]) & (glist["week"] == wk[1])].sort_values("_k")
+    up = g[~g["played"]]
+    return (up if len(up) else g)["game_id"].iloc[0]
+
+
+if st.session_state.get("game_id") not in set(glist["game_id"]):
+    st.session_state["game_id"] = _default_game(weeks[0])
+
+
+def _pick_game(gid: str):
+    st.session_state["game_id"] = gid
+
+
 with st.sidebar:
-    st.markdown("## 🏈 NFL Sim")
-    if glist.empty:
-        st.error("No saved odds snapshots. Pull lines with the odds_feed CLI first.")
-        st.stop()
-
-    gi = st.selectbox("Select game", range(len(glist)),
-                      format_func=lambda i: glist.loc[i, "label"], label_visibility="collapsed")
-    grow = glist.loc[gi]
-    game_id = grow["game_id"]
-
-    if st.button("↻  Reload odds", width="stretch"):
+    st.markdown("<div class='brand-title' style='font-size:34px'>NFL SIM</div>"
+                "<div class='brand-sub' style='margin-bottom:14px'>Monte Carlo game lab</div>",
+                unsafe_allow_html=True)
+    st.markdown("**Data**")
+    if st.button("↻  Reload odds", width="stretch",
+                 help="Re-reads the odds already saved on disk. Free: no API call."):
         snapshots.clear(); st.rerun()
 
     if st.button("⟳  Refresh injuries & data", width="stretch",
                  help="Downloads the current season from nflverse (injury reports, depth charts, "
                       "rosters, stats; rebuilt nightly) and rebuilds the model inputs. 1–3 min."):
-        import os, subprocess, sys
+        import subprocess, sys
         env = dict(os.environ)
         env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src") + os.pathsep + env.get("PYTHONPATH", "")
         with st.spinner("Refreshing data (download + rebuild, 1–3 min)…"):
@@ -504,15 +658,71 @@ with st.sidebar:
     st.caption("Data last refreshed: "
                + (pd.Timestamp(_lr["finished_at"]).strftime("%b %d %H:%M UTC") if _lr else "never (this app)"))
 
+    st.markdown("**Model**")
     with st.expander("⚙  Simulation settings"):
         modes  = ["independent", "market_anchored"]
-        mode   = st.selectbox("Mode", modes, index=modes.index(best.get("mode", "independent")))
+        mode   = st.selectbox("Mode", modes, index=modes.index(best.get("mode", "independent")),
+                              help="independent: the model's own numbers. market_anchored: shifted so the "
+                                   "average margin and total match the book's spread and total.")
         qbx    = st.toggle("QB early exits", value=best.get("qb_exits", "on") == "on")
         n_sims = st.select_slider("Simulations", [2000, 5000, 10000, 20000, 50000], value=10000)
         seed   = st.number_input("Seed", 0, 10**6, 0, label_visibility="visible")
         settlement = st.selectbox("Push settlement", ["reduce", "void_parlay", "push_loses"])
         B = st.slider("Bootstrap refits", 0, 20, 10)
     st.caption("Pass shock: **off** (failed keep test).")
+
+
+# ── brand bar + slate ─────────────────────────────────────────────────────────
+game_id = st.session_state["game_id"]
+grow = glist.set_index("game_id").loc[game_id]
+grow = pd.concat([pd.Series({"game_id": game_id}), grow])
+cur_wk = (int(grow["season"]), int(grow["week"]))
+
+bL, bR = st.columns([5, 1], vertical_alignment="bottom")
+bL.markdown(f"<div class='brand'><span class='brand-title'>NFL SIM</span>"
+            f"<span class='brand-sub'>{cur_wk[0]} · Week {cur_wk[1]} slate</span></div>",
+            unsafe_allow_html=True)
+with bR.popover("How it works", width="stretch"):
+    st.markdown(
+        "1. **Pick a game** from the slate below.\n"
+        "2. **Matchup** shows who the model likes: it plays the game thousands of times, drive by drive.\n"
+        "3. **Props** lists every player market with the model's chance next to the book's.\n"
+        "4. **Parlay Builder**: click prices to build a slip. The hit chance comes from the same simulated "
+        "games, so correlated legs (a QB and his receiver) are priced together.\n"
+        "5. **My Bets** saves slips and grades them after the game.\n\n"
+        "Honest note: in backtests the book's closing line has been more accurate than this model. "
+        "Treat its leans as a second opinion, not a sure thing.")
+
+if len(weeks) > 1:
+    _wl = [f"{w[0]} · Week {w[1]}" for w in weeks]
+    _ws = st.segmented_control("Week", _wl, default=_wl[weeks.index(cur_wk)], key="slate_week",
+                               label_visibility="collapsed")
+    if _ws and _ws != _wl[weeks.index(cur_wk)]:
+        st.session_state["game_id"] = _default_game(weeks[_wl.index(_ws)])
+        st.rerun()
+
+slate = glist[(glist["season"] == cur_wk[0]) & (glist["week"] == cur_wk[1])].sort_values(["_k", "game_id"])
+_card_css = []
+with st.container(key="slate"):
+    cols = st.columns(len(slate))
+    for c, r in zip(cols, slate.itertuples()):
+        ac, hc = A.matchup_colors(r.away_team, r.home_team)
+        if r.played:
+            sub = f"Final {int(r.label_away_score)}–{int(r.label_home_score)}"
+        else:
+            kt = r.kick.tz_convert("America/New_York") if r.kick is not None else None
+            when = (kt.strftime("%a ") + kt.strftime("%I:%M%p").lstrip("0").lower()) if kt is not None else ""
+            line = _spread_txt(r.home_team, r.away_team, r.book_spread)
+            sub = f"{when}{' · ' + line if line else ''}"
+        c.button(f"**{r.away_team} @ {r.home_team}**\n{sub}", key=f"slate_{r.game_id}", width="stretch",
+                 type="primary" if r.game_id == game_id else "secondary",
+                 on_click=_pick_game, args=(r.game_id,))
+        _card_css.append(
+            f".st-key-slate_{r.game_id} button {{ background: linear-gradient(115deg, {ac}40 0%, #141b27 42%, "
+            f"#141b27 58%, {hc}40 100%) !important; }}")
+    _card_css.append(f".st-key-slate_{game_id} button {{ border:1px solid #4ade80 !important; "
+                     "box-shadow:0 0 0 1px #4ade80, 0 8px 22px rgba(74,222,128,.18); }")
+st.markdown("<style>" + "\n".join(_card_css) + "</style>", unsafe_allow_html=True)
 
 
 # ── run simulation once per game/settings combo ───────────────────────────────
@@ -523,69 +733,87 @@ home_team = grow["home_team"]
 home_wp   = sim.home_win_prob()
 away_wp   = 1.0 - home_wp
 wx        = _weather_row(game_id)
+AC, HC    = A.matchup_colors(away_team, home_team)      # team accent colours
 
 
-# ── game header ───────────────────────────────────────────────────────────────
+# ── hero: matchup banner ─────────────────────────────────────────────────────
 _gts = pd.Timestamp(grow["gameday"])
-gday = f"{_gts.strftime('%a %b')} {_gts.day}, {_gts.year}"
-
+gday = f"{_gts.strftime('%a %b')} {_gts.day}"
 gmtime = str(grow.get("gametime") or "").strip()
 _st = ctx.games.loc[ctx.games["game_id"] == game_id, "stadium"]
 venue_name = str(_st.iloc[0]) if len(_st) and isinstance(_st.iloc[0], str) else ""
+_kick = grow["kick"]
+_kt = _kick.tz_convert("America/New_York") if _kick is not None else None
+_when = (f"{gday} · " + _kt.strftime("%I:%M %p").lstrip("0") + " ET") if _kt is not None else gday
 
-wx_html = ""
+wx_chip = ""
 if wx:
     if wx.get("status") == "indoor":
-        wx_html = '<span class="wx" title="info only, not a model input">🏟 Indoor</span>'
+        wx_chip = '<span class="chip" title="info only, not a model input">🏟 Indoor</span>'
     elif wx.get("temp_f") is not None and not pd.isna(wx["temp_f"]):
         t, w, pp = wx["temp_f"], wx.get("wind_mph", 0), wx.get("precip_prob", 0)
-        tc = "wx-cold" if t < 40 else ("wx-hot" if t > 80 else "")
-        wc = "wx-wind" if w > 15 else ""
-        wx_html = (f'<span class="wx" title="forecast, info only, not a model input">'
-                   f'<span class="{tc}">🌡 {t:.0f}°F</span>'
-                   f'  <span class="{wc}">💨 {w:.0f} mph</span>'
-                   + (f'  🌧 {pp:.0f}%' if pp and pp >= 20 else "")
-                   + " · forecast</span>")
+        wx_chip = (f'<span class="chip" title="forecast, info only, not a model input">🌡 {t:.0f}°F · 💨 {w:.0f} mph'
+                   + (f' · 🌧 {pp:.0f}%' if pp and pp >= 20 else "") + "</span>")
 
-final_str = ""
-if grow.get("played") and not pd.isna(grow.get("label_home_score", float("nan"))):
-    final_str = f' &nbsp;·&nbsp; <span style="color:#4ade80;font-weight:700">FINAL {int(grow.label_away_score)}–{int(grow.label_home_score)}</span>'
-
-# Built as one line on purpose: Markdown ends an HTML block at a blank line, and an
-# empty {final_str}/{wx_html} left a blank line that turned the rest into a code block.
-_meta = f"{gday}{(' · ' + gmtime) if gmtime else ''}{(' · ' + venue_name) if venue_name else ''}"
+played = bool(grow.get("played"))
+a_rec = A.team_record(ctx.games, away_team, int(grow["season"]), grow["gameday"])
+h_rec = A.team_record(ctx.games, home_team, int(grow["season"]), grow["gameday"])
+a_pts, h_pts = float(sim.away_score.mean()), float(sim.home_score.mean())
+if played:
+    mid = (f'<div class="hero-tag final">Final</div><div class="hero-proj">{int(grow["label_away_score"])}'
+           f'<span>–</span>{int(grow["label_home_score"])}</div>'
+           f'<div class="hero-sub">model projected {a_pts:.1f} – {h_pts:.1f}</div>')
+    status_chip = ""
+else:
+    mid = (f'<div class="hero-tag">Projected</div><div class="hero-proj">{a_pts:.1f}<span>–</span>{h_pts:.1f}</div>'
+           f'<div class="hero-sub">{n_sims:,} simulated games</div>')
+    cd = A.countdown(_kick)
+    status_chip = f'<span class="chip live">{cd}</span>' if cd else ""
+ap = int(round(away_wp * 100)); hp = 100 - ap
+_book = _spread_txt(home_team, away_team, grow.get("book_spread"))
+if not pd.isna(grow.get("book_total")):
+    _book += (" · " if _book else "") + f"O/U {float(grow['book_total']):g}"
+# One line on purpose: Markdown ends an HTML block at a blank line.
 st.markdown(
-    '<div class="gh">'
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">'
-    f'<div><span class="gh-team">{away_team}</span><span class="gh-at">@</span>'
-    f'<span class="gh-team">{home_team}</span>{final_str}</div>'
-    f'<div style="text-align:right"><div class="gh-meta">{_meta}</div>{wx_html}</div>'
-    '</div></div>',
+    f'<div class="hero" style="--ac:{AC};--hc:{HC}">'
+    '<div class="hero-row">'
+    f'<div class="hero-team"><div class="hero-abbr">{away_team}</div><div class="hero-name">{A.team_name(away_team)}</div>'
+    f'<div class="hero-rec">{a_rec} · away</div></div>'
+    f'<div class="hero-mid">{mid}</div>'
+    f'<div class="hero-team home"><div class="hero-abbr">{home_team}</div><div class="hero-name">{A.team_name(home_team)}</div>'
+    f'<div class="hero-rec">home · {h_rec}</div></div>'
+    '</div>'
+    f'<div class="wp" title="model win probability"><div class="wp-a" style="width:{ap}%">{away_team} {away_wp:.0%}</div>'
+    f'<div class="wp-h" style="width:{hp}%">{home_wp:.0%} {home_team}</div></div>'
+    '<div class="hero-chips">'
+    f'{status_chip}<span class="chip">📅 {_when}</span>'
+    + (f'<span class="chip">📍 {venue_name}</span>' if venue_name else "")
+    + wx_chip
+    + (f'<span class="chip" title="median of each book’s latest saved line">📈 Book: {_book}</span>' if _book else "")
+    + '</div></div>',
     unsafe_allow_html=True)
 
 
 # ── injury report freshness (every tab) ──────────────────────────────────────
-if not grow["played"]:
+if not played:
     _ir = A.injury_report_status(int(grow["season"]), int(grow["week"]), (away_team, home_team))
-    _dl = f" (injury data downloaded {_ir['downloaded_at']:%b %d %H:%M} UTC)" if _ir["downloaded_at"] is not None else ""
+    _dl = f" (data downloaded {_ir['downloaded_at']:%b %d %H:%M} UTC)" if _ir["downloaded_at"] is not None else ""
     if _ir["level"] == "none":
-        st.warning(f"**Injury report not loaded for week {int(grow['week'])}{_dl}: every player is assumed "
-                   "healthy.** The model's injury inputs are zero and both starting QBs play. Final reports "
-                   "usually come out two days before the game; then use **Refresh injuries & data** in the "
-                   "sidebar.")
+        st.warning(f"🩹 **Injury report not loaded for week {int(grow['week'])}**: everyone is assumed healthy, "
+                   f"including both starting QBs{_dl}. Final reports land about two days before kickoff; "
+                   "then hit **Refresh injuries & data** in the sidebar.")
     elif _ir["level"] == "partial":
         _no = [t for t, v in _ir["teams"].items() if v["statuses"] == 0]
-        st.info(f"Injury report partly loaded{_dl}: no game statuses (Questionable / Doubtful / Out) yet for "
-                f"{', '.join(_no)}. That is normal before the final report (or if the team lists none). "
-                "Refresh after the final report.")
+        st.info(f"🩹 Injury report partly loaded{_dl}: no Questionable / Doubtful / Out listings yet for "
+                f"{', '.join(_no)}. Normal before the final report (or if nobody is listed).")
     if _ir["stale"]:
-        st.warning("Newer injury data has been downloaded than the model inputs were built from. "
-                   "Use **Refresh injuries & data** in the sidebar (or `python -m nflsim.refresh --no-download`).")
+        st.warning("🩹 Newer injury data was downloaded than the model is using. "
+                   "Hit **Refresh injuries & data** in the sidebar.")
 
 
 # ── tabs ──────────────────────────────────────────────────────────────────────
 TAB_GAME, TAB_PROPS, TAB_PARLAY, TAB_BETS, TAB_RES = st.tabs(
-    ["📊  Game", "📋  Props", "🎯  Parlay Builder", "💰  My Bets", "🔬  Research"]
+    ["🏟️  Matchup", "📋  Props", "🎯  Parlay Builder", "💰  My Bets", "🔬  Research"]
 )
 
 
@@ -593,115 +821,106 @@ TAB_GAME, TAB_PROPS, TAB_PARLAY, TAB_BETS, TAB_RES = st.tabs(
 # TAB 1 — GAME OVERVIEW
 # ═══════════════════════════════════════════════════════════════════════════════
 with TAB_GAME:
-    # ── win probability ──
-    st.markdown("#### Win Probability")
-    cA, cB, cC = st.columns([2, 6, 2])
-    with cA:
-        st.metric(away_team, f"{away_wp*100:.1f}%",
-                  delta=f"{fmt_american(O.fair_odds(away_wp)['american'])}" if 0 < away_wp < 1 else None,
-                  delta_color="off", delta_arrow="off")
-    with cB:
-        pct = int(round(home_wp * 100))
-        bar_html = (
-            f'<div style="display:flex;border-radius:8px;overflow:hidden;height:38px;margin:8px 0">'
-            f'<div style="width:{100-pct}%;background:{AWAY_C};display:flex;align-items:center;'
-            f'justify-content:center;font-weight:700;font-size:14px;color:white">{away_team}</div>'
-            f'<div style="width:{pct}%;background:{HOME_C};display:flex;align-items:center;'
-            f'justify-content:center;font-weight:700;font-size:14px;color:white">{home_team}</div>'
-            f'</div>'
-        )
-        st.markdown(bar_html, unsafe_allow_html=True)
-    with cC:
-        st.metric(home_team, f"{home_wp*100:.1f}%",
-                  delta=f"{fmt_american(O.fair_odds(home_wp)['american'])}" if 0 < home_wp < 1 else None,
-                  delta_color="off", delta_arrow="off")
-
-    # ── market comparison ──
-    st.markdown("#### Key Markets  <span class='gh-meta'>Model vs book closing line</span>",
-                unsafe_allow_html=True)
+    # ── book's main game lines (pooled best-price board) ──
     board_snap = A.market_board_all(game_id, lines, props, home_team, away_team)
     gl = board_snap[(board_snap["group"] == "Game lines") & ~board_snap["alternate"].fillna(False)].copy()
     # `side` holds the book's outcome name ("Seattle Seahawks"); the team abbreviation
     # lives on the parsed leg, so key spread/moneyline lookups on that.
     gl["side"] = [l.side if l is not None else s for l, s in zip(gl["leg"], gl["side"])]
 
-    def _mkt_row(label, sim_val, mkt_val, sim_disp, mkt_disp, edge_disp, edge_good):
-        c1, c2, c3, c4 = st.columns([3, 2, 2, 2])
-        c1.markdown(f"**{label}**")
-        c2.markdown(f"<span class='odd'>{sim_disp}</span>", unsafe_allow_html=True)
-        c3.markdown(f"<span class='odd'>{mkt_disp}</span>", unsafe_allow_html=True)
-        css = "ev-g" if edge_good else ("ev-r" if edge_good is False else "ev-n")
-        c4.markdown(f"<span class='{css}'>{edge_disp}</span>", unsafe_allow_html=True)
-
-    _h, _s1, _s2, _s3 = st.columns([3, 2, 2, 2])
-    _h.markdown("<span class='gh-meta'>Market</span>", unsafe_allow_html=True)
-    _s1.markdown("<span class='gh-meta'>Model</span>", unsafe_allow_html=True)
-    _s2.markdown("<span class='gh-meta'>Book line</span>", unsafe_allow_html=True)
-    _s3.markdown("<span class='gh-meta'>Edge</span>", unsafe_allow_html=True)
-
     sim_margin = float(sim.margin.mean())
     sim_total  = float(sim.total.mean())
-
-    # Spread
-    spread_rows = gl[gl["market"] == "Spread"]
-    mkt_spread = None
-    if not spread_rows.empty:
-        h_sp = spread_rows[spread_rows["side"] == home_team]
-        mkt_spread = float(h_sp["point"].iloc[0]) if not h_sp.empty else None
     # Book spreads are quoted as a handicap (home favored by 6.5 → -6.5), so the model's
-    # equivalent home spread is -margin. Edge > 0 means the model likes the home side.
+    # equivalent home spread is -margin.
     sim_spread = -sim_margin
-    sp_edge = (mkt_spread - sim_spread) if mkt_spread is not None else None
-    _mkt_row("Spread (home)", sim_spread, mkt_spread,
-             f"{sim_spread:+.1f}", f"{mkt_spread:+.1f}" if mkt_spread is not None else "n/a",
-             f"{sp_edge:+.1f} pts" if sp_edge is not None else "—",
-             abs(sp_edge) > 0.5 if sp_edge is not None else None)
+    # Same consensus line as the slate and banner; the best-price main line if there is none.
+    h_sp = gl[(gl["market"] == "Spread") & (gl["side"] == home_team)]
+    ov = gl[(gl["market"] == "Total") & (gl["side"].str.lower() == "over")]
+    mkt_spread = (float(grow["book_spread"]) if not pd.isna(grow.get("book_spread"))
+                  else (float(h_sp["point"].iloc[0]) if not h_sp.empty else None))
+    mkt_total = (float(grow["book_total"]) if not pd.isna(grow.get("book_total"))
+                 else (float(ov["point"].iloc[0]) if not ov.empty else None))
+    ml = gl[gl["market"] == "Moneyline"]
+    _mlp = {t: float(ml[ml["side"] == t]["price"].iloc[0]) for t in (home_team, away_team)
+            if (ml["side"] == t).any()}
 
-    # Total
-    total_rows = gl[gl["market"] == "Total"]
-    mkt_total = None
-    if not total_rows.empty:
-        ov = total_rows[total_rows["side"].str.lower() == "over"]
-        mkt_total = float(ov["point"].iloc[0]) if not ov.empty else None
-    tot_edge = (sim_total - mkt_total) if mkt_total is not None else None
-    _mkt_row("Total (O/U)", sim_total, mkt_total,
-             f"{sim_total:.1f}", f"{mkt_total:.1f}" if mkt_total is not None else "n/a",
-             f"{tot_edge:+.1f} pts" if tot_edge is not None else "—",
-             abs(tot_edge) > 0.5 if tot_edge is not None else None)
+    sp_t = A.spread_take(sim_spread, mkt_spread, home_team, away_team)
+    to_t = A.total_take(sim_total, mkt_total)
+    ml_t = A.ml_take(home_wp, _mlp.get(home_team), _mlp.get(away_team), home_team, away_team)
 
-    # Moneyline
-    ml_rows = gl[gl["market"] == "Moneyline"]
-    for side_, wp_ in ((away_team, away_wp), (home_team, home_wp)):
-        mkt_ml_row = ml_rows[ml_rows["side"] == side_]
-        if not mkt_ml_row.empty:
-            mkt_ml = float(mkt_ml_row["price"].iloc[0])
-            mkt_p  = 1.0 / float(O.american_to_decimal(mkt_ml))
-            fair_a = O.fair_odds(wp_)["american"] if 0 < wp_ < 1 else np.nan
-            ml_ev  = O.expected_value(wp_, float(O.american_to_decimal(mkt_ml)))["roi"]
-            _mkt_row(f"ML {side_}", wp_, mkt_p,
-                     fmt_american(fair_a), f"{mkt_ml:+.0f}",
-                     f"{ml_ev:+.3f} EV", ml_ev > 0)
+    def _verdict(t: dict, unit: str) -> str:
+        if t["level"] == "na":
+            return "<span class='verdict v-na'>No book line saved</span>"
+        if t["level"] == "none":
+            return "<span class='verdict v-none'>🤝 Agrees with the book</span>"
+        e = f"{t['edge']:.1f} pts" if unit == "pts" else f"{t['edge']*100:.0f} pts of win %"
+        icon, word = ("🔥", "Strong lean") if t["level"] == "strong" else ("👀", "Lean")
+        return f"<span class='verdict v-{t['level']}'>{icon} {word}: {t['pick']} <small>({e})</small></span>"
 
-    st.divider()
+    def _fav(spread: float) -> str:
+        return "Pick'em" if abs(spread) < 0.05 else (f"{home_team} by {-spread:.1f}" if spread < 0
+                                                     else f"{away_team} by {spread:.1f}")
 
-    # ── score distributions ──
+    def _take_card(title, model_lbl, model_val, book_lbl, book_val, verdict, delay):
+        return (f"<div class='take' style='animation-delay:{delay}s'><div class='take-h'>{title}</div>"
+                f"<div class='take-vs'><div><div class='take-lbl'>{model_lbl}</div><div class='take-val'>{model_val}</div></div>"
+                f"<div><div class='take-lbl'>{book_lbl}</div><div class='take-val'>{book_val}</div></div></div>"
+                f"{verdict}</div>")
+
+    st.markdown("<div class='sec'>The model's take<small>model vs the book's line</small></div>",
+                unsafe_allow_html=True)
+    k1, k2, k3 = st.columns(3)
+    k1.markdown(_take_card("Spread", "Model", _fav(sim_spread), "Book",
+                           (_spread_txt(home_team, away_team, mkt_spread) or "—"),
+                           _verdict(sp_t, "pts"), 0.0), unsafe_allow_html=True)
+    k2.markdown(_take_card("Total points", "Model", f"{sim_total:.1f}", "Book",
+                           f"{mkt_total:g}" if mkt_total is not None else "—",
+                           _verdict(to_t, "pts"), 0.08), unsafe_allow_html=True)
+    _fav_t = home_team if home_wp >= 0.5 else away_team
+    _bp = ml_t.get("book_p_home")
+    k3.markdown(_take_card("Moneyline", f"Model · {_fav_t} wins", f"{max(home_wp, away_wp):.0%}",
+                           f"Book (no vig) · {_fav_t}",
+                           "—" if _bp is None else f"{(_bp if _fav_t == home_team else 1 - _bp):.0%}",
+                           _verdict(ml_t, "pct"), 0.16), unsafe_allow_html=True)
+    st.caption("Lean = the model differs from the book by 1+ point (spread, total) or 3+ points of win "
+               "probability; strong = 2.5+ points or 7+. In backtests the book's closing line has been more "
+               "accurate than this model, so a lean is a second opinion, not a sure thing.")
+
+    with st.expander("Book prices behind these numbers"):
+        rows_ = []
+        if mkt_spread is not None:
+            rows_.append({"Market": f"Spread ({home_team})", "Model": f"{sim_spread:+.1f}", "Book": f"{mkt_spread:+g}"})
+        if mkt_total is not None:
+            rows_.append({"Market": "Total", "Model": f"{sim_total:.1f}", "Book": f"{mkt_total:g}"})
+        for t_, wp_ in ((away_team, away_wp), (home_team, home_wp)):
+            if t_ in _mlp:
+                ev_ = O.expected_value(wp_, float(O.american_to_decimal(_mlp[t_])))["roi"]
+                rows_.append({"Market": f"Moneyline {t_}",
+                              "Model": fmt_american(O.fair_odds(wp_)["american"]) if 0 < wp_ < 1 else "—",
+                              "Book": f"{_mlp[t_]:+.0f}  (EV {ev_:+.1%})"})
+        st.dataframe(pd.DataFrame(rows_), hide_index=True, width="stretch")
+
+    # ── how the games played out ──
+    st.markdown(f"<div class='sec'>How {n_sims:,} games played out</div>", unsafe_allow_html=True)
     c1, c2 = st.columns(2)
     with c1:
-        st.markdown("#### Margin Distribution")
-        st.altair_chart(margin_chart(sim.margin, away_team, home_team), width="stretch")
+        st.markdown("**Final margin**")
+        st.altair_chart(margin_chart(sim.margin, away_team, home_team, HC, AC), width="stretch")
     with c2:
-        st.markdown("#### Score Distribution")
-        st.altair_chart(scores_chart(sim.home_score, sim.away_score, home_team, away_team),
+        st.markdown("**Points scored**")
+        st.altair_chart(scores_chart(sim.home_score, sim.away_score, home_team, away_team, HC, AC),
                         width="stretch")
 
-    # ── score summary ──
-    st.markdown("#### Score Summary")
+    st.markdown("<div class='sec'>By the numbers</div>", unsafe_allow_html=True)
     s1, s2, s3, s4, s5 = st.columns(5)
-    s1.metric("Sim total",        f"{sim_total:.1f}")
-    s2.metric(f"{home_team} avg", f"{sim.home_score.mean():.1f}")
-    s3.metric(f"{away_team} avg", f"{sim.away_score.mean():.1f}")
-    s4.metric("OT rate",          f"{sim.overtime.mean()*100:.1f}%")
-    s5.metric("Avg drives",       f"{sim.n_drives.mean():.1f}")
+    s1.metric("One-score game", f"{(np.abs(sim.margin) <= 8).mean():.0%}", help="Final margin of 8 points or fewer")
+    s2.metric("Blowout (17+)", f"{(np.abs(sim.margin) >= 17).mean():.0%}")
+    s3.metric("Overtime", f"{sim.overtime.mean():.1%}")
+    if mkt_total is not None:
+        s4.metric(f"Over {mkt_total:g}", f"{(sim.total > mkt_total).mean():.0%}")
+    else:
+        s4.metric("Total points", f"{sim_total:.1f}")
+    s5.metric("Drives per game", f"{sim.n_drives.mean():.1f}")
 
     # ── QB and weather context ──
     with st.expander("QB & game context"):
@@ -738,17 +957,16 @@ with TAB_PROPS:
         # ── filter controls ──
         fc1, fc2, fc3, fc4 = st.columns([2, 2, 2, 2])
         with fc1:
-            teams_f = st.multiselect("Team", [away_team, home_team],
-                                     default=[away_team, home_team], label_visibility="collapsed",
-                                     placeholder="All teams")
+            teams_f = st.multiselect("Teams", [away_team, home_team],
+                                     default=[away_team, home_team], placeholder="All teams")
         with fc2:
             mkts = sorted(df_all["market"].dropna().unique())
-            mkt_f = st.multiselect("Market", mkts, default=mkts,
-                                   label_visibility="collapsed", placeholder="All markets")
+            mkt_f = st.multiselect("Markets", mkts, default=mkts, placeholder="All markets")
         with fc3:
-            min_edge = st.slider("Min |edge|", 0, 20, 0, 1,
-                                 help="Filter to props where |model − market| ≥ this many %",
-                                 format="%d%%", label_visibility="collapsed")
+            min_edge = st.slider("Minimum gap", 0, 20, 0, 1,
+                                 help="Only show markets where the model and the book differ by at least "
+                                      "this many percentage points",
+                                 format="%d pts")
         with fc4:
             show_alt = st.toggle("Alternates", value=False)
             gl_only  = st.toggle("Game lines only", value=False)
@@ -772,34 +990,52 @@ with TAB_PROPS:
         if d.empty:
             st.info("No markets match the current filters.")
         else:
-            # ── summary pills ──
-            pos_ev = int((d["edge"] > 0.01).sum())
-            neg_ev = int((d["edge"] < -0.01).sum())
-            avg_e  = float(d["edge"].mean())
-            st.markdown(
-                f'<span class="ev-g">▲ {pos_ev} positive edge</span>&nbsp;&nbsp;'
-                f'<span class="ev-r">▼ {neg_ev} negative edge</span>&nbsp;&nbsp;'
-                f'<span class="ev-n">avg edge {avg_e:+.1%}</span>',
-                unsafe_allow_html=True)
+            # ── biggest disagreements with the book ──
+            def _edge_cards(x: pd.DataFrame, up: bool):
+                cs = st.columns(3)
+                for i, (c, (_, r)) in enumerate(zip(cs, x.iterrows())):
+                    c.markdown(
+                        f"<div class='edge {'up' if up else 'down'}' style='animation-delay:{i*0.07:.2f}s'>"
+                        f"<div class='edge-name'>{r['label']}</div>"
+                        f"<div class='edge-mkt'>{r['market']} · book {r['book_odds']:+.0f}</div>"
+                        f"<div class='edge-num'>{r['edge']*100:+.0f} pts</div>"
+                        f"<div class='edge-foot'>model {r['p_win']:.0%} vs book {r['market_p']:.0%}</div></div>",
+                        unsafe_allow_html=True)
+            # One card per player and market: the other side of the same bet is just its mirror.
+            _k = d["player_id"].fillna(d["label"]).astype(str) + "|" + d["market"].astype(str)
+            hi = d.assign(_k=_k)[d["edge"] > 0.01].sort_values("edge", ascending=False).drop_duplicates("_k")
+            if len(hi):
+                st.markdown("<div class='sec'>🔥 Biggest gaps vs the book<small>model's chance minus the "
+                            "book's no-vig chance</small></div>", unsafe_allow_html=True)
+                _edge_cards(hi.head(3), True)
+                if len(hi) > 3:
+                    _edge_cards(hi.iloc[3:6], True)
+            st.caption(f"{int((d['edge'] > 0.01).sum())} markets above the book, "
+                       f"{int((d['edge'] < -0.01).sum())} below. Against real book lines the model's prop "
+                       "numbers have been overconfident in backtests: big gaps are more often model error "
+                       "than value.")
 
-            # ── chart ──
-            st.altair_chart(props_chart(d.head(60)), width="stretch")
-            st.caption("Bar = model win prob · Gold tick = market implied · "
-                       "Green = model above market (+edge) · Red = below market · Grey = within 1%")
-
-            # ── table ──
-            with st.expander("Full table", expanded=False):
-                disp = d[["label", "p_win", "market_p", "edge", "book_odds", "fair_american", "p_push"]].copy()
-                disp.columns = ["Market", "Sim %", "Mkt %", "Edge", "Book odds", "Fair odds", "P(push)"]
-                st.dataframe(
-                    disp.style.format({
-                        "Sim %": "{:.1%}", "Mkt %": "{:.1%}",
-                        "Edge": "{:+.1%}", "Book odds": "{:+.0f}",
-                        "Fair odds": lambda x: fmt_american(x),
-                        "P(push)": "{:.3f}",
-                    }).map(_style_ev, subset=["Edge"]),
-                    hide_index=True, width="stretch",
-                )
+            # ── every market ──
+            st.markdown("<div class='sec'>Every market</div>", unsafe_allow_html=True)
+            disp = d[["label", "market", "p_win", "market_p", "edge", "book_odds", "fair_american"]].copy()
+            disp["fair_american"] = disp["fair_american"].map(fmt_american)
+            disp["edge"] = disp["edge"] * 100
+            st.dataframe(
+                disp, hide_index=True, width="stretch", height=min(560, 38 + 35 * len(disp)),
+                column_config={
+                    "label": st.column_config.TextColumn("Bet", width="large"),
+                    "market": st.column_config.TextColumn("Market"),
+                    "p_win": st.column_config.ProgressColumn("Model %", format="percent", min_value=0, max_value=1),
+                    "market_p": st.column_config.ProgressColumn("Book %", format="percent", min_value=0, max_value=1),
+                    "edge": st.column_config.NumberColumn("Gap", format="%+.1f pts",
+                                                          help="Model % minus the book's no-vig %"),
+                    "book_odds": st.column_config.NumberColumn("Book odds", format="%+d"),
+                    "fair_american": st.column_config.TextColumn("Model fair odds"),
+                })
+            with st.expander("Chart view"):
+                st.altair_chart(props_chart(d.head(60)), width="stretch")
+                st.caption("Bar = model win prob · Gold tick = market implied · "
+                           "Green = model above market (+edge) · Red = below market · Grey = within 1%")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1201,7 +1437,8 @@ with TAB_PARLAY:
                         "ev_roi": res.ev["roi"] if res.ev and sgp else None,
                         "qb_receiver_warning": bool(pairs), "result": None,
                     })
-                    st.success("Saved!")
+                    st.success("Saved to My Bets!")
+                    st.balloons()
 
                 if grow["played"]:
                     gr = A.grade_parlay_actual(legs, game_id, leg_odds, sgp, settlement)
@@ -1221,8 +1458,17 @@ with TAB_PARLAY:
 # TAB 4 — MY BETS
 # ═══════════════════════════════════════════════════════════════════════════════
 with TAB_BETS:
-    if st.button("Grade finished games", width="content"):
-        A.grade_log(); st.success("Graded all logged parlays with official results.")
+    st.markdown("<div class='sec'>My bets</div>", unsafe_allow_html=True)
+    if st.button("✅  Grade finished games", width="content"):
+        _before = {e["logged_at"] for e in A.load_log() if (e.get("result") or {}).get("status") == "win"}
+        A.grade_log()
+        _won = [e for e in A.load_log() if (e.get("result") or {}).get("status") == "win"
+                and e["logged_at"] not in _before]
+        if _won:
+            st.success(f"🎉 {len(_won)} new winner{'s' if len(_won) > 1 else ''}!")
+            st.balloons()
+        else:
+            st.success("Graded all logged parlays with official results.")
 
     log = A.load_log()
     if not log:

@@ -321,3 +321,33 @@ def test_anchor_check_keeps_home_baseline_columns():
     assert r["n_outside_tolerance"] == 0
     assert r["market_minus_model_total_mean"] == pytest.approx(-2.0)      # vs unanchored, not baseline
     assert r["market_minus_model_margin_mean_abs"] == pytest.approx(1.5)
+
+
+def test_takes_plain_language():
+    # spreads as home handicaps: model SEA by 6.6 (-6.6) vs book SEA -6.5 -> agrees
+    assert A.spread_take(-6.6, -6.5, "SEA", "DAL")["level"] == "none"
+    t = A.spread_take(-9.5, -6.5, "SEA", "DAL")                 # model likes SEA by 3 more
+    assert t["level"] == "strong" and t["pick"] == "SEA -6.5"
+    t = A.spread_take(-5.0, -6.5, "SEA", "DAL")                 # model: SEA by less -> DAL +6.5
+    assert t["level"] == "lean" and t["pick"] == "DAL +6.5"
+    assert A.total_take(46.0, 44.5)["pick"] == "Over 44.5"
+    assert A.total_take(41.0, 44.5)["level"] == "strong"
+    assert A.spread_take(-3.0, None, "SEA", "DAL")["level"] == "na"
+    m = A.ml_take(0.80, -200, 170, "SEA", "DAL")                # book no-vig ~0.65
+    assert m["level"] == "strong" and m["pick"] == "SEA ML"
+
+
+def test_team_identity_and_record():
+    assert A.team_name("KC") == "Kansas City Chiefs"
+    a, h = A.matchup_colors("DAL", "NYG")                      # two blues are kept apart
+    assert a != h
+    for t in A.TEAMS:
+        assert A._lum(A.team_colors(t)[1]) >= 0.06            # every accent readable on dark
+    g = pd.DataFrame({"season": [2026] * 3, "gameday": ["2026-09-10", "2026-09-17", "2026-12-01"],
+                      "home_team": ["KC", "LV", "KC"], "away_team": ["BAL", "KC", "DEN"],
+                      "label_home_score": [27, 10, None], "label_away_score": [20, 24, None]})
+    assert A.team_record(g, "KC", 2026, "2026-12-01") == "2-0"
+    k = A.kickoff_utc("2026-12-03", "20:15")
+    assert str(k) == "2026-12-04 01:15:00+00:00"
+    assert A.countdown(k, k - pd.Timedelta(hours=26)) == "Kickoff in 1d 2h"
+    assert A.countdown(k, k + pd.Timedelta(minutes=1)) == "Kicked off"

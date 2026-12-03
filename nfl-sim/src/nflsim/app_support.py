@@ -520,3 +520,145 @@ def grade_log(path: Path | None = None) -> list:
     if out:
         path.write_text("".join(json.dumps(e, default=str) + "\n" for e in out))
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Presentation helpers (redesign): team identity, records, plain-language takes
+# --------------------------------------------------------------------------- #
+# nflverse team codes -> (full name, primary colour, secondary colour)
+TEAMS = {
+    "ARI": ("Arizona Cardinals", "#97233F", "#FFB612"), "ATL": ("Atlanta Falcons", "#A71930", "#000000"),
+    "BAL": ("Baltimore Ravens", "#241773", "#9E7C0C"), "BUF": ("Buffalo Bills", "#00338D", "#C60C30"),
+    "CAR": ("Carolina Panthers", "#0085CA", "#101820"), "CHI": ("Chicago Bears", "#0B162A", "#C83803"),
+    "CIN": ("Cincinnati Bengals", "#FB4F14", "#000000"), "CLE": ("Cleveland Browns", "#311D00", "#FF3C00"),
+    "DAL": ("Dallas Cowboys", "#003594", "#869397"), "DEN": ("Denver Broncos", "#FB4F14", "#002244"),
+    "DET": ("Detroit Lions", "#0076B6", "#B0B7BC"), "GB": ("Green Bay Packers", "#203731", "#FFB612"),
+    "HOU": ("Houston Texans", "#03202F", "#A71930"), "IND": ("Indianapolis Colts", "#002C5F", "#A2AAAD"),
+    "JAX": ("Jacksonville Jaguars", "#006778", "#D7A22A"), "KC": ("Kansas City Chiefs", "#E31837", "#FFB81C"),
+    "LA": ("Los Angeles Rams", "#003594", "#FFA300"), "LAC": ("Los Angeles Chargers", "#0080C6", "#FFC20E"),
+    "LV": ("Las Vegas Raiders", "#000000", "#A5ACAF"), "MIA": ("Miami Dolphins", "#008E97", "#FC4C02"),
+    "MIN": ("Minnesota Vikings", "#4F2683", "#FFC62F"), "NE": ("New England Patriots", "#002244", "#C60C30"),
+    "NO": ("New Orleans Saints", "#D3BC8D", "#101820"), "NYG": ("New York Giants", "#0B2265", "#A71930"),
+    "NYJ": ("New York Jets", "#125740", "#FFFFFF"), "PHI": ("Philadelphia Eagles", "#004C54", "#A5ACAF"),
+    "PIT": ("Pittsburgh Steelers", "#FFB612", "#101820"), "SEA": ("Seattle Seahawks", "#002244", "#69BE28"),
+    "SF": ("San Francisco 49ers", "#AA0000", "#B3995D"), "TB": ("Tampa Bay Buccaneers", "#D50A0A", "#FF7900"),
+    "TEN": ("Tennessee Titans", "#0C2340", "#4B92DB"), "WAS": ("Washington Commanders", "#5A1414", "#FFB612"),
+}
+
+
+def _lum(hex_: str) -> float:
+    """Relative luminance (WCAG) of a #rrggbb colour."""
+    c = [int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def team_name(t: str) -> str:
+    return TEAMS.get(t, (t, "", ""))[0]
+
+
+def team_colors(t: str) -> tuple[str, str]:
+    """(primary, accent). The accent is readable on the dark theme: the primary
+    colour unless it is too dark, then the secondary (if that is brighter)."""
+    _, p, s = TEAMS.get(t, (t, "#3b82f6", "#93c5fd"))
+    acc = p if _lum(p) >= 0.06 else (s if _lum(s) > _lum(p) else p)
+    if _lum(acc) < 0.06:
+        acc = "#94a3b8"
+    return p, acc
+
+
+def matchup_colors(away: str, home: str) -> tuple[str, str]:
+    """Accent colours for the two teams, kept apart when they would look alike."""
+    a, h = team_colors(away)[1], team_colors(home)[1]
+
+    def dist(x, y):
+        return sum(abs(int(x[i:i + 2], 16) - int(y[i:i + 2], 16)) for i in (1, 3, 5))
+    if dist(a, h) < 120:
+        alt_a = TEAMS.get(away, ("", a, "#a78bfa"))[2]
+        a = alt_a if _lum(alt_a) >= 0.06 and dist(alt_a, h) >= 120 else "#a78bfa"
+    return a, h
+
+
+def team_record(games: pd.DataFrame, team: str, season: int, before) -> str:
+    """W-L(-T) in `season` from games completed before `before` (a date)."""
+    g = games[(games["season"] == season) & games["label_home_score"].notna()
+              & (pd.to_datetime(games["gameday"]) < pd.Timestamp(before))
+              & ((games["home_team"] == team) | (games["away_team"] == team))]
+    if g.empty:
+        return "0-0"
+    home = g["home_team"] == team
+    pf = np.where(home, g["label_home_score"], g["label_away_score"])
+    pa = np.where(home, g["label_away_score"], g["label_home_score"])
+    w, l, t = int((pf > pa).sum()), int((pf < pa).sum()), int((pf == pa).sum())
+    return f"{w}-{l}" + (f"-{t}" if t else "")
+
+
+def kickoff_utc(gameday, gametime) -> pd.Timestamp | None:
+    """Kickoff as UTC from the schedule's US-Eastern date and HH:MM time."""
+    try:
+        ts = pd.Timestamp(f"{pd.Timestamp(gameday):%Y-%m-%d} {str(gametime).strip()}")
+        return ts.tz_localize("America/New_York").tz_convert("UTC")
+    except (ValueError, TypeError):
+        return None
+
+
+def countdown(kick: pd.Timestamp | None, now: pd.Timestamp | None = None) -> str:
+    if kick is None:
+        return ""
+    now = now or pd.Timestamp.now(tz="UTC")
+    s = (kick - now).total_seconds()
+    if s <= 0:
+        return "Kicked off"
+    d, h, m = int(s // 86400), int(s % 86400 // 3600), int(s % 3600 // 60)
+    return f"Kickoff in {d}d {h}h" if d else (f"Kickoff in {h}h {m}m" if h else f"Kickoff in {m}m")
+
+
+def _strength(x: float, lean: float, strong: float) -> str:
+    return "none" if abs(x) < lean else ("lean" if abs(x) < strong else "strong")
+
+
+def spread_take(model_home_spread: float, book_home_spread: float | None, home: str, away: str) -> dict:
+    """Spreads as home handicaps (home favoured by 6.5 -> -6.5). d > 0: the model
+    expects the home team to do better than the book's line."""
+    if book_home_spread is None:
+        return {"level": "na", "pick": "", "edge": None}
+    d = book_home_spread - model_home_spread
+    lvl = _strength(d, 1.0, 2.5)
+    pick = (f"{home} {book_home_spread:+g}" if d > 0 else f"{away} {-book_home_spread:+g}")
+    return {"level": lvl, "pick": "" if lvl == "none" else pick, "edge": abs(d)}
+
+
+def total_take(model_total: float, book_total: float | None) -> dict:
+    if book_total is None:
+        return {"level": "na", "pick": "", "edge": None}
+    d = model_total - book_total
+    lvl = _strength(d, 1.0, 2.5)
+    return {"level": lvl, "pick": "" if lvl == "none" else f"{'Over' if d > 0 else 'Under'} {book_total:g}",
+            "edge": abs(d)}
+
+
+def ml_take(p_home: float, home_price: float | None, away_price: float | None, home: str, away: str) -> dict:
+    """Model win probability vs the book's no-vig probability, in percentage points."""
+    if home_price is None or away_price is None:
+        return {"level": "na", "pick": "", "edge": None}
+    from .odds import devig
+    ph, _, _ = devig(home_price, away_price)
+    d = p_home - ph
+    lvl = _strength(d, 0.03, 0.07)
+    return {"level": lvl, "pick": "" if lvl == "none" else f"{home if d > 0 else away} ML",
+            "edge": abs(d), "book_p_home": ph}
+
+
+def consensus_lines(lines: pd.DataFrame) -> pd.DataFrame:
+    """Per game: median home spread and total over each book's latest saved
+    snapshot (pre-kickoff only). Columns game_id, home_spread, total."""
+    if lines is None or lines.empty:
+        return pd.DataFrame(columns=["game_id", "home_spread", "total"])
+    d = lines.assign(t=_snap_time(lines))
+    d = d[d["t"] < pd.to_datetime(d["commence_time"], utc=True)]
+    last = d.groupby(["game_id", "book"])["t"].transform("max")
+    d = d[d["t"] == last]
+    sp = d[(d["market"] == "spreads") & (d["team"] == d["home_team"])].groupby("game_id")["point"].median()
+    tot = d[(d["market"] == "totals") & (d["outcome"].str.lower() == "over")].groupby("game_id")["point"].median()
+    out = pd.DataFrame({"home_spread": sp, "total": tot}).reset_index()
+    return out.rename(columns={"index": "game_id"})
