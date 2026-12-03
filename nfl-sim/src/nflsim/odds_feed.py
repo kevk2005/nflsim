@@ -549,9 +549,12 @@ def add_prop_devig(df: pd.DataFrame) -> pd.DataFrame:
 def snapshot_time(df: pd.DataFrame) -> pd.Series:
     """When the prices were valid: the API's snapshot time for backfilled rows,
     otherwise the UTC time we pulled them."""
+    pulled = pd.to_datetime(df["pulled_at"], utc=True)
     if "snapshot_ts" not in df:
-        return df["pulled_at"]
-    return df["snapshot_ts"].where(df["snapshot_ts"].notna(), df["pulled_at"])
+        return pulled
+    # utc=True: a column that is all null (no backfilled rows) loads tz-naive and
+    # would not compare with the UTC kickoff times.
+    return pd.to_datetime(df["snapshot_ts"], utc=True).fillna(pulled)
 
 
 def consensus(lines: pd.DataFrame) -> pd.DataFrame:
@@ -591,6 +594,9 @@ def _append(path: Path, df: pd.DataFrame, key: list) -> pd.DataFrame:
     if path.exists():
         df = pd.concat([pd.read_parquet(path), df], ignore_index=True)
     df = df.drop_duplicates(key, keep="last")
+    for c in ("snapshot_ts", "pulled_at", "commence_time"):   # always saved as UTC
+        if c in df:
+            df[c] = pd.to_datetime(df[c], utc=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path, index=False)
     return df

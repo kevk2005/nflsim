@@ -1,7 +1,7 @@
 # nfl-sim
 
 A Monte Carlo simulator for NFL games, built from pregame information. See `../SPEC.md` for the full plan.
-**Status: Milestones 1 (data, team model, drive-level simulator) and 2 (players, markets, parlays, odds) are done, plus a market-anchored simulation mode and a cleanup round (template-leakage check, QB early exits, close-game endings).** Milestone 2.6 (live odds feed that builds our own line history) is done. Milestone 2.7 (correlation fix) is done: a per-game passing shock was tested and built behind `--pass-shock`, but it failed the keep test, so it is **off** by default. Milestone 3 (prop/SGP backtest, real-line ROI, Streamlit market browser and parlay builder) is done. Milestone 4 (game report on the Tail scanner page) is built. Its keep test **failed** on one low-level calibration band; receiving stats and pass TDs are trusted, QB volume and rushing are not, and the app greys out untrusted rows. **Milestone 5 (more pregame context) is done:** 9 candidates were tested against a rule written before any was run, plus one pre-registered retest. On by default: `qb_split` (offense rated as QB + non-QB parts; gain within noise), `player_avail` (Questionable/Doubtful players' P(active) capped at their estimated P(plays); clear gain), and `key_injuries` with `inj_margin` (missing key players move the predicted margin but not the expected total; passed the retest). The others failed and are off. Weather forecasts are shown for upcoming games, as information only.
+**Status: Milestones 1 (data, team model, drive-level simulator) and 2 (players, markets, parlays, odds) are done, plus a market-anchored simulation mode and a cleanup round (template-leakage check, QB early exits, close-game endings).** Milestone 2.6 (live odds feed that builds our own line history) is done. Milestone 2.7 (correlation fix) is done: a per-game passing shock was tested and built behind `--pass-shock`, but it failed the keep test, so it is **off** by default. Milestone 3 (prop/SGP backtest, real-line ROI, Streamlit market browser and parlay builder) is done. Milestone 4 (game report on the Tail scanner page) is built. Its keep test **failed** (re-run 2026-12-02: five low-level calibration bands run more than 3 points high and medians run slightly high); receiving stats are mostly trusted, QB volume and rushing are not, and the app greys out untrusted rows. **Milestone 5 (more pregame context) is done:** 9 candidates were tested against a rule written before any was run, plus one pre-registered retest. On by default: `qb_split` (offense rated as QB + non-QB parts; gain within noise), `player_avail` (Questionable/Doubtful players' P(active) capped at their estimated P(plays); clear gain), and `key_injuries` with `inj_margin` (missing key players move the predicted margin but not the expected total; passed the retest). The others failed and are off. Weather forecasts are shown for upcoming games, as information only.
 
 ## Install
 ```bash
@@ -55,8 +55,8 @@ python3 -m venv .venv            # Python 3.11+ (built and tested on 3.13)
 ```
 **Milestone 3:**
 ```bash
-.venv/bin/python -m nflsim.backtest --props --mode independent --qb-exits on    # ~5 min (2024 → 2026 wk 7, 2,000 sims)
-.venv/bin/python -m nflsim.backtest --props --mode market_anchored --qb-exits off   # ~10 min; run all 4 combos
+.venv/bin/python -m nflsim.backtest --props --mode independent --qb-exits on    # ~35 min (2024 → latest completed week, 2,000 sims)
+.venv/bin/python -m nflsim.backtest --props --mode market_anchored --qb-exits off   # ~45 min; run all 4 combos
 .venv/bin/python -m nflsim.backtest --props --reuse [--mode ...] [--qb-exits ...]  # re-score saved predictions
 .venv/bin/python scripts/m3_report.py              # compare the 4 configs, keep the best (prop_wf_best.json)
 .venv/bin/streamlit run app/streamlit_app.py       # market browser + parlay builder + log + backtest page
@@ -441,45 +441,47 @@ What the results point to (not built): about half the volume correlation is a pe
 
 ## Milestone 3: backtest and app
 ### Prop and synthetic-SGP walk-forward (`python -m nflsim.backtest --props`)
-- **Test window:** 2024 → 2026 week 7 (676 games). 2,000 simulations per game, weekly refits (team model on data before the week's first game, player usage on games before it), pass shock off. Earlier seasons are skipped because the share dispersion α was estimated on 2023.
-- **Props at self-set lines** (nflverse has no prop lines): per pregame role (QB1, RB1–2, WR1–3, TE1), each relevant market is graded at the model's own median rounded to x.5 and at a fixed grid (e.g. receiving yards 19.5/39.5/59.5/79.5/99.5). P(over) uses simulations where the player is active, since books void props on players who sit. Graded on official nflverse stats. Anytime TD counts any non-passing TD, as books do; the simulator credits no return TDs. 135,084 graded props; 8.3% were void (player did not play).
-- **Synthetic SGPs:** 11 templates per team (QB+WR1, QB+WR1+WR2, RB1+ML, QB attempts+ML, ...), with median and fixed lines. Joint P = K/N over simulations where every leg's player is active and no leg pushes. The independence benchmark is the product of the leg rates in the same simulations. 25,626 parlays. They share players and games, so they are **not independent observations; the check is noisy**.
+- **Test window:** 2024 → 2026 week 12 (749 games; re-run 2026-12-02 with the Milestone 5 defaults). 2,000 simulations per game, weekly refits (team model on data before the week's first game, player usage on games before it), pass shock off. Earlier seasons are skipped because the share dispersion α was estimated on 2023.
+- **Props at self-set lines** (nflverse has no prop lines): per pregame role (QB1, RB1–2, WR1–3, TE1), each relevant market is graded at the model's own median rounded to x.5 and at a fixed grid (e.g. receiving yards 19.5/39.5/59.5/79.5/99.5). P(over) uses simulations where the player is active, since books void props on players who sit. Graded on official nflverse stats. Anytime TD counts any non-passing TD, as books do; the simulator credits no return TDs. 149,379 graded props; 8.5% were void (player did not play).
+- **Synthetic SGPs:** 11 templates per team (QB+WR1, QB+WR1+WR2, RB1+ML, QB attempts+ML, ...), with median and fixed lines. Joint P = K/N over simulations where every leg's player is active and no leg pushes. The independence benchmark is the product of the leg rates in the same simulations. 28,482 parlays. They share players and games, so they are **not independent observations; the check is noisy**.
 - **Configurations:** independent / market_anchored × QB exits on / off. The keep rule was fixed in advance: lowest mean of the props log loss and the SGP K/N log loss.
 
 | Config | Props Brier | Props log loss | SGP Brier (K/N) | SGP log loss (K/N) | SGP log loss (independence) | SGP mean pred / actual |
 |---|---|---|---|---|---|---|
-| independent, exits on | 0.1650 | 0.4913 | 0.1750 | 0.5302 | 0.5443 | 0.223 / 0.239 |
-| independent, exits off | 0.1651 | 0.4915 | 0.1726 | 0.5245 | 0.5367 | 0.228 / 0.234 |
-| anchored, exits on | 0.1647 | 0.4903 | 0.1755 | 0.5304 | 0.5466 | 0.218 / 0.243 |
-| **anchored, exits off (kept)** | **0.1647** | **0.4903** | **0.1729** | **0.5245** | 0.5388 | 0.223 / 0.237 |
+| independent, exits on | 0.1648 | 0.4907 | 0.1748 | 0.5293 | 0.5433 | 0.224 / 0.239 |
+| independent, exits off | 0.1649 | 0.4910 | 0.1726 | 0.5244 | 0.5365 | 0.230 / 0.235 |
+| anchored, exits on | 0.1644 | 0.4895 | 0.1754 | 0.5296 | 0.5460 | 0.218 / 0.244 |
+| **anchored, exits off (kept)** | **0.1644** | **0.4896** | **0.1727** | **0.5236** | 0.5379 | 0.223 / 0.238 |
 
-**Kept: market_anchored, QB exits off** (score 0.5074 vs 0.5080 for the runner-up; the margin is tiny). It's the app's default. All four configs are nearly identical on props. Exits off wins on SGPs because the QB–receiver correlations are higher without exits (see "Cleanup round"). But it overstates QB volume: in the kept config, QB attempts over the model's median hit 42.5% (predicted 47.1%), and completions 42.2% (predicted 46.1%). That's a trade-off, not a clear win.
+**Kept: market_anchored, QB exits off** (score 0.5066 vs 0.5077 for the runner-up; the margin is tiny). Same choice as the original October run (2024 → 2026 week 7, old defaults). It's the app's default. All four configs are nearly identical on props. Exits off wins on SGPs because the QB–receiver correlations are higher without exits (see "Cleanup round"). But it overstates QB volume: in the kept config, QB attempts over the model's median hit 42.8% (predicted 47.1%), and completions 41.6% (predicted 45.9%). That's a trade-off, not a clear win.
 
-**Props, kept config.** Calibration over all 135,084 props (predicted → actual): 0.037 → 0.040, 0.150 → 0.155, 0.248 → 0.253, 0.351 → 0.351, 0.468 → 0.456, 0.550 → 0.539, 0.650 → 0.641, 0.750 → 0.747, 0.848 → 0.851, 0.948 → 0.942. Brier by season: 2024 0.1659, 2025 0.1633, 2026 0.1651. By market at fixed lines (Brier, with the in-sample base rate of the same role/market/line as a yardstick, not a forecast): receiving yards 0.1348 (0.1430), receptions 0.1435 (0.1571), rushing yards 0.1270 (0.1373), rush attempts 0.1307 (0.1419), passing yards 0.2005 (0.2094), passing TDs 0.1806 (0.1890), pass attempts 0.2029 (0.2006), completions 0.2143 (0.2132). Anytime TD: predicted 0.275, actual 0.278, Brier 0.1876 (0.1918). QB attempts and completions are the weak spots, running high. At the model's own median lines every market lands near Brier 0.25 by construction, so they only check that the median is unbiased.
+**Props, kept config.** Calibration over all 149,379 props (predicted → actual): 0.038 → 0.038, 0.150 → 0.152, 0.248 → 0.246, 0.351 → 0.350, 0.468 → 0.450, 0.551 → 0.531, 0.650 → 0.641, 0.750 → 0.736, 0.848 → 0.850, 0.948 → 0.943. Brier by season: 2024 0.1656, 2025 0.1632, 2026 0.1644. By market at fixed lines (Brier, with the in-sample base rate of the same role/market/line as a yardstick, not a forecast): receiving yards 0.1340 (0.1426), receptions 0.1438 (0.1574), rushing yards 0.1266 (0.1371), rush attempts 0.1309 (0.1429), passing yards 0.1997 (0.2096), passing TDs 0.1810 (0.1901), pass attempts 0.2025 (0.2003), completions 0.2133 (0.2126). Anytime TD: predicted 0.279, actual 0.278, Brier 0.1872 (0.1917). QB attempts and completions are the weak spots, running high. At the model's own median lines every market lands near Brier 0.25 by construction, so they only check that the median is unbiased.
 
 **Synthetic SGPs, kept config:**
 
 | Template (median lines) | n | K/N mean | Independence mean | Actual (95% CI ≈ ±0.026) | Brier K/N / indep. |
 |---|---|---|---|---|---|
-| QB + WR1 | 1,213 | 0.319 | 0.246 | 0.338 | 0.2238 / 0.2323 |
-| QB + WR2 | 1,175 | 0.306 | 0.245 | 0.312 | 0.2148 / 0.2193 |
-| QB + TE1 | 1,200 | 0.295 | 0.244 | 0.309 | 0.2138 / 0.2179 |
-| QB + WR1 + WR2 | 1,120 | 0.177 | 0.117 | 0.207 | 0.1654 / 0.1726 |
-| WR1 + WR2 | 1,184 | 0.227 | 0.235 | 0.274 | 0.2013 / 0.2004 |
-| QB + game total over | 1,266 | 0.307 | 0.240 | 0.314 | 0.2147 / 0.2205 |
-| RB1 rush yds + team ML | 1,286 | 0.290 | 0.247 | 0.306 | 0.2043 / 0.2074 |
-| QB attempts + team ML | 1,268 | 0.202 | 0.239 | 0.175 | 0.1404 / 0.1440 |
-| RB1 + QB yards | 1,217 | 0.239 | 0.246 | 0.218 | 0.1712 / 0.1711 |
-| ML + total over | 1,342 | 0.241 | 0.241 | 0.263 | 0.1835 / 0.1834 |
-| QB 2+ TD + WR1 anytime TD | 1,213 | 0.168 | 0.103 | 0.188 | 0.1505 / 0.1574 |
+| QB + WR1 | 1,345 | 0.320 | 0.246 | 0.342 | 0.2255 / 0.2343 |
+| QB + WR2 | 1,308 | 0.306 | 0.245 | 0.317 | 0.2165 / 0.2219 |
+| QB + TE1 | 1,341 | 0.295 | 0.244 | 0.306 | 0.2124 / 0.2161 |
+| QB + WR1 + WR2 | 1,244 | 0.176 | 0.116 | 0.213 | 0.1695 / 0.1773 |
+| WR1 + WR2 | 1,309 | 0.224 | 0.233 | 0.276 | 0.2026 / 0.2016 |
+| QB + game total over | 1,410 | 0.307 | 0.240 | 0.317 | 0.2161 / 0.2222 |
+| RB1 rush yds + team ML | 1,427 | 0.289 | 0.247 | 0.302 | 0.2011 / 0.2040 |
+| QB attempts + team ML | 1,412 | 0.201 | 0.238 | 0.176 | 0.1393 / 0.1427 |
+| RB1 + QB yards | 1,356 | 0.239 | 0.245 | 0.224 | 0.1741 / 0.1739 |
+| ML + total over | 1,488 | 0.241 | 0.241 | 0.264 | 0.1829 / 0.1829 |
+| QB 2+ TD + WR1 anytime TD | 1,345 | 0.170 | 0.104 | 0.191 | 0.1521 / 0.1594 |
 
-- **K/N beats the independence benchmark** overall (log loss 0.5245 vs 0.5388) and on every template where the legs are correlated. It gets the *direction* right too: positive for QB+receiver, negative for QB attempts + ML.
-- **But K/N still runs low:** mean 0.223 vs actual 0.237. In the calibration buckets the actual rate is 1–3 points above predicted, and 3 points for the 3-leg QB+WR1+WR2 (fixed lines: 0.100 vs 0.130).
-- **Teammate receivers:** WR1+WR2 is the clearest miss (0.227 vs 0.274), from the too-negative teammate correlation.
-- **Over-predicted:** QB attempts + ML is too high (0.202 vs 0.175), because attempts ~ margin is too weak with exits off.
+- **K/N beats the independence benchmark** overall (log loss 0.5236 vs 0.5379) and on every template where the legs are correlated. It gets the *direction* right too: positive for QB+receiver, negative for QB attempts + ML.
+- **But K/N still runs low:** mean 0.223 vs actual 0.238. In the calibration buckets the actual rate is 1–3 points above predicted, and 3 points for the 3-leg QB+WR1+WR2 (fixed lines: 0.100 vs 0.132).
+- **Teammate receivers:** WR1+WR2 is the clearest miss (0.224 vs 0.276), from the too-negative teammate correlation.
+- **Over-predicted:** QB attempts + ML is too high (0.201 vs 0.176), because attempts ~ margin is too weak with exits off.
 - **Consistent with the known correlation gap:** QB + own-receiver SGPs are underpriced by the model. The app warns on them.
 
 ### Real saved prices: ROI and model vs market (2026 weeks 1–7, 106 games)
+> **Not reproducible right now (2026-12-02).** These numbers are from the October 2026 run (old defaults). The saved 2026 backfill they were computed on is no longer on this machine: `data/` was rebuilt on 2026-12-01, and the backfill's raw responses, ledger and snapshot files are gone. Only the week-13 pulls exist now, and those games aren't played yet, so the December re-run had no real prices to grade. Re-buying the backfill for all 179 completed 2026 games is estimated at 18,570 credits (`odds_feed backfill --dry-run`). Until then, treat this section as historical.
+
 - **Data:** every saved pre-kickoff price (the 2026 backfill: one snapshot per game per book, 10 books), priced with the walk-forward model and settled on official stats. 102,929 priced rows. No live pulls of completed games yet.
 - **Model vs market:** on the over side of two-sided markets (39,078 decided book-lines), Brier is **0.2597 model vs 0.2469 market** (de-vigged), and log loss 0.7232 vs 0.6870. The market is better in every prop market; passing TDs are closest (0.2366 vs 0.2347).
 - **The model is overconfident on book lines.** Its probabilities spread far wider than the market's (sd 0.134 vs 0.057 on the over side). Where it says ≤ 0.2, the over hits 43%; where it says 0.6–0.7, 57%. It also prices overs too low (0.452 vs 0.479 actual).
@@ -513,10 +515,10 @@ The 2021 → 2026 week 7 game walk-forward is in "Validation" above (independent
 - **Backtest page:** the config comparison, calibration charts by market and probability bucket, SGP K/N vs independence calibration, and the real-line results.
 - **No API calls:** the app reads saved files only.
 
-## Milestone 4: game report (tail scanner page) — built, keep test **failed** (one low-level band)
+## Milestone 4: game report (tail scanner page) — built, keep test **failed**
 ```bash
 .venv/bin/python -m nflsim.tails build-actuals      # official stats + longest plays from pbp (~5 s)
-.venv/bin/python -m nflsim.tails backtest           # 2024 → 2026 wk 7 walk-forward (~7 min), writes tail_report.json
+.venv/bin/python -m nflsim.tails backtest           # 2024 → latest completed week walk-forward (~25 min), writes tail_report.json
 .venv/bin/python -m nflsim.tails report             # re-score the saved backtest
 .venv/bin/python -m nflsim.gamereport build --days 7 # upcoming games → reports/<game_id>/ (10k sims + 10 bootstrap refits)
 ```
@@ -539,44 +541,46 @@ The first Milestone 4 version (flags vs baseline/market) failed on market edge a
 - **Correlations:** the strongest positive and negative cross-player/game correlations across simulations. Every pair is in `correlations.csv`.
 - **Market lines (info only):** saved prices with the sim % at the same line.
 
-### Backtest: 2024 → 2026 week 7
-Scope: 676 games, 1,411,452 graded player-thresholds and 94,742 player-stat results. Config: market_anchored, QB exits off, pass shock off, 2,000 sims per game.
+### Backtest: 2024 → 2026 week 12 (re-run 2026-12-02 with the Milestone 5 defaults)
+Scope: 749 games, 1,565,585 graded player-thresholds and 105,119 player-stat results. Config: market_anchored, QB exits off, pass shock off, 2,000 sims per game.
 
 The rule was fixed in SPEC.md beforehand:
 - a calibration band passes within 3 points (bands with n < 200 are not scored);
 - the percentile check (randomized PIT) passes within 3 points of 10/50/10%.
 
-**Keep test: FAIL.**
+**Keep test: FAIL** (worse than the October run, which failed on one low band only).
 
 | | Result |
 |---|---|
-| Calibration, low level | **FAIL**: the 40–50% band is sim 44.9% vs actual 41.8% (CI 41.1–42.4). Every low band above 10% runs 1.7–3.1 points high, but only that one is outside 3 points. |
+| Calibration, low level | **FAIL**: 5 of 10 bands are more than 3 points high (30–80%: e.g. 40–50% sim 44.9% vs actual 41.3%, 50–60% sim 55.0% vs 51.7%). Every low band above 10% runs 1.9–3.6 points high. |
 | Calibration, mid level | PASS (max error 2.0 points) |
-| Calibration, high level | PASS (max error 1.8 points; bands above 50% have n < 200) |
-| Percentiles, pooled | PASS: 12.1% below the 10th percentile, 52.7% below the median, 9.6% above the 90th |
+| Calibration, high level | PASS (max error 1.3 points; bands above 50% have n < 200) |
+| Percentiles, pooled | **FAIL**: 12.2% below the 10th percentile, **53.2%** below the median (limit 53.0%), 9.4% above the 90th |
+
+October (2024 → 2026 week 7, old defaults): low-level FAIL on one band (40–50%: 44.9% vs 41.8%), percentiles PASS (12.1 / 52.7 / 9.6%). The re-run adds 73 games and uses the Milestone 5 defaults, so the change can't be pinned on either one without a separate run.
 
 **By stat (percentile check; scored rows = regulars):**
 
 | Stat | Below p10 | Below median | Above p90 | Percentiles | Trusted levels |
 |---|---|---|---|---|---|
-| pass yds | 16.1% | 51.5% | 11.0% | FAIL | none |
-| pass att | 19.6% | 55.5% | 10.5% | FAIL | none |
-| completions | 18.8% | 54.5% | 11.0% | FAIL | none |
-| pass TDs | 10.5% | 49.8% | 12.2% | PASS | low, high |
-| INTs | 11.6% | 54.5% | 7.8% | FAIL | none |
-| rush att | 12.9% | 53.1% | 8.6% | FAIL | none |
-| rush yds | 13.8% | 54.5% | 10.2% | FAIL | none |
-| rush long | 14.4% | 55.5% | 9.4% | FAIL | none |
-| targets | 11.5% | 52.7% | 9.2% | PASS | mid, high |
-| receptions | 10.8% | 52.4% | 9.2% | PASS | high |
-| rec yds | 10.9% | 51.4% | 10.0% | PASS | low, high |
-| rec long | 11.7% | 52.3% | 9.7% | PASS | mid, high |
-| TDs | 10.4% | 52.6% | 9.1% | PASS | none (low and high calibration off) |
+| pass yds | 15.3% | 51.2% | 11.4% | FAIL | none |
+| pass att | 19.6% | 55.7% | 10.6% | FAIL | none |
+| completions | 19.0% | 55.4% | 10.9% | FAIL | none |
+| pass TDs | 10.9% | 50.5% | 12.3% | PASS | high |
+| INTs | 9.9% | 53.2% | 8.7% | FAIL | none |
+| rush att | 13.1% | 53.6% | 8.5% | FAIL | none |
+| rush yds | 13.9% | 55.1% | 10.0% | FAIL | none |
+| rush long | 14.6% | 55.6% | 9.4% | FAIL | none |
+| targets | 11.7% | 53.2% | 8.7% | FAIL | none |
+| receptions | 11.1% | 52.8% | 9.0% | PASS | high |
+| rec yds | 10.9% | 52.0% | 9.8% | PASS | low, high |
+| rec long | 11.7% | 52.6% | 9.6% | PASS | mid, high |
+| TDs | 10.6% | 52.6% | 9.0% | PASS | high |
 
-- **Receiving is the trustworthy part.** Receiving yards are calibrated within 0.9 points pooled; only the mid level (60–95 yds) runs 3–6 points low.
-- **QB volume is not trustworthy.** Pass attempts and completions land below the sim's 10th percentile 19–20% of the time. Low thresholds are overpredicted by up to 9–10 points (e.g. completions: sim 47% vs actual 37% in one band). Real games have short QB outings, from injuries, benchings and blowouts, that the kept config (QB exits **off**) leaves out.
-- **Rushing runs slightly high** at low thresholds and low at mid thresholds. Medians land a little high (actual below the sim median 54–56% of the time).
-- The sim beats the role baseline on Brier for all 13 stats. It beats the player's shrunk own rate for 10 of 13. The three exceptions are pass attempts (0.1687 vs 0.1673), completions (0.1513 vs 0.1510) and rush long (0.0816 vs 0.0810).
+- **Receiving is still the trustworthy part.** Receiving yards are trusted at low and high levels; only the mid level (60–95 yds) runs low (worst band sim 54.1% vs actual 62.1%). Targets now just miss the median check (53.2%).
+- **QB volume is not trustworthy.** Pass attempts and completions land below the sim's 10th percentile 19–20% of the time. Low thresholds are overpredicted by up to 7–8 points (completions 60–70% band: sim 65.1% vs actual 57.3%). Real games have short QB outings, from injuries, benchings and blowouts, that the kept config (QB exits **off**) leaves out.
+- **Medians run high almost everywhere:** actual results land below the sim median 51–56% of the time. That is what fails the pooled check.
+- The sim beats the role baseline on Brier for all 13 stats. It beats the player's shrunk own rate for 10 of 13. The same three exceptions as in October: pass attempts (0.1683 vs 0.1664), completions (0.1515 vs 0.1504) and rush long (0.0815 vs 0.0809).
 - Nothing was tuned after seeing the results.
 
 ### App: Tail scanner tab = game report

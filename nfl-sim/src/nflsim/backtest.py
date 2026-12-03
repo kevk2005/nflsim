@@ -68,18 +68,22 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
                  verbose: bool = True, end_season: int | None = None, save: bool = True,
                  mode: str = "independent", qb_exits: bool = True, pass_shock: float = 0.0,
                  m5=None, features_tag: str | None = None, out_tag: str | None = None,
-                 seed_from_season: int | None = None, **fit_kwargs):
+                 seed_from_season: int | None = None, after: tuple | None = None, **fit_kwargs):
     """m5: team_model.M5Options (default KEPT_M5). features_tag: rating-variant
     feature file. out_tag: file suffix for M5 test runs (default: derived).
     seed_from_season: draw per-game seeds as if the run had started in that
     season (so a run split by season gets the same seed per game as one full
-    run: common random numbers with the baseline)."""
+    run: common random numbers with the baseline).
+    after: (season, week): only games after that week (e.g. new games for a
+    confirmation run); the per-game seeds then start at the first such game."""
     from .team_model import KEPT_M5
     m5 = KEPT_M5 if m5 is None else m5
     games, gf, drives, pat = load_inputs(features_tag)
     test = games[(games["season"] >= start_season) & games["label_home_score"].notna()]
     if end_season is not None:
         test = test[test["season"] <= end_season]
+    if after is not None:
+        test = test[(test["season"] > after[0]) | ((test["season"] == after[0]) & (test["week"] > after[1]))]
     rng = np.random.default_rng(seed)
     if seed_from_season is not None and seed_from_season < start_season:
         skip = int(((games["season"] >= seed_from_season) & (games["season"] < start_season)
@@ -118,7 +122,8 @@ def walk_forward(start_season: int = 2021, n_sims: int = 4000, seed: int = 0,
                     anc = {"anchored": True, "line_source": line.source, "anchor_margin": line.target_margin,
                            "anchor_total": line.target_total, "d_home": a.d_home, "d_away": a.d_away,
                            "converged": a.converged, "iterations": a.iterations,
-                           "base_margin": a.base_margin, "base_total": a.base_total}
+                           # the model's own (unanchored) means; NOT the home-team baseline columns
+                           "unanchored_margin": a.base_margin, "unanchored_total": a.base_total}
                 else:
                     r = simulate(tm, mu, n_sims, seed=sseed)
                     anc = {"anchored": False, "fallback": line.note}
@@ -184,8 +189,12 @@ def anchor_check(pr: pd.DataFrame, tol: float = 0.25) -> dict:
     em = a["sim_margin"] - a["anchor_margin"]
     et = a["sim_total"] - a["anchor_total"]
     bad = a[(em.abs() > tol) | (et.abs() > tol)]
-    dm = a["anchor_margin"] - a["base_margin"]
-    dt = a["anchor_total"] - a["base_total"]
+    # files saved before 2026-12-02 stored these as base_margin/base_total, which
+    # overwrote the home-baseline columns (anchored mode only)
+    um = "unanchored_margin" if "unanchored_margin" in a else "base_margin"
+    ut = "unanchored_total" if "unanchored_total" in a else "base_total"
+    dm = a["anchor_margin"] - a[um]
+    dt = a["anchor_total"] - a[ut]
     return {"n_anchored": int(len(a)), "n_fallback": int((pr["anchored"] != True).sum()),  # noqa: E712
             "n_outside_tolerance": int(len(bad)), "games_outside_tolerance": bad["game_id"].tolist(),
             "max_abs_margin_err": float(em.abs().max()), "max_abs_total_err": float(et.abs().max()),
@@ -633,7 +642,8 @@ def load_real_props(game_ids) -> pd.DataFrame:
         return pd.DataFrame()
     p = pd.read_parquet(path)
     p = p[p["game_id"].isin(set(game_ids)) & p["player_id"].notna()].copy()
-    p["t"] = p["snapshot_ts"].fillna(p["pulled_at"])
+    from .odds_feed import snapshot_time
+    p["t"] = snapshot_time(p)
     p = p[p["t"] < p["commence_time"]]          # never a post-kickoff price
     last = p.groupby(["game_id", "book", "market_key"])["t"].transform("max")
     return p[p["t"] == last].reset_index(drop=True)

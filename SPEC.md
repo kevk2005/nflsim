@@ -186,6 +186,8 @@ Hypothesis: real games have a shared per-game passing shock (one team's whole pa
 - **Trusted stat × level:** pass TDs low/high, targets mid/high, receptions high, rec yds low/high, rec long mid/high. Everything else is greyed in the app with its reason.
 - **No tuning.**
 
+**Re-run (2026-12-02; 2024 → 2026 wk 12, 749 games, Milestone 5 defaults): still FAIL, more clearly.** Low level: 5 bands more than 3 points high (worst 40–50%: 44.9% vs 41.3%). Mid and high PASS (max 2.0 / 1.3 points). Pooled percentiles now **FAIL** on the median (53.2% below; limit 53.0%). Targets drop out of the percentile pass list (53.2% below median). Trusted: pass TDs high, receptions high, rec yds low/high, rec long mid/high, TDs high. No tuning; the app's trust labels follow the new report automatically.
+
 
 **Earlier version (superseded the same day).** The first Milestone 4 flagged player-thresholds where the sim was above the player's baseline or the market. Its keep test FAILED on market edge: 133 sim-above-market spots, actual minus market −5.7 points (CI −11.9 to +1.0), ROI −31.9%. High-threshold calibration passed (largest bucket error 1.1 points). That keep test is retired. Market comparison is now an info column only.
 
@@ -305,7 +307,7 @@ Add one at a time, and keep each only if the walk-forward test shows it helps:
 - **Team pass tendency / clock-neutral pass shock (from Milestone 2.7):** about half the within-game pass-volume correlation is a persistent team pass tendency (pregame-predictable; templates are league-wide). A shock that leaves run volume and drive clock unchanged might avoid 2.7's side effects. Each needs its own keep test.
 - **Prop prices on real lines (from Milestone 3):** the model is overconfident against book lines and adds no information beyond them. Candidates: shrink player-level means toward the market line, or widen player distributions where the market disagrees. Each needs its own walk-forward test on saved lines.
 - **Unmatched odds player names:** 13 names remain from the 2026 backfill (e.g. "Joshua Palmer"). Each needs a by-hand roster check, then an entry in the reviewed alias list (`odds_feed.REVIEWED_ALIASES`; "Hollywood Brown" → Marquise Brown was added 2026-10-26). No fuzzy matching.
-- **`inj_margin` confirmation (Milestone 5 retest 2b):** once 100+ games after 2026 week 12 are completed, run the same comparison on them alone and report it, whatever it shows.
+- **`inj_margin` confirmation (Milestone 5 retest 2b):** once 100+ games after 2026 week 12 are completed, run the same comparison on them alone and report it, whatever it shows. Ready to run: `python -m nflsim.refresh` then `python scripts/m5_confirm_inj_margin.py` (it checks the game count and exits until there are 100; writes `data/processed/m5/confirm_inj_margin.json`).
 
 ## Final report (after each milestone and at the end)
 - How to install and run everything (data download, tests, backtest, app).

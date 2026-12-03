@@ -44,7 +44,8 @@ def alt_cost_per_game(regions: int = 1) -> int:
 
 
 def _snap_time(df: pd.DataFrame) -> pd.Series:
-    return pd.to_datetime(df["snapshot_ts"], utc=True).fillna(df["pulled_at"])   # an all-null column loads tz-naive
+    from .odds_feed import snapshot_time
+    return snapshot_time(df)
 
 
 def _latest_pre_kickoff(df: pd.DataFrame, book: str, as_of: pd.Timestamp | None,

@@ -293,3 +293,31 @@ def test_injury_report_status_levels():
                                   features_mtime=100.0)["stale"]
     assert not A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(both), raw_mtime=100.0,
                                       features_mtime=200.0)["stale"]
+
+
+def test_snapshot_time_all_null_column_is_utc():
+    """A snapshot_ts column with no backfilled rows loads tz-naive; it must still
+    compare with UTC kickoff times (this broke tails and the prop backtest)."""
+    from nflsim.odds_feed import snapshot_time
+    df = pd.DataFrame({"snapshot_ts": pd.Series([pd.NaT, pd.NaT], dtype="datetime64[ms]"),
+                       "pulled_at": [KICK - pd.Timedelta(hours=2), KICK + pd.Timedelta(hours=1)],
+                       "commence_time": [KICK, KICK]})
+    t = snapshot_time(df)
+    assert str(t.dt.tz) == "UTC"
+    assert (t < df["commence_time"]).tolist() == [True, False]
+
+
+def test_anchor_check_keeps_home_baseline_columns():
+    """Anchored rows store the model's unanchored means separately, so the
+    home-baseline columns are not overwritten."""
+    from nflsim.backtest import anchor_check
+    pr = pd.DataFrame({"game_id": ["a", "b"], "anchored": [True, True],
+                       "sim_margin": [3.0, -1.0], "sim_total": [45.0, 41.0],
+                       "anchor_margin": [3.0, -1.0], "anchor_total": [45.0, 41.0],
+                       "unanchored_margin": [1.0, 0.0], "unanchored_total": [47.0, 43.0],
+                       "base_margin": [2.0, 2.0], "base_total": [44.0, 44.0],
+                       "iterations": [3, 4], "d_home": [0.1, -0.1], "d_away": [0.0, 0.1]})
+    r = anchor_check(pr)
+    assert r["n_outside_tolerance"] == 0
+    assert r["market_minus_model_total_mean"] == pytest.approx(-2.0)      # vs unanchored, not baseline
+    assert r["market_minus_model_margin_mean_abs"] == pytest.approx(1.5)

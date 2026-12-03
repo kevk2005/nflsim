@@ -241,7 +241,8 @@ def market_table(game_ids=None, as_of=None) -> pd.DataFrame:
     p = p[p["player_id"].notna() & p["side"].isin(["over", "yes"])]
     if game_ids is not None:
         p = p[p["game_id"].isin(set(game_ids))]
-    p = p.assign(t=pd.to_datetime(p["snapshot_ts"], utc=True).fillna(p["pulled_at"]))   # an all-null column loads tz-naive
+    from .odds_feed import snapshot_time
+    p = p.assign(t=snapshot_time(p))
     p = p[p["t"] < p["commence_time"]]
     if as_of is not None:
         p = p[p["t"] <= as_of]
