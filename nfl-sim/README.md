@@ -13,6 +13,7 @@ python3 -m venv .venv            # Python 3.11+ (built and tested on 3.13)
 ## Run
 ```bash
 .venv/bin/python -m nflsim.ingest          # download/cache nflverse 2016..current (re-runs fetch only missing + current season)
+.venv/bin/python -m nflsim.refresh         # weekly: new injury reports etc. -> ingest current season, features, players, features (~1.5 min)
 .venv/bin/python -m nflsim.features        # build processed tables + as-of game features (~10 s)
 .venv/bin/python -m pytest -q              # tests (need the two steps above)
 .venv/bin/python -m nflsim.backtest --start 2021 --sims 4000   # weekly walk-forward (~3 min)
@@ -692,6 +693,10 @@ Two kinds, always reported separately:
 ## Data gaps and fallbacks
 - **Weather**: nflverse has actual game-time conditions, not forecasts. They are never used, and every feature row is marked `weather = unavailable`. Since Milestone 5, kickoff **forecasts** for upcoming games (`python -m nflsim.weather`, Open-Meteo, every pull saved with its time) are shown in the app as information only. There are no historical forecasts, so weather can't be walk-forward tested and is never a model input.
 - **Starting QB**: the schedule's QB columns are postgame facts and are used only for scoring the guess. The pregame QB is the depth-chart QB1 (weekly charts ≤2024; the latest timestamped snapshot before game day for 2025+). If that QB's final injury status is *Out*, the next QB on the chart is used. If there's no depth chart, the previous game's main passer is used. It matched the actual starter 89–96% of the time, depending on season.
+- **Injury data freshness**: injuries come only from nflverse's weekly report file (rebuilt nightly by nflverse; final game statuses usually two days before a game).
+  - The model sees a new report only after `python -m nflsim.refresh` or the app's **Refresh injuries & data** button. Either one re-downloads the current season and rebuilds the inputs in the right order: features → players → features, because the injury features use player usage.
+  - Until a game's report is loaded, its injury inputs are zero and both QBs are assumed to start. The app says so on every tab for upcoming games: "not loaded", "partly loaded", or inputs older than the downloaded report.
+  - Alternatives checked 2026-12-02: Sleeper's free API has statuses but no practice participation (the field was empty for every listed player). ESPN's is undocumented. Sportradar has practice status but is paid. None is used.
 - **Injury timing**: the final weekly report status and that week's last practice participation are assumed to be known before kickoff. Out → inactive. Questionable/Doubtful → the player layer caps P(active) at P(plays | status, last practice), estimated on earlier seasons only (`availability.py`; kept in Milestone 5 as `player_avail`). The team drive model uses expected missing skill usage, OL starters and opposing top pass rushers (`key_injuries`), with the expected total held at the no-injury model's (`inj_margin`). It does not use the starting QB's P(plays) (`qb_avail` failed).
 - **Game-day inactives** (90 minutes before kickoff) are not used; availability uncertainty is modeled with P(active) instead.
 - **Prop lines and SGP prices**: not in nflverse. Real prop prices come only from our own live pulls (Milestone 2.6), saved from now on; there is no history before the first pull. Same-game-parlay prices are not available from any source here.

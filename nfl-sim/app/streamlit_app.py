@@ -448,6 +448,30 @@ with st.sidebar:
     if st.button("↻  Reload odds", width="stretch"):
         snapshots.clear(); st.rerun()
 
+    if st.button("⟳  Refresh injuries & data", width="stretch",
+                 help="Downloads the current season from nflverse (injury reports, depth charts, "
+                      "rosters, stats; rebuilt nightly) and rebuilds the model inputs. 1–3 min."):
+        import os, subprocess, sys
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src") + os.pathsep + env.get("PYTHONPATH", "")
+        with st.spinner("Refreshing data (download + rebuild, 1–3 min)…"):
+            pr_ = subprocess.run([sys.executable, "-m", "nflsim.refresh"], capture_output=True,
+                                 text=True, env=env, timeout=1800)
+        if pr_.returncode == 0:
+            for f_ in (context, names, simulated, all_props_priced, model_uncertainty, snapshots):
+                f_.clear()
+            st.session_state["refresh_msg"] = (pr_.stdout.strip().splitlines() or ["done"])[-1]
+            st.rerun()
+        else:
+            st.error("Refresh failed; the previous data is still in use.")
+            st.code((pr_.stderr or pr_.stdout)[-2000:])
+    if "refresh_msg" in st.session_state:
+        st.success(st.session_state.pop("refresh_msg").replace("[refresh] ", "Refreshed: "))
+    from nflsim.refresh import last_refresh
+    _lr = last_refresh()
+    st.caption("Data last refreshed: "
+               + (pd.Timestamp(_lr["finished_at"]).strftime("%b %d %H:%M UTC") if _lr else "never (this app)"))
+
     with st.expander("⚙  Simulation settings"):
         modes  = ["independent", "market_anchored"]
         mode   = st.selectbox("Mode", modes, index=modes.index(best.get("mode", "independent")))
@@ -506,6 +530,25 @@ st.markdown(
     f'<div style="text-align:right"><div class="gh-meta">{_meta}</div>{wx_html}</div>'
     '</div></div>',
     unsafe_allow_html=True)
+
+
+# ── injury report freshness (every tab) ──────────────────────────────────────
+if not grow["played"]:
+    _ir = A.injury_report_status(int(grow["season"]), int(grow["week"]), (away_team, home_team))
+    _dl = f" (injury data downloaded {_ir['downloaded_at']:%b %d %H:%M} UTC)" if _ir["downloaded_at"] is not None else ""
+    if _ir["level"] == "none":
+        st.warning(f"**Injury report not loaded for week {int(grow['week'])}{_dl}: every player is assumed "
+                   "healthy.** The model's injury inputs are zero and both starting QBs play. Final reports "
+                   "usually come out two days before the game; then use **Refresh injuries & data** in the "
+                   "sidebar.")
+    elif _ir["level"] == "partial":
+        _no = [t for t, v in _ir["teams"].items() if v["statuses"] == 0]
+        st.info(f"Injury report partly loaded{_dl}: no game statuses (Questionable / Doubtful / Out) yet for "
+                f"{', '.join(_no)}. That is normal before the final report (or if the team lists none). "
+                "Refresh after the final report.")
+    if _ir["stale"]:
+        st.warning("Newer injury data has been downloaded than the model inputs were built from. "
+                   "Use **Refresh injuries & data** in the sidebar (or `python -m nflsim.refresh --no-download`).")
 
 
 # ── tabs ──────────────────────────────────────────────────────────────────────

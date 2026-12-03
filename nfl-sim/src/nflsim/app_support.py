@@ -355,6 +355,54 @@ def popular_rids(b: pd.DataFrame, model_p: dict) -> list:
 
 
 # --------------------------------------------------------------------------- #
+# Injury report freshness (app warning)
+# --------------------------------------------------------------------------- #
+GAME_STATUSES = ("Questionable", "Doubtful", "Out")
+
+
+def injury_report_status(season: int, week: int, teams: tuple, injuries: pd.DataFrame | None = None,
+                         raw_mtime: float | None = None, features_mtime: float | None = None) -> dict:
+    """What the model knows about this game's injury report.
+
+    level:
+      "none"     no report rows for either team this week: every player is
+                 assumed healthy (injury inputs are zero, every QB P(plays) = 1)
+      "partial"  rows exist (practice reports) but at least one team has no game
+                 status (Questionable/Doubtful/Out) listed yet. Final statuses
+                 usually come two days before the game; a fully healthy team
+                 also lists none.
+      "final"    both teams have game statuses
+    stale: the injury file was downloaded after the model inputs were built
+    (python -m nflsim.refresh, or the app's refresh button, fixes it)."""
+    if injuries is None:
+        from .ingest import load, path_for
+        try:
+            injuries = load("injuries", [int(season)]).to_pandas()
+            raw_mtime = path_for("injuries", int(season)).stat().st_mtime
+        except Exception:
+            injuries = pd.DataFrame(columns=["season", "week", "team", "report_status"])
+        if features_mtime is None:
+            p = PROCESSED / "game_features.parquet"
+            features_mtime = p.stat().st_mtime if p.exists() else None
+    w = injuries[(injuries["season"] == season) & (injuries["week"] == week)]
+    per = {}
+    for t in teams:
+        x = w[w["team"] == t]
+        per[t] = {"rows": int(len(x)), "statuses": int(x["report_status"].isin(GAME_STATUSES).sum())}
+    if all(v["rows"] == 0 for v in per.values()):
+        level = "none"
+    elif all(v["statuses"] > 0 for v in per.values()):
+        level = "final"
+    else:
+        level = "partial"
+    latest_week = int(injuries.loc[injuries["season"] == season, "week"].max()) \
+        if (injuries["season"] == season).any() else None
+    stale = bool(raw_mtime and features_mtime and raw_mtime > features_mtime + 1)
+    return {"level": level, "teams": per, "latest_week": latest_week, "stale": stale,
+            "downloaded_at": (pd.Timestamp(raw_mtime, unit="s", tz="UTC") if raw_mtime else None)}
+
+
+# --------------------------------------------------------------------------- #
 # Grading against official results
 # --------------------------------------------------------------------------- #
 ACTUAL_COLS = {"passing_yards": "passing_yards", "passing_tds": "passing_tds",

@@ -273,3 +273,23 @@ def test_popular_rids():
     pop = b[b["rid"].isin(ids)]
     assert len(pop[pop["category"] == "Game Lines"]) == 6
     assert set(pop.loc[pop["market_key"] == "player_reception_yds", "point"]) == {74.5, 55.5}
+
+
+def test_injury_report_status_levels():
+    def inj(rows):
+        return pd.DataFrame(rows, columns=["season", "week", "team", "report_status"])
+    wk12 = [(2026, 12, "DAL", "Out"), (2026, 12, "SEA", "Questionable")]
+    s = A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(wk12))
+    assert s["level"] == "none" and s["latest_week"] == 12              # week 13 not loaded yet
+    practice = wk12 + [(2026, 13, "DAL", None), (2026, 13, "SEA", None)]
+    assert A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(practice))["level"] == "partial"
+    one = practice + [(2026, 13, "DAL", "Questionable")]
+    p = A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(one))
+    assert p["level"] == "partial" and p["teams"]["SEA"]["statuses"] == 0
+    both = one + [(2026, 13, "SEA", "Out")]
+    assert A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(both))["level"] == "final"
+    # stale: injury file newer than the built model inputs
+    assert A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(both), raw_mtime=200.0,
+                                  features_mtime=100.0)["stale"]
+    assert not A.injury_report_status(2026, 13, ("DAL", "SEA"), inj(both), raw_mtime=100.0,
+                                      features_mtime=200.0)["stale"]

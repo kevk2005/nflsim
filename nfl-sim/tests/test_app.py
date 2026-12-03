@@ -96,3 +96,24 @@ def test_tail_scanner_tab(at):
     if GR.saved_reports():                    # game report rendered: team section + players table
         md = " ".join(m.value for m in at.markdown)
         assert "#### Win probabilities" in md and "#### Players" in md
+
+
+def test_injury_report_warning(at):
+    """An upcoming game without a loaded injury report says so (never silently healthy)."""
+    from nflsim import app_support as A
+    from nflsim.features import read_processed
+    g = read_processed("games").set_index("game_id").loc[at.session_state["pb_game"]]
+    if pd_notna(g["label_home_score"]):
+        pytest.skip("default game already played")
+    s = A.injury_report_status(int(g["season"]), int(g["week"]), (g["away_team"], g["home_team"]))
+    texts = " ".join(str(w.value) for w in list(at.warning) + list(at.info))
+    if s["level"] == "none":
+        assert "Injury report not loaded" in texts
+    elif s["level"] == "partial":
+        assert "Injury report partly loaded" in texts
+    assert any("Refresh injuries" in str(b.label) for b in at.sidebar.button)
+
+
+def pd_notna(x):
+    import pandas as pd
+    return pd.notna(x)
