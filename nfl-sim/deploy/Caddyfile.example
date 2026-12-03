@@ -1,0 +1,13 @@
+# Copy to deploy/Caddyfile (not in git) and fill in the three values.
+#   nfl.example.com   -> your domain (its DNS A record must point at this server)
+#   kevin             -> the login name you want
+#   <PASSWORD HASH>   -> output of:
+#        docker run --rm caddy:2 caddy hash-password --plaintext 'your-password'
+# Caddy gets and renews the HTTPS certificate by itself.
+
+nfl.example.com {
+	basic_auth {
+		kevin <PASSWORD HASH>
+	}
+	reverse_proxy app:8501
+}

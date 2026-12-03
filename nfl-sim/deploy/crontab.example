@@ -1,0 +1,16 @@
+# Install with:  crontab -e   (then paste, changing the path if yours differs)
+# Times are UTC. nflverse rebuilds its files around 07:00 UTC each night.
+NFL=/root/nflsim/nfl-sim
+DC=docker compose -f /root/nflsim/nfl-sim/deploy/docker-compose.yml
+
+# Data refresh (injury reports etc.) every day at 11:00 UTC (6-7am US Eastern).
+# The app notices the new data by itself; no restart needed.
+0 11 * * *  $DC exec -T app python -m nflsim.refresh >> $NFL/backups/refresh.log 2>&1
+
+# Backup at 12:00 UTC.
+0 12 * * *  $NFL/deploy/backup.sh >> $NFL/backups/backup.log 2>&1
+
+# Optional, COSTS ODDS API CREDITS: pull lines and props on Sunday morning.
+# Check the cost first with:  $DC exec app python -m nflsim.odds_feed pull-props --days 1 --dry-run
+# 0 15 * * 0  $DC exec -T app python -m nflsim.odds_feed pull-lines >> $NFL/backups/odds.log 2>&1
+# 5 15 * * 0  $DC exec -T app python -m nflsim.odds_feed pull-props --days 1 >> $NFL/backups/odds.log 2>&1

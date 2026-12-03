@@ -1,0 +1,29 @@
+# Run from nfl-sim/:  docker compose -f deploy/docker-compose.yml up -d --build
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    volumes:
+      - ../data:/app/data          # nflverse data, model inputs, odds history, saved bets
+      - ../reports:/app/reports    # game reports
+      - ../.env:/app/.env:ro       # ODDS_API_KEY (never in the image or in git)
+    expose:
+      - "8501"                     # only Caddy can reach it; not open to the internet
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data           # HTTPS certificates
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

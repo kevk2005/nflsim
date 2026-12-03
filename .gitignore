@@ -11,3 +11,7 @@ nfl-sim/data/
 nfl-sim/.env
 # generated game reports (rebuild: python -m nflsim.gamereport build)
 nfl-sim/reports/
+
+# server deployment: real Caddyfile (password hash) and backups
+nfl-sim/deploy/Caddyfile
+nfl-sim/backups/

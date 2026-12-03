@@ -1,0 +1,9 @@
+.venv/
+data/
+reports/
+.env
+deploy/Caddyfile
+**/__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/

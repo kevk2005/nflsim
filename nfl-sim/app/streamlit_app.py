@@ -9,6 +9,15 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+import os
+
+# Streamlit reloads a changed library module only if it lives under this script's
+# folder or on PYTHONPATH (read at check time). Put src/ there so edits to nflsim
+# are picked up by a running server instead of needing a restart.
+_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC not in os.environ.get("PYTHONPATH", "").split(os.pathsep):
+    os.environ["PYTHONPATH"] = os.pathsep.join(x for x in (_SRC, os.environ.get("PYTHONPATH", "")) if x)
+
 import altair as alt
 import numpy as np
 import pandas as pd
@@ -427,6 +436,29 @@ def _weather_row(game_id: str) -> dict | None:
     from nflsim.weather import latest_forecast
     return latest_forecast(game_id)
 
+
+@st.cache_resource
+def _loaded_refresh() -> dict:
+    """Which data refresh the cached models were built from (shared by all sessions)."""
+    return {}
+
+
+def _sync_with_refresh():
+    """A refresh run outside the app (cron, CLI) rewrites the data files; drop the
+    cached models so every session picks the new inputs up on its next run."""
+    from nflsim.refresh import last_refresh
+    lr = last_refresh()
+    stamp = lr.get("finished_at") if lr else None
+    held = _loaded_refresh()
+    if "finished_at" not in held:
+        held["finished_at"] = stamp            # first run: the models load from current files
+    elif stamp != held["finished_at"]:
+        for f_ in (context, names, simulated, all_props_priced, model_uncertainty, snapshots):
+            f_.clear()
+        held["finished_at"] = stamp
+
+
+_sync_with_refresh()
 
 # ── sidebar ──────────────────────────────────────────────────────────────────
 lines, props = snapshots()
