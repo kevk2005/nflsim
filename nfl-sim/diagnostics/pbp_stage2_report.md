@@ -330,10 +330,10 @@ below was checked on the 2025-26 holdout after the final backtest above: it's tr
 On real 2019-24 4th downs inside the opp 40 in Q4, Stage 1's kick model was wrong in three states, not just the
 one we discussed:
 
-| Q4, last 2:00 | Real kick | Stage 1 model | Sim after fix 3 (2022-24) |
+| Q4, last 2:00, inside the opp 40 | Real kick (2019-24) | Stage 1 model (same plays) | Sim after fix 3 (2022-24 games) |
 |---|---:|---:|---:|
 | Down 1-3 (FG ties or takes the lead) | 98% | 61% | 91% |
-| Tied | 93% | 82% | 99% |
+| Tied | 88% | 82% | 99% |
 | Down 4-8 (FG doesn't catch up) | 0% | 43% | 0% |
 | Up 1-3 (FG extends the lead) | 65% | 44% | 70% |
 
