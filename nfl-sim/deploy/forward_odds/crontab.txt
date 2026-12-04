@@ -1,0 +1,4 @@
+# forward-test odds pulls (user kevin on the VPS). Install with: crontab -l | cat - crontab.txt | crontab -
+# Every 15 min; the script itself decides in America/New_York time what is due (Tuesday 08-12 early pull,
+# each game once 60-90 min before kickoff) and makes no paid call otherwise.
+*/15 * * * * cd $HOME/nflsim/nfl-sim && .venv/bin/python -m nflsim.forward_odds --auto >> data/forward_odds/cron.log 2>&1
