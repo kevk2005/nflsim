@@ -2,7 +2,7 @@
 
 20,000 simulated games of two league-average teams (seed 2026) vs 816 real regular-season games (2023-2025). Config fit 2026-12-03 on seasons [2023, 2024, 2025].
 
-Run time: 29.3 s for 20,000 games (14.6 s per 10,000).
+Run time: 28.3 s for 20,000 games (14.2 s per 10,000).
 
 *Real game-level spread includes real team-strength differences; Stage 1 teams are identical, so smaller SDs are expected.
 
@@ -235,9 +235,28 @@ Time ran out with the offense in field-goal range (no kick) per game: real 0.047
 
 One play left outside range: real throws include Hail Marys; the sim's Hail Marys are a separate play (not in this row).
 
+### Starting-QB exits by cause (real / sim, per team-game)
+
+Real: 1515 team-games, 2023-25; the 117 games a backup started from kickoff are left out. 145 exits (starter's last snap, then the other QB threw 3+ passes). Margin and quarter are at the time he left.
+
+| Cause | close (0-3) | one score (4-8) | two scores (9-16) | 17+ | All |
+|---|---:|---:|---:|---:|---:|
+| rest | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0119 / 0.0096 | 0.0119 / 0.0096 |
+| injury | 0.0145 / 0.0197 | 0.0185 / 0.0175 | 0.0099 / 0.0123 | 0.0139 / 0.0057 | 0.0568 / 0.0551 |
+| bench | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0040 / 0.0059 | 0.0231 / 0.0212 | 0.0271 / 0.0271 |
+| all | 0.0145 / 0.0197 | 0.0185 / 0.0175 | 0.0139 / 0.0182 | 0.0488 / 0.0365 | 0.0957 / 0.0919 |
+
+| Quarter | Q1 | Q2 | Q3 | Q4 | OT |
+|---|---:|---:|---:|---:|---:|
+| exits | 0.0079 / 0.0110 | 0.0165 / 0.0163 | 0.0271 / 0.0226 | 0.0442 / 0.0417 | 0.0000 / 0.0003 |
+
+Share of exits in close games (0-3): real 15%, sim 21%. Close-game exits are all injuries in both.
+
+Backup QB share of team pass attempts: real 3.66% (after a permanent exit; 4.16% counting brief relief appearances too), sim 3.72%.
+
 ### Not in the real-data table
 - Onside recovery rate (sim): 7.0%
-- Starting-QB exits per team-game (sim): 0.086
+- Starting-QB exits per team-game (sim): 0.092
 
 ### Checks outside tolerance
 

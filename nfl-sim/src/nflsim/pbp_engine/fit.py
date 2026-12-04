@@ -19,6 +19,7 @@ from sklearn.linear_model import LogisticRegression
 from . import data as D
 from .features import (AIR_NAMES, N_SB, N_TB, SCORE_BAND_NAMES, SITU_NAMES, TIME_BAND_NAMES, URG_NAMES, air_feats,
                        onehot, score_band, situation, time_band, urgency)
+from .exits import fit_qb_exits
 from .qtable import PROBS, fit_table
 from .tomlw import dumps
 
@@ -580,7 +581,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     cfg["timeouts"] = _fit_timeouts(d)
     cfg["endgame"] = _fit_endgame(d)
     cfg["end_of_half"] = _fit_end_half(d)
-    cfg["qb_exit"] = _fit_qb_exit(d, rk)
+    cfg["qb_exit"] = fit_qb_exits(d, roles)
     return cfg
 
 
@@ -980,29 +981,6 @@ def _fit_end_half(d: pl.DataFrame) -> dict:
                       "n": int(hm.sum())},
         "lateral": {"td": round(float(_np(s, "touchdown")[lat].mean()) if lat.any() else 0.02, 4), "n": int(lat.sum())},
     }
-
-
-def _fit_qb_exit(d: pl.DataFrame, rk: dict) -> dict:
-    """Starter QB permanently leaves (injury or benching), per offensive snap, normal vs blowout."""
-    sn = d.sort(["game_id", "play_id"]).filter(pl.col("kind").is_in(["pass", "run"]) & pl.col("posteam").is_not_null())
-    db = sn.filter((pl.col("qb_dropback") == 1) & pl.col("passer_player_id").is_not_null())
-    first = db.group_by(["game_id", "posteam"]).agg(starter=pl.col("passer_player_id").first())
-    last_db = (db.join(first, on=["game_id", "posteam"]).filter(pl.col("passer_player_id") == pl.col("starter"))
-               .group_by(["game_id", "posteam"]).agg(last_play=pl.col("play_id").max()))
-    after = (db.join(last_db, on=["game_id", "posteam"]).join(first, on=["game_id", "posteam"])
-             .filter((pl.col("play_id") > pl.col("last_play")) & (pl.col("passer_player_id") != pl.col("starter")))
-             .group_by(["game_id", "posteam"]).agg(n_after=pl.len()))
-    ex = after.filter(pl.col("n_after") >= 3).join(last_db, on=["game_id", "posteam"])
-    # state at the exit: the snap after the starter's last dropback
-    st = sn.join(ex, on=["game_id", "posteam"]).filter(pl.col("play_id") > pl.col("last_play")).group_by(
-        ["game_id", "posteam"]).agg(pl.col("sd").first(), pl.col("qtr").first())
-    blow_ex = ((st["qtr"] >= 3) & (st["sd"].abs() >= 21)).to_numpy()
-    blow_snaps = ((_np(sn, "qtr") >= 3) & (np.abs(_np(sn, "sd")) >= 21))
-    return {"hazard_per_snap_normal": round(float((~blow_ex).sum() / max((~blow_snaps).sum(), 1)), 7),
-            "hazard_per_snap_blowout": round(float(blow_ex.sum() / max(blow_snaps.sum(), 1)), 6),
-            "n_exits": int(len(blow_ex)), "n_blowout_exits": int(blow_ex.sum()),
-            "n_team_games": int(first.height),
-            "blowout": "2nd half, |score diff| >= 21"}
 
 
 def main(argv=None):

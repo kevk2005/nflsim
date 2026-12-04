@@ -525,9 +525,38 @@ td = 0.0556
 n = 18
 
 [qb_exit]
-hazard_per_snap_normal = 0.001065
-hazard_per_snap_blowout = 0.009052
-n_exits = 155
-n_blowout_exits = 55
-n_team_games = 1632
-blowout = "2nd half, |score diff| >= 21"
+n_team_games = 1515
+n_backup_starts_excluded = 117
+n_exits = 145
+n_injury_from_text = 50
+real_exits_by_cause_margin_qtr = [[[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 4, 14, 0]], [[5, 5, 9, 3, 0], [5, 13, 5, 5, 0], [1, 4, 4, 6, 0], [1, 3, 8, 9, 0]], [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 2, 4, 0], [0, 0, 9, 26, 0]]]
+real_backup_att_share = 0.04156
+real_backup_att_share_permanent = 0.03658
+
+[qb_exit.n_by_cause]
+rest = 18
+injury = 86
+bench = 41
+
+[qb_exit.rest]
+hazard_per_snap = [[0.000673, 0.003317, 0.000388], [0.000131, 9.9e-05, 0.000955], [0.0042, 0.001772, 0.001826], [0.011602, 0.020374, 0.006756]]
+margin = ["down 24+", "down 17-23", "up 17-23", "up 24+"]
+time = ["Q3 last 5:00", "Q4 15:00-8:01", "Q4 8:00-0:00"]
+exits = [[0, 2, 0], [0, 0, 1], [2, 1, 1], [2, 8, 1]]
+snaps = [[249, 494, 580], [500, 733, 943], [392, 639, 614], [196, 320, 332]]
+note = "per offensive snap with the starter in; 0 outside lopsided late-game states"
+
+[qb_exit.injury]
+hazard_per_play = [0.00475, 0.002179, 0.001647, 0.00092]
+types = ["sacked", "ran (scramble or designed run)", "pressured dropback", "clean dropback"]
+exits = [23, 12, 19, 32]
+plays = [3490, 4917, 11400, 36130]
+note = "applied once after each play the starter is involved in; any score, any time"
+
+[qb_exit.bench]
+hazard_per_snap = [0.000838, 0.003844, 0.006801, 0.013144]
+margin = ["down 9-16", "down 17+"]
+turnovers = ["1 turnover", "2+ turnovers"]
+exits = [1, 5, 14, 21]
+snaps = [2813, 1419, 1995, 1420]
+note = "per offensive snap; 2nd half only"

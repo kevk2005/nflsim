@@ -135,3 +135,20 @@ def test_field_goals_happen_on_early_downs_late(P):
     assert lk[0, :, 0].sum() > 0                      # kicks on 1st-3rd down with 1-3 s left
     assert lk[0, 0, 2].sum() <= 0.1 * lk[0, 0].sum()  # almost never a normal play with 1-3 s and no timeout
     assert r.diag["expired_fg"][0] / 3000 < 0.08      # time rarely runs out in field-goal range
+
+
+# ---------------------------------------------------------------- QB exits by cause
+def test_exit_cause_rules():
+    from nflsim.pbp_engine.exits import classify, rest_cell
+    # leading 20 in Q4 -> rest; trailing 20 in Q4 with a pick -> bench; trailing 10 Q3 with a pick -> bench;
+    # tied Q4 -> injury; leading 20 Q4 but the text says injured -> injury
+    c = classify([20, -20, -10, 0, 20], [4, 4, 3, 4, 4], [400] * 5, [0, 0, 0, 0, 1], [0, 1, 1, 0, 0])
+    assert list(c) == [0, 2, 2, 1, 1]
+    assert list(rest_cell([3, 20, 20], [4, 4, 2], [100, 100, 100])) == [-1, 8, -1]
+
+
+def test_close_game_exits_are_injuries_only(P):
+    r = simulate(4000, seed=31, params=P, log_sample=0)
+    ex = r.diag["qb_exit"]                     # [cause][margin bin][quarter]
+    assert ex[[0, 2], 0].sum() == 0            # no rest or benching in close games
+    assert ex[0, :3].sum() == 0                # rest only at 17+

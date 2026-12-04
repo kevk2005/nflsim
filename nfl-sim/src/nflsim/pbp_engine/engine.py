@@ -23,6 +23,7 @@ from .features import SCORE_BAND_NAMES, TIME_BAND_NAMES, air_feats, onehot, scor
 from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, LATE_SECS, PASS_TYPES, POS_SLOTS, RUN_TYPES, SLOT_GROUP,
                   SLOTS, ay_bucket, dist_bucket, end_half_bucket, gain_bucket, hurry, kick_now_bucket, need_bucket,
                   need_fg, needs_clock, score_state, shot_state, tempo, to_time_bucket, zone3, zone4, zone7)
+from .exits import CAUSES, ExitModel, margin_bin
 from .qtable import QTable
 from .rng import StreamRNG, sim_seeds
 
@@ -73,7 +74,7 @@ TSTATS = [
     "strip_sacks", "strip_sacks_lost", "pick_six", "punts_blocked", "fg_blocked_ret_td", "onside_att",
     "onside_rec", "hail_mary", "pressures", "blitzes_faced", "man_faced", "single_high_faced", "screens",
     "play_action", "qb_exits", "td", "rz_trips", "two_min_warning_plays", "def_two_pt", "fake_punts",
-    "fake_fgs", "air_yards", "yac", "ko_touchback", "ko_returns", "ko_ret_start_yl", "rz_td", "throws",
+    "fake_fgs", "qb_exit_rest", "qb_exit_injury", "qb_exit_bench", "air_yards", "yac", "ko_touchback", "ko_returns", "ko_ret_start_yl", "rz_td", "throws",
 ]
 TS = {k: i for i, k in enumerate(TSTATS)}
 
@@ -134,6 +135,7 @@ class Params:
         self.to_fresh_def = np.asarray(c["timeouts"]["fresh_defense"])
         self.to_def = np.asarray(c["timeouts"]["defense"])
         self.to_end_half = np.asarray(c["timeouts"]["end_half_offense"])
+        self.qb_exits = ExitModel(c["qb_exit"])
         eg = c["endgame"]
         self.kick_now = np.asarray(eg["kick_now"]["p"])
         self.q["shot_air"] = QTable(eg["shot_air_yards"])
@@ -204,6 +206,8 @@ class Game:
         self.first_recv = z(np.int8)
         self.warned = np.zeros(n, bool)
         self.qb_out = np.zeros((n, 2), bool)
+        self.qb_tov = np.zeros((n, 2), np.int16)     # starting QB's turnovers so far (benching hazard)
+        self.qb_ptype = np.full((n, 2), -1, np.int8)  # what the starter did on his last play (injury hazard), once
         self.ot_first = z(np.int8)
         self.ot_phase = z(np.int8)
         self.ot = np.zeros(n, bool)
@@ -979,21 +983,38 @@ class Game:
         self.running[i] = False
 
     def qb_exit(self, i):
+        """Starting QB leaves for good: rest (lopsided, late), injury (after his last play, by what he did on
+        it), or benching (trailing in the 2nd half after his own turnovers). See exits.py."""
         if len(i) == 0:
             return
-        P = self.P
         p = self.pos[i]
+        live = ~self.qb_out[i, p]
         sd = self.sd(i)
-        blow = (self.qtr[i] >= 3) & (np.abs(sd) >= 21)
-        h = np.where(blow, P.c["qb_exit"]["hazard_per_snap_blowout"], P.c["qb_exit"]["hazard_per_snap_normal"])
+        h_rest, h_bench = self.P.qb_exits.snap_hazards(sd, self.qtr[i], self.clock[i], self.qb_tov[i, p])
+        pt = self.qb_ptype[i, p]
+        h_inj = np.where(pt >= 0, self.P.qb_exits.play_hazard(np.maximum(pt, 0)), 0.0)
+        self.qb_ptype[i, p] = -1
         u = self.u(i)
-        ex = (u < h) & ~self.qb_out[i, p]
+        cause = np.where(u < h_rest, 0, np.where(u < h_rest + h_inj, 1, np.where(u < h_rest + h_inj + h_bench, 2, -1)))
+        ex = live & (cause >= 0)
         if ex.any():
             j = i[ex]
+            cz = cause[ex]
             self.qb_out[j, self.pos[j]] = True
             self.tadd(j, self.pos[j], "qb_exits")
-            self.log(j, "qb_exit", "starting QB leaves the game; QB2 in")
-            self.trace_on and self.tr(j, "qb_exit", h[ex][:, None], u[ex], np.full(ex.sum(), "EXIT"))
+            for k_, nm in enumerate(CAUSES):
+                self.tadd(j[cz == k_], self.pos[j][cz == k_], f"qb_exit_{nm}")
+            np.add.at(self.diag.setdefault("qb_exit", np.zeros((3, 4, 5))),
+                      (cz, margin_bin(sd[ex]), np.clip(self.qtr[j], 1, 5) - 1), 1)
+            self.log(j, "qb_exit", [f"starting QB leaves the game ({CAUSES[c_]}); QB2 in" for c_ in cz])
+            self.trace_on and self.tr(j, "qb_exit", np.column_stack([h_rest[ex], h_inj[ex], h_bench[ex]]), u[ex],
+                                      [f"EXIT ({CAUSES[c_]})" for c_ in cz])
+
+    def note_qb_play(self, i, ptype):
+        """Record what the starting QB did on this play (sacked 0, ran 1, pressured 2, clean dropback 3)."""
+        p = self.pos[i]
+        st = ~self.qb_out[i, p]
+        self.qb_ptype[i[st], p[st]] = np.asarray(ptype)[st]
 
     def qb_slot(self, i):
         return np.where(self.qb_out[i, self.pos[i]], QB2, QB1)
@@ -1070,6 +1091,8 @@ class Game:
         self.tadd(i, p, "plays")
         self.padd(i, p, car, "rush_att")
         self.padd(i[fum], p[fum], car[fum], "fumbles")
+        qr = car <= QB2
+        self.note_qb_play(i[qr], np.ones(qr.sum(), int))
         self.tadd(i[fum], p[fum], "fumbles")
         self.resolve(i, gain, kind="run", carrier=car, fumble_lost=lost, fam=0, u_extra=u[:, 5],
                      desc_fn=lambda k: f"{SLOTS[car[k]]} {RUN_TYPES[rt[k]].replace('_', ' ')} run for {gain[k]}")
@@ -1107,6 +1130,7 @@ class Game:
             self.tadd(i, p, st, np.asarray(v, float))
         self.tadd(i, p, "plays")
         qb = self.qb_slot(i)
+        self.note_qb_play(i, np.where(dbo == 1, 0, np.where(dbo == 2, 1, np.where(pres > 0, 2, 3))))
         # sacks
         m = dbo == 1
         if m.any():
@@ -1257,6 +1281,7 @@ class Game:
         i, ay, qb, tgt, yl, p = i[~dpi], ay[~dpi], qb[~dpi], tgt[~dpi], yl[~dpi], p[~dpi]
         if len(i) == 0:
             return
+        np.add.at(self.qb_tov, (i, p), (qb == QB1) & ~self.qb_out[i, p])
         self.tadd(i, p, "ints")
         self.padd(i, p, qb, "pass_int")
         uu = self.u(i, 2)
@@ -1300,6 +1325,9 @@ class Game:
         down0 = self.down[i].copy()
         togo0 = self.togo[i].astype(int)
         gain = np.asarray(gain, int).copy()
+        # starting QB's own lost fumbles count toward the benching hazard
+        qf = np.asarray(fumble_lost, bool) & (np.asarray(carrier) == QB1) & ~self.qb_out[i, p]
+        np.add.at(self.qb_tov, (i[qf], p[qf]), 1)
         uu = self.u(i, 5)
         # ---------- live-ball penalties (occurrence rates; accept/decline below)
         is_pass = kind in ("complete", "incomplete", "sack", "scramble")
@@ -1762,7 +1790,7 @@ probs_labels = {
     "def_call": ["P(blitz)", "P(man)", "P(1-high)"], "pressure": ["clean", "pressure"],
     "dropback": ["throw", "sack", "scramble", "throwaway"], "strip_sack": ["no", "fumble"],
     "throw_result": ["complete", "incomplete", "int"], "punt_outcome": ["recv", "keep", "ret_td", "blocked"],
-    "field_goal": ["P(block)", "P(make|kick)"], "hail_mary": ["P(td)", "P(int)"], "kickoff": ["P(ret TD)", "P(muff lost)"],
+    "field_goal": ["P(block)", "P(make|kick)"], "qb_exit": ["P(rest)", "P(injury)", "P(bench)"], "hail_mary": ["P(td)", "P(int)"], "kickoff": ["P(ret TD)", "P(muff lost)"],
 }
 
 

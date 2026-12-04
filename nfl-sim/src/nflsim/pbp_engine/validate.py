@@ -363,6 +363,10 @@ def main(argv=None):
     eg_lines, eg_flags = endgame_report(D.load_pbp(dt.date.fromisoformat(a.as_of), 3), r)
     sit_lines += eg_lines
     misses += [f"End of half: {f}" for f in eg_flags]
+    from .exits import exits_report
+    ex_lines, ex_flags = exits_report(P.c["qb_exit"], r)
+    sit_lines += ex_lines
+    misses += [f"QB exits: {f}" for f in ex_flags]
     body = [f"# Play-by-play engine, Stage 1 checks\n",
             f"{a.sims:,} simulated games of two league-average teams (seed {a.seed}) vs {T['_games']} real regular-season games "
             f"(2023-2025). Config fit {P.meta['fit_date']} on seasons {P.meta['seasons']}.\n",
