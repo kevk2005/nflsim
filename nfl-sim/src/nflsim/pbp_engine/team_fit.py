@@ -71,7 +71,8 @@ def extract(d: pl.DataFrame, cfg: dict, rtab: pl.DataFrame, ttab: pl.DataFrame) 
                                                   _np(calls, "down"))])
     tc, okc = TN.attach(calls, ttab)
     Fc, okr = _rating_F(calls, rtab)
-    out["call_pass"] = {"X": Xc, "y": is_db, "proe": tc["proe"], "F": Fc, "ok": okc & okr,
+    Lc = TT.late_call_features(_np(calls, "qtr"), _np(calls, "clock"), _np(calls, "sd"), _np(calls, "yl"))
+    out["call_pass"] = {"X": Xc, "y": is_db, "proe": tc["proe"], "F": Fc, "L": Lc, "ok": okc & okr,
                         "game_id": calls["game_id"].to_numpy(), "posteam": calls["posteam"].to_numpy()}
     # ---- 4th down
     f4 = d.filter((pl.col("down") == 4) & pl.col("kind").is_in(
@@ -241,7 +242,10 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
     # play call: the team's pass-rate tendency plus the game's matchups (teams lean toward the play type the
     # matchup favors), fitted jointly; game script is in the Stage 1 offset (score, clock, situation)
     terms["call_pass"] = TT.fit_logit_offset(a["X"], cfg["call_pass"]["coef"], a["y"],
-                                             np.column_stack([a["proe"], a["F"]]), names=["proe"] + TT.FEATS)
+                                             np.column_stack([a["proe"], a["F"], a["L"]]),
+                                             names=["proe"] + TT.FEATS + TT.LATE_CALL)
+    terms["call_pass"]["note"] = ("proe and the matchups need team ratings; the late close-game indicators apply in "
+                                  "every game (see team_terms.late_call_features)")
     a = data["fourth_down"]
     terms["fourth_down"] = TT.fit_logit_offset(a["X"], cfg["fourth_down"]["coef"], a["y"], a["F"], names=["fourth"] + TT.LATE_FG)
     terms["fourth_down"]["note"] = ("fourth = team 4th-down aggressiveness (needs ratings); the late-FG indicators "

@@ -37,6 +37,21 @@ LATE_FG = ["fg_ties_or_leads_2min", "fg_still_behind_2min", "fg_extends_lead_2mi
 LATE_FG_YL = 40
 
 
+# late close games on 1st-3rd down: the offense is tied or down 1-3 in Q4 (a field goal ties or takes the lead),
+# by field-goal range and time left. Real offenses in range run and settle for the kick; outside it they throw.
+LATE_CALL = ["fg_decides_in_range_2min", "fg_decides_outside_2min", "fg_decides_in_range_5min", "fg_decides_outside_5min"]
+
+
+def late_call_features(qtr, clock, sd, yl) -> np.ndarray:
+    """(n, 4) indicators for LATE_CALL: Q4, offense tied or down 1-3, ball inside the opp 40 (LATE_FG_YL) or not,
+    last 2:00 or 5:00-2:00. Zero otherwise."""
+    qtr, clock, sd, yl = (np.asarray(a, float) for a in (qtr, clock, sd, yl))
+    on = (qtr == 4) & (sd >= -3) & (sd <= 0)
+    t2, t5 = on & (clock <= 120), on & (clock > 120) & (clock <= 300)
+    inr = yl <= LATE_FG_YL
+    return np.column_stack([t2 & inr, t2 & ~inr, t5 & inr, t5 & ~inr]).astype(float)
+
+
 def late_fg_features(qtr, clock, sd, yl) -> np.ndarray:
     """(n, 6) indicators for LATE_FG. sd is the offense's score difference before the kick: -3..0 a FG ties or
     takes the lead, -8..-4 it doesn't catch up, 1..3 it extends the lead to 4-6. Time bands: last 2:00 of Q4,

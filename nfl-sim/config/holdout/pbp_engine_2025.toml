@@ -720,10 +720,11 @@ max_abs_moment_z = 0.001
 n = 39492
 
 [team_terms.call_pass]
-features = ["proe", "pass_matchup", "run_matchup", "home"]
-beta = [[0.0, 0.0, 0.0, 0.0], [0.84109, 0.98061, -1.37709, 0.03846]]
-se = [[0.0, 0.0, 0.0, 0.0], [0.02815, 0.08436, 0.17005, 0.00518]]
+features = ["proe", "pass_matchup", "run_matchup", "home", "fg_decides_in_range_2min", "fg_decides_outside_2min", "fg_decides_in_range_5min", "fg_decides_outside_5min"]
+beta = [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.84738, 0.98515, -1.37526, 0.03869, -1.29941, 1.15546, -0.59344, 0.41691]]
+se = [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.02819, 0.08446, 0.17024, 0.00519, 0.08582, 0.10363, 0.09799, 0.07657]]
 n = 207207
+note = "proe and the matchups need team ratings; the late close-game indicators apply in every game (see team_terms.late_call_features)"
 
 [team_terms.fourth_down]
 features = ["fourth", "fg_ties_or_leads_2min", "fg_still_behind_2min", "fg_extends_lead_2min", "fg_ties_or_leads_5min", "fg_still_behind_5min", "fg_extends_lead_5min"]

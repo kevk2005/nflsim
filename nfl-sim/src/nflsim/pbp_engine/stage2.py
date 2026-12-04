@@ -104,7 +104,12 @@ def merge(rs: list[SimResult]) -> SimResult:
         if r.usage is not None:
             usage.append(r.usage)
         for k, v in r.diag.items():
-            diag[k] = diag[k] + v if k in diag else (v.copy() if isinstance(v, np.ndarray) else v)
+            if isinstance(v, dict):   # {key: [count, sum]} tallies
+                tgt = diag.setdefault(k, {})
+                for kk, vv in v.items():
+                    tgt[kk] = [a + b for a, b in zip(tgt[kk], vv)] if kk in tgt else list(vv)
+            else:
+                diag[k] = diag[k] + v if k in diag else (v.copy() if isinstance(v, np.ndarray) else v)
         off += len(r.score)
     return SimResult(seeds=np.concatenate([r.seeds for r in rs]), score=np.concatenate([r.score for r in rs]),
                      team=np.concatenate([r.team for r in rs]), player=np.concatenate([r.player for r in rs]),

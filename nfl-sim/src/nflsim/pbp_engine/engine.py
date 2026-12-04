@@ -25,7 +25,7 @@ from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, LATE_SECS, PASS_TY
                   need_fg, needs_clock, score_state, shot_state, tempo, to_time_bucket, zone3, zone4, zone7)
 from .exits import CAUSES, ExitModel, margin_bin
 from .qtable import QTable
-from .team_terms import TeamTerms, late_fg_features, tilt
+from .team_terms import TeamTerms, late_call_features, late_fg_features, tilt
 from .rng import StreamRNG, sim_seeds
 
 # ----------------------------------------------------------------------------------------------
@@ -81,6 +81,7 @@ TS = {k: i for i, k in enumerate(TSTATS)}
 
 # shared diagnostics (league tables, not per sim)
 # SimResult.snaps columns (diagnostics): drive = the offense's drive count so far; to_off / to_def = timeouts left
+PLAY_KINDS = ["run", "sack", "scramble", "incomplete", "complete"]   # SimResult.diag["plays"] kind codes
 SNAP_COLS = ["sim", "qtr", "clock", "sd", "down", "togo", "pos", "dropback", "yl", "drive", "to_off", "to_def"]
 TOGO_BINS = [1, 2, 4, 7, 11, 16]  # togo 1, 2-3, 4-6, 7-10, 11-15, 16+
 
@@ -233,6 +234,7 @@ class Game:
         self.ot_phase = z(np.int8)
         self.ot = np.zeros(n, bool)
         self.drive_on = np.zeros(n, bool)
+        self.drive_start = np.zeros((n, 5))     # (qtr, clock, offense score diff, yard line, play count) at drive start (diagnostics)
         self.play_no = np.zeros(n, np.int32)
         self.T = np.zeros((n, 2, len(TSTATS)), np.float32)
         self.PL = np.zeros((n, 2, N_SLOTS, len(PSTATS)), np.float32)
@@ -255,6 +257,7 @@ class Game:
         self.fresh = np.zeros(n, bool)
         self.steps = 0
         self.snap_rec = None  # set to [] to record every run/pass call (diagnostics only)
+        self.play_rec = []    # filled with the snap records: every resolved play's raw gain
         self.usage_rec = None  # set to [] to record on-field slots, carriers and targets (diagnostics only)
 
     # ------------------------------------------------------------------ helpers
@@ -505,6 +508,7 @@ class Game:
         self.fresh[i] = True
         self.rz_flag[i] = False
         self.drive_on[i] = True
+        self.drive_start[i] = np.column_stack([self.qtr[i], self.clock[i], self.sd(i), self.yl[i], self.play_no[i]])
         self.tadd(i, p, "drives")
         self.tadd(i, p, "drive_start_yl", 100 - self.yl[i])
 
@@ -513,6 +517,18 @@ class Game:
         if len(i) == 0:
             return
         self.tadd(i, self.pos[i], result)
+        # diagnostics: drives that began in Q4 with 5:00 or less, offense tied or down 1-3 -> result, clock left
+        ds = self.drive_start[i]
+        lt = (ds[:, 0] == 4) & (ds[:, 1] <= 300) & (ds[:, 2] >= -3) & (ds[:, 2] <= 0)
+        if lt.any():
+            dg = self.diag.setdefault("late_drives", {})
+            st = np.where(ds[lt, 2] == 0, "tied", "down 1-3")
+            il = i[lt]
+            for s_, c_, d_, y_, pn_ in zip(st, self.clock[il], ds[lt], self.yl[il], self.play_no[il]):
+                # [drives, clock at end, clock at start, yard line at start, yard line at end, plays]
+                a = dg.setdefault((s_, result), [0, 0.0, 0.0, 0.0, 0.0, 0.0])
+                for k_, v_ in enumerate((1, c_, d_[1], d_[3], y_, pn_ - d_[4])):
+                    a[k_] += float(v_)
         if result == "dr_td":
             k = i[self.rz_flag[i]]
             self.tadd(k, self.pos[k], "rz_td")
@@ -967,10 +983,14 @@ class Game:
             ir = i[rp]
             Xr = np.column_stack([X[rp], urgency(self.sd(ir), self.qtr[ir], self.clock[ir], self.down[ir])])
             zp = Xr @ P.coef["call_pass"][0]
-            if self.has_r:
-                Fc = self.R[i[rp], p[rp].astype(int), 5][:, None]          # pass rate over expected
-                if P.tt.n_features("call_pass") > 1:                         # + [pass matchup, run matchup, home]
-                    Fc = np.column_stack([Fc, self.team_F(ir, "pass")])
+            nfc = P.tt.n_features("call_pass")
+            if self.has_r or nfc > 4:
+                nr = len(ir)
+                Fc = self.R[i[rp], p[rp].astype(int), 5][:, None] if self.has_r else np.zeros((nr, 1))  # pass rate over expected
+                if nfc > 1:                                                  # + [pass matchup, run matchup, home]
+                    Fc = np.column_stack([Fc, self.team_F(ir, "pass") if self.has_r else np.zeros((nr, 3))])
+                if nfc > 4:                                                  # + late close-game indicators (always)
+                    Fc = np.column_stack([Fc, late_call_features(self.qtr[ir], self.clock[ir], self.sd(ir), self.yl[ir])])
                 zp = zp + P.tt.logit_add("call_pass", Fc, 2)[:, 1]
             pp = _sig(zp)
             isp = u[rp, 3] < pp
@@ -1432,6 +1452,9 @@ class Game:
         down0 = self.down[i].copy()
         togo0 = self.togo[i].astype(int)
         gain = np.asarray(gain, int).copy()
+        if self.snap_rec is not None:   # diagnostics: [sim, qtr, clock, sd, yard line, gain, kind (run, sack, scramble, incomplete, complete)]
+            self.play_rec.append(np.column_stack([i, self.qtr[i], self.clock[i], self.sd(i), yl0, gain,
+                                                  np.full(n, PLAY_KINDS.index(kind))]).astype(float))
         # starting QB's own lost fumbles count toward the benching hazard
         qf = np.asarray(fumble_lost, bool) & (np.asarray(carrier) == QB1) & ~self.qb_out[i, p]
         np.add.at(self.qb_tov, (i[qf], p[qf]), 1)
@@ -1885,6 +1908,8 @@ class Game:
             self.end_periods()
             self.do_scrimmage(np.where(self.phase == SCRIM)[0])
         snaps = np.vstack(self.snap_rec).astype(np.float32) if self.snap_rec else None
+        if self.play_rec:
+            self.diag["plays"] = [np.vstack(self.play_rec).astype(np.float32)]
         usage = np.vstack(self.usage_rec).astype(np.int64) if self.usage_rec else None
         return SimResult(seeds=self.seeds, score=self.score.copy(), team=self.T, player=self.PL, ot=self.ot.copy(),
                          steps=self.steps, logs=self.logs, trace=self.traces, diag=self.diag, snaps=snaps, usage=usage)
