@@ -82,3 +82,17 @@ def test_tilt_stretch_keeps_median_and_widens_tails():
     assert out[0] == 0.5
     assert out[1] < 0.1 and out[2] > 0.9 and out[3] < 0.01
     assert np.array_equal(tilt(u, np.zeros(4), np.zeros(4)), u)
+
+
+def test_late_fg_features_states_and_windows():
+    from nflsim.pbp_engine.team_terms import LATE_FG, late_fg_features
+    # (qtr, clock, sd, yl) -> expected active feature (or None)
+    cases = [((4, 90, -3, 30), "fg_ties_or_leads_2min"), ((4, 90, 0, 30), "fg_ties_or_leads_2min"),
+             ((4, 90, -4, 30), "fg_still_behind_2min"), ((4, 90, 2, 30), "fg_extends_lead_2min"),
+             ((4, 200, -1, 30), "fg_ties_or_leads_5min"), ((4, 400, -1, 30), None),   # before 5:00
+             ((3, 90, -1, 30), None), ((4, 90, -1, 45), None), ((4, 90, -9, 30), None), ((4, 90, 4, 30), None)]
+    for (q, c, sd, yl), want in cases:
+        f = late_fg_features([q], [c], [sd], [yl])[0]
+        assert f.sum() == (0 if want is None else 1), (q, c, sd, yl)
+        if want is not None:
+            assert LATE_FG[int(f.argmax())] == want

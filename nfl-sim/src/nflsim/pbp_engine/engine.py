@@ -25,7 +25,7 @@ from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, LATE_SECS, PASS_TY
                   need_fg, needs_clock, score_state, shot_state, tempo, to_time_bucket, zone3, zone4, zone7)
 from .exits import CAUSES, ExitModel, margin_bin
 from .qtable import QTable
-from .team_terms import TeamTerms, tilt
+from .team_terms import TeamTerms, late_fg_features, tilt
 from .rng import StreamRNG, sim_seeds
 
 # ----------------------------------------------------------------------------------------------
@@ -931,8 +931,12 @@ class Game:
             dist = yl[f4] + RULES["fg_snap_yards"]
             X4 = np.column_stack([X[f4], np.clip(dist - 50, 0, None) / 10, dist >= 60])
             Z4 = X4 @ P.coef["fourth_down"].T
-            if self.has_r:
-                Z4 = Z4 + P.tt.logit_add("fourth_down", self.R[i[f4], p[f4].astype(int), 6][:, None], Z4.shape[1])
+            nf4 = P.tt.n_features("fourth_down")
+            if nf4 > 1 or self.has_r:
+                F4 = self.R[i[f4], p[f4].astype(int), 6][:, None] if self.has_r else np.zeros((f4.sum(), 1))
+                if nf4 > 1:   # late-game FG value: applies with or without team ratings
+                    F4 = np.column_stack([F4, late_fg_features(q[f4], c[f4], sd[f4], yl[f4])])
+                Z4 = Z4 + P.tt.logit_add("fourth_down", F4, Z4.shape[1])
             P4 = _softmax(Z4)
             ch = _choose(P4, u[f4, 1])
             ch = np.where((ch == 2) & (yl[f4] > RULES["fg_max_yl"]), 1, ch)
@@ -948,10 +952,13 @@ class Game:
             sub[ch == 2] = 3
             call[f4] = sub
             np.add.at(self.diag["fourth_by_yl"], (np.minimum(yl[f4] // 10, 9), ch), 1)
-            # late-game 4th downs in FG range (Q4, last 2:00, ball inside the opp 40): down 1-3 / tied x go/punt/kick
+            # late-game 4th downs in FG range (Q4, last 2:00, ball inside the opp 40):
+            # down 1-3 / tied / down 4-8 / up 1-3  x  go / punt / kick
             sd4 = sd[f4]
-            lt = (q[f4] == 4) & (c[f4] <= 120) & (yl[f4] <= 40) & (sd4 >= -3) & (sd4 <= 0)
-            np.add.at(self.diag.setdefault("fourth_late", np.zeros((2, 3))), ((sd4[lt] == 0).astype(int), ch[lt]), 1)
+            st4 = np.select([(sd4 >= -3) & (sd4 <= -1), sd4 == 0, (sd4 >= -8) & (sd4 <= -4), (sd4 >= 1) & (sd4 <= 3)],
+                            [0, 1, 2, 3], -1)
+            lt = (q[f4] == 4) & (c[f4] <= 120) & (yl[f4] <= 40) & (st4 >= 0)
+            np.add.at(self.diag.setdefault("fourth_late", np.zeros((4, 3))), (st4[lt], ch[lt]), 1)
             self.tadd(i[f4], p[f4], "fourth_decisions")
             self.tadd(i[f4][ch == 0], p[f4][ch == 0], "fourth_go")
         rp = call < 0

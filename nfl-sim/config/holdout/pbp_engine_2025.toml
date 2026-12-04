@@ -656,7 +656,7 @@ n_games = 3198
 features = ["pass_matchup", "run_matchup", "home"]
 fit_window = [2019, 2024]
 note = "pass / run matchup = offense + defense rating (EPA/play); pass models see [pass matchup, run matchup, home], run yards [run matchup, pass matchup, home]; home = +1 offense at home, -1 away, 0 neutral. Fitted on 2019-2024 plays (seasons with the needed data) with the Stage 1 model held fixed as an offset."
-fit_date = "2026-12-03"
+fit_date = "2026-12-04"
 
 [team_terms.pass_type]
 features = ["pass_matchup", "run_matchup", "home"]
@@ -725,10 +725,11 @@ se = [[0.0, 0.0, 0.0, 0.0], [0.02815, 0.08436, 0.17005, 0.00518]]
 n = 207207
 
 [team_terms.fourth_down]
-features = ["fourth"]
-beta = [[0.0], [-0.88499], [-0.87577]]
-se = [[0.0], [0.08796], [0.09111]]
+features = ["fourth", "fg_ties_or_leads_2min", "fg_still_behind_2min", "fg_extends_lead_2min", "fg_ties_or_leads_5min", "fg_still_behind_5min", "fg_extends_lead_5min"]
+beta = [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [-0.8978, -2.84581, -2.15397, 3.99228, 0.87945, -2.74588, -0.53503], [-0.94454, 4.0116, -9.59732, 2.78719, 0.98782, -2.22483, -0.13391]]
+se = [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.08791, 12.62367, 13.28734, 0.69012, 1.1463, 12.73618, 1.18064], [0.09335, 0.45539, 7.23675, 0.55031, 0.39158, 0.37276, 0.4583]]
 n = 23653
+note = "fourth = team 4th-down aggressiveness (needs ratings); the late-FG indicators apply in every game (Q4, inside the opp 40; see team_terms.late_fg_features)"
 
 [team_terms.runoff]
 features = ["pace"]

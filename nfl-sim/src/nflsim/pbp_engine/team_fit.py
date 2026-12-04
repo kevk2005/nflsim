@@ -80,7 +80,8 @@ def extract(d: pl.DataFrame, cfg: dict, rtab: pl.DataFrame, ttab: pl.DataFrame) 
     fg_dist = _np(f4, "yl") + 18
     X4 = np.column_stack([situ_of(f4), np.clip(fg_dist - 50, 0, None) / 10, fg_dist >= 60])
     t4, ok4 = TN.attach(f4, ttab)
-    out["fourth_down"] = {"X": X4, "y": y4, "F": t4["fourth"][:, None], "ok": ok4}
+    L4 = TT.late_fg_features(_np(f4, "qtr"), _np(f4, "clock"), _np(f4, "sd"), _np(f4, "yl"))
+    out["fourth_down"] = {"X": X4, "y": y4, "F": np.column_stack([t4["fourth"], L4]), "ok": ok4}
     # ---- pace
     pf, pkeys, prun = TN.pace_frame(d, cfg)
     tp, okp = TN.attach(pf, ttab)
@@ -237,7 +238,9 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
     terms["call_pass"] = TT.fit_logit_offset(a["X"], cfg["call_pass"]["coef"], a["y"],
                                              np.column_stack([a["proe"], a["F"]]), names=["proe"] + TT.FEATS)
     a = data["fourth_down"]
-    terms["fourth_down"] = TT.fit_logit_offset(a["X"], cfg["fourth_down"]["coef"], a["y"], a["F"], names=["fourth"])
+    terms["fourth_down"] = TT.fit_logit_offset(a["X"], cfg["fourth_down"]["coef"], a["y"], a["F"], names=["fourth"] + TT.LATE_FG)
+    terms["fourth_down"]["note"] = ("fourth = team 4th-down aggressiveness (needs ratings); the late-FG indicators "
+                                    "apply in every game (Q4, inside the opp 40; see team_terms.late_fg_features)")
     a = data["runoff"]
     terms["runoff"] = TT.fit_tilt(cfg["clock"]["runoff"], a["keys"], a["y"], a["F"], names=["pace"])
     terms["runoff"]["note"] = "normal running-clock runoff only (not out of bounds or the end-of-half table)"

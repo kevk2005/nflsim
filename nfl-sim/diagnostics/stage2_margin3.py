@@ -28,6 +28,7 @@ SEASONS = [2022, 2023, 2024]
 BEFORE = dt.date(2025, 3, 1)
 KEY = [0, 1, 2, 3, 4, 6, 7, 8, 10, 14, 17, 21]
 STATES = ["tied", "1-3", "4-8", "9-16", "17+"]
+LATE_STATES = ["down 1-3", "tied", "down 4-8", "up 1-3"]   # must match engine diag["fourth_late"] rows
 
 
 def state_of(m):
@@ -101,7 +102,7 @@ def real_decisions(d: pl.DataFrame) -> dict:
     f4 = d.filter((pl.col("qtr") == 4) & (pl.col("clock") <= 120) & (pl.col("down") == 4) & (pl.col("yl") <= 40)
                   & pl.col("kind").is_in(["pass", "run", "np_pass", "np_run", "fg", "np_fg", "punt", "np_punt"]))
     out = {}
-    for nm, lo, hi in (("down 1-3", -3, -1), ("tied", 0, 0)):
+    for nm, lo, hi in zip(LATE_STATES, (-3, 0, -8, 1), (-1, 0, -4, 3)):
         x = f4.filter((pl.col("sd") >= lo) & (pl.col("sd") <= hi))
         k = x["kind"].to_numpy()
         out[nm] = {"n": int(len(k)), "kick": float(np.isin(k, ["fg", "np_fg"]).mean()) if len(k) else np.nan}
@@ -127,7 +128,7 @@ def main(argv=None):
            "sim_4th_fg_range_q4_2min": {nm: {"n": int(r.diag["fourth_late"][k].sum()),
                                              "kick": float(r.diag["fourth_late"][k, 2] / max(r.diag["fourth_late"][k].sum(), 1)),
                                              "go": float(r.diag["fourth_late"][k, 0] / max(r.diag["fourth_late"][k].sum(), 1))}
-                                        for k, nm in ((0, "down 1-3"), (1, "tied"))}}
+                                        for k, nm in enumerate(LATE_STATES)}}
     print("final |margin|   real    sim")
     for k in KEY:
         print(f"  {k:3d}         {res['dist']['real'][k]:6.1%} {res['dist']['sim'][k]:6.1%}")
@@ -137,8 +138,10 @@ def main(argv=None):
         print(f"  {nm:5s} share {x['share']:5.1%}/{y['share']:5.1%}  P(3) {x['final3']:5.1%}/{y['final3']:5.1%}  "
               f"P(7) {x['final7']:5.1%}/{y['final7']:5.1%}  contrib {x['contrib3']:5.2%}/{y['contrib3']:5.2%}")
     print("\nlast score:", json.dumps(res["last"], indent=1))
-    print("real 4th downs in FG range, Q4 last 2:00:", res["real_4th_fg_range_q4_2min"])
-    print("sim 4th downs in FG range, Q4 last 2:00:", res["sim_4th_fg_range_q4_2min"])
+    print("\n4th down in FG range, Q4 last 2:00: kick rate real (n) / sim (n)")
+    for nm in LATE_STATES:
+        x, y = res["real_4th_fg_range_q4_2min"][nm], res["sim_4th_fg_range_q4_2min"][nm]
+        print(f"  {nm:9s} {x['kick']:5.1%} ({x['n']}) / {y['kick']:5.1%} ({y['n']})")
     out = D.ROOT / "diagnostics" / "out" / "stage2_margin3.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=float))

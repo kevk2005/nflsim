@@ -31,6 +31,21 @@ from .qtable import PROBS
 
 FEATS = ["pass_matchup", "run_matchup", "home"]          # pass-play models
 FEATS_RUN = ["run_matchup", "pass_matchup", "home"]      # run yards
+# late-game field-goal value on 4th down (Q4, ball inside the opp 40): what a made FG does to the score, by time left
+LATE_FG = ["fg_ties_or_leads_2min", "fg_still_behind_2min", "fg_extends_lead_2min",
+           "fg_ties_or_leads_5min", "fg_still_behind_5min", "fg_extends_lead_5min"]
+LATE_FG_YL = 40
+
+
+def late_fg_features(qtr, clock, sd, yl) -> np.ndarray:
+    """(n, 6) indicators for LATE_FG. sd is the offense's score difference before the kick: -3..0 a FG ties or
+    takes the lead, -8..-4 it doesn't catch up, 1..3 it extends the lead to 4-6. Time bands: last 2:00 of Q4,
+    and 5:00 to 2:00. Zero outside Q4 or outside field-goal range (yard line > 40)."""
+    qtr, clock, sd, yl = (np.asarray(a, float) for a in (qtr, clock, sd, yl))
+    on = (qtr == 4) & (yl <= LATE_FG_YL)
+    t2, t5 = on & (clock <= 120), on & (clock > 120) & (clock <= 300)
+    st = [(sd >= -3) & (sd <= 0), (sd >= -8) & (sd <= -4), (sd >= 1) & (sd <= 3)]
+    return np.column_stack([t & s for t in (t2, t5) for s in st]).astype(float)
 
 
 # --------------------------------------------------------------------------- data
