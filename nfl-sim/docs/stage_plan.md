@@ -21,6 +21,16 @@ Besides the design doc's market and backtest checks:
 4. **End-of-half timeouts and spikes** (backlog item 3). Sim teams keep timeouts too long; fix this with team clock tendencies.
 5. **Market and old engine.** Win probability, margin and total vs the no-vig market (moneyline, spread, total) on recent slates, and vs the old engine on the same games.
 
+6. **Current-rule targets for kickoff-dependent checks** (agreed 2026-12-03). Check points per team, drives per
+   team, drive start and the kickoff stats against 2025+ seasons only (current kickoff rules), with tolerances
+   widened for the smaller sample. The other checks stay on the last 3 seasons. Reason: the Stage 1 "offense lean"
+   (+0.8 points per game vs 2023-25) was the kickoff-rule era mix; vs 2025 alone points match (23.0 vs 23.0).
+7. **Volume vs 2025+.** Also check plays, dropbacks and rush attempts per team against 2025+, since volume drives
+   props. In Stage 1 the sim has more drives than 2025 (10.87 vs 10.48 per team) and fewer points per drive, which
+   offset each other.
+8. **Weight recent seasons more for stats that drift year to year** (pace / time between snaps, plays per game):
+   real 2025 is about 0.5 s per snap slower than 2023. Fit these with recency weights instead of an equal 3-season mix.
+
 ## Stage 3 additions (player ratings)
 
 0. **First task, before any usage ratings: rebuild depth-chart slots from snap counts for every season.**
