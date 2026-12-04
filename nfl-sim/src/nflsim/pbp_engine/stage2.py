@@ -320,20 +320,78 @@ def _metrics(p, margin, total, y_home, y_margin, y_total) -> dict:
     return out
 
 
-def backtest(season: int, sims: int, seed: int, data_before: dt.date, log=print) -> pl.DataFrame:
+ANCHOR_ITERS = 8          # updates after the first run
+ANCHOR_SOLVE_SIMS = 300   # sims per game while solving; the final run uses the full count with the solved shifts
+ANCHOR_TOL = 0.25         # points per team
+ANCHOR_SLOPE0 = 57.0      # starting guess: team points per EPA/play added to both offense ratings
+
+
+def anchor(P: Params, R: np.ndarray, target_home, target_away, n_per: int, seed: int, playoff=None, first=None, log=print):
+    """Market anchor (design doc, optional layer): shift each team's offense efficiency (the same EPA/play on its
+    pass and run offense ratings, so every rating term carries it) until the simulated mean home and away points
+    equal the market's: home = (total + spread) / 2, away = (total - spread) / 2. Players, matchups, tendencies
+    and game flow are untouched. Common random numbers (same seeds every iteration); the reported run is the
+    last solver evaluation. ``first``: the independent run's summary (d = 0), reused as iteration 0.
+    Returns (shifts (G, 2), summary, |error| (G, 2))."""
+    G = len(R)
+    io, ir = RCOLS.index("off_pass"), RCOLS.index("off_run")
+    tgt = np.column_stack([target_home, target_away]).astype(float)
+    ok = np.isfinite(tgt).all(1)
+    d = np.zeros((G, 2))
+    slope = np.full((G, 2), ANCHOR_SLOPE0)
+    prev = None
+    s = first
+    for it in range(ANCHOR_ITERS + 1):
+        if s is None:
+            Ra = R.copy()
+            Ra[:, :, io] += d
+            Ra[:, :, ir] += d
+            _, _, s = run_games(P, Ra, n_per, seed, playoff=playoff, keep=False)
+        pts = np.column_stack([s["home_pts"], s["total"] - s["home_pts"]])
+        err = np.where(ok[:, None], tgt - pts, 0.0)
+        if prev is not None:   # one slope pooled over all games (per-game secants are too noisy)
+            dd, dp = d - prev[0], pts - prev[1]
+            if (dd ** 2).sum() > 0:
+                slope[:] = np.clip((dp * dd).sum() / (dd ** 2).sum(), 15.0, 150.0)
+        log(f"    anchor iteration {it}: max |error| {np.abs(err).max():.2f}, mean |error| {np.abs(err).mean():.3f} points")
+        if np.abs(err).max() < ANCHOR_TOL or it == ANCHOR_ITERS:
+            break
+        prev = (d.copy(), pts.copy())
+        d = d + err / slope
+        s = None
+    return d, s, np.abs(err)
+
+
+def backtest(season: int, sims: int, seed: int, data_before: dt.date, log=print, with_anchor: bool = True) -> pl.DataFrame:
     cfg_path = HOLDOUT_CFG[season]
     cfg = tomllib.load(open(cfg_path, "rb"))
     P = Params(cfg_path)
     games = schedule([season], types=("REG", "WC", "DIV", "CON", "SB"), before=data_before)
     R, info = game_inputs(games, cfg, data_before)
     t0 = time.time()
-    _, _, s = run_games(P, R, sims, seed + season, playoff=(games["game_type"] != "REG").to_numpy(), keep=False)
+    po = (games["game_type"] != "REG").to_numpy()
+    _, _, s = run_games(P, R, sims, seed + season, playoff=po, keep=False)
     log(f"  holdout {season}: {games.height} games x {sims} sims in {time.time() - t0:.0f} s")
+    anc = {}
+    if with_anchor:
+        sp, tl = games["spread_line"].cast(pl.Float64).to_numpy(), games["total_line"].cast(pl.Float64).to_numpy()
+        th, ta = (tl + sp) / 2, (tl - sp) / 2
+        dsh, _, _ = anchor(P, R, th, ta, ANCHOR_SOLVE_SIMS, seed + season, playoff=po, log=log)
+        Ra = R.copy()
+        for c in ("off_pass", "off_run"):
+            Ra[:, :, RCOLS.index(c)] += dsh
+        _, _, sa = run_games(P, Ra, sims, seed + season, playoff=po, keep=False)
+        err = np.abs(np.column_stack([th - sa["home_pts"], ta - (sa["total"] - sa["home_pts"])]))
+        err = np.where(np.isfinite(err), err, 0.0)
+        log(f"  anchored final run ({sims} sims): mean |error| {err.mean():.2f} points per team")
+        anc = dict(anc_wp=pl.Series(sa["wp"]), anc_margin=pl.Series(sa["margin"]), anc_total=pl.Series(sa["total"]),
+                   anc_shift_home=pl.Series(dsh[:, 0]), anc_shift_away=pl.Series(dsh[:, 1]),
+                   anc_err=pl.Series(err.max(1)))
     out = games.select("game_id", "season", "week", "game_type", "gday", "home_team", "away_team", "neutral",
                        "home_score", "away_score", "home_moneyline", "away_moneyline", "spread_line", "total_line")
     out = out.with_columns(new_wp=pl.Series(s["wp"]), new_margin=pl.Series(s["margin"]), new_total=pl.Series(s["total"]),
                            new_margin_sd=pl.Series(s["margin_sd"]), new_total_sd=pl.Series(s["total_sd"]),
-                           qb_change=(info["qb_change_home"] | info["qb_change_away"]), rated=info["rated"],
+                           qb_change=(info["qb_change_home"] | info["qb_change_away"]), rated=info["rated"], **anc,
                            mkt_wp=pl.Series(no_vig(games["home_moneyline"].to_numpy(), games["away_moneyline"].to_numpy())),
                            **{f"r_{c}_{side}": pl.Series(R[:, k, j]) for k, side in ((0, "h"), (1, "a"))
                               for j, c in enumerate(RCOLS) if c != "home"})
@@ -356,7 +414,11 @@ def backtest_tables(bt: pl.DataFrame) -> list[str]:
         has_mkt = b["mkt_wp"].is_not_null().to_numpy() & b["spread_line"].is_not_null().to_numpy() & b["total_line"].is_not_null().to_numpy()
         both = has_old & has_mkt
         f = lambda c: b[c].cast(pl.Float64).fill_null(np.nan).to_numpy()  # noqa: E731
-        rows = [("New engine", _metrics(f("new_wp")[both], f("new_margin")[both], f("new_total")[both], yh[both], ym[both], yt[both])),
+        rows = [("New engine", _metrics(f("new_wp")[both], f("new_margin")[both], f("new_total")[both], yh[both], ym[both], yt[both]))]
+        if "anc_wp" in b.columns:
+            rows.append(("New engine, market anchor on", _metrics(f("anc_wp")[both], f("anc_margin")[both], f("anc_total")[both],
+                                                                  yh[both], ym[both], yt[both])))
+        rows += [
                 ("Old engine", _metrics(f("old_wp")[both], f("old_margin")[both], f("old_total")[both], yh[both], ym[both], yt[both])),
                 ("Market (no-vig ML, spread, total)", _metrics(f("mkt_wp")[both], f("spread_line")[both], f("total_line")[both],
                                                               yh[both], ym[both], yt[both]))]
@@ -371,7 +433,10 @@ def backtest_tables(bt: pl.DataFrame) -> list[str]:
         mk = lambda c: f(c)[both]  # noqa: E731
         lines.extend(["", "| vs market (same games) | WP mean abs gap | WP corr | Margin mean abs gap (vs spread) | Margin corr | "
                   "Total mean abs gap | Total corr | Mean total minus line |", "|---|---:|---:|---:|---:|---:|---:|---:|"])
-        for nm, w, mg, tt in (("New engine", "new_wp", "new_margin", "new_total"), ("Old engine", "old_wp", "old_margin", "old_total")):
+        cmp_rows = [("New engine", "new_wp", "new_margin", "new_total")]
+        if "anc_wp" in b.columns:
+            cmp_rows.append(("New engine, market anchor on", "anc_wp", "anc_margin", "anc_total"))
+        for nm, w, mg, tt in cmp_rows + [("Old engine", "old_wp", "old_margin", "old_total")]:
             lines.append(f"| {nm} | {np.mean(np.abs(mk(w) - mk('mkt_wp'))):.1%} | {np.corrcoef(mk(w), mk('mkt_wp'))[0, 1]:.3f} | "
                          f"{np.mean(np.abs(mk(mg) - mk('spread_line'))):.2f} | {np.corrcoef(mk(mg), mk('spread_line'))[0, 1]:.3f} | "
                          f"{np.mean(np.abs(mk(tt) - mk('total_line'))):.2f} | {np.corrcoef(mk(tt), mk('total_line'))[0, 1]:.3f} | "
