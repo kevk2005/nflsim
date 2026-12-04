@@ -74,6 +74,8 @@ def score(prep, ctx, p, theta, lam, c, seasons, lam_mode):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--use", choices=[c[0] for c in CANDIDATES],
+                    help="user override of the one-SE pick (recorded in the config and the report)")
     a = ap.parse_args(argv)
     log = (lambda *x: None) if a.quiet else print
     cfg = tomllib.load(open(HOLDOUT_CFG, "rb"))
@@ -109,6 +111,11 @@ def main(argv=None):
             chosen = (name, over, fixed, lam_mode, icpt)
     name, over, fixed, lam_mode, icpt = chosen
     md += ["", f"Best: {best}. Chosen (simplest within one SE of the best): **{name}**.", ""]
+    chosen_by = "one-SE rule on 2019-22"
+    if a.use and a.use != name:
+        name, over, fixed, lam_mode, icpt = next(c for c in CANDIDATES if c[0] == a.use)
+        chosen_by = f"user choice {dt.date.today().isoformat()} (one-SE rule picked '{chosen[0]}'; near-tie, fewer settings)"
+        md += [f"**User override: {name}** ({chosen_by}).", ""]
     p, theta, lam, c, ch = fit_one(prep, ctx, Q.FIT_SEASONS, over, fixed, lam_mode, icpt, pp.garbage_w, log)
     lam_se = c_se = 0.0
     if lam_mode == "fit":
@@ -133,13 +140,14 @@ def main(argv=None):
                   f"{np.average(c + lam * g, weights=n):+.4f} |")
     OUT_MD.write_text("\n".join(md) + "\n")
     sec = {"qb_ratings": {"fit_date": dt.date.today().isoformat(), "fit_seasons": list(Q.FIT_SEASONS),
-                          "check_seasons": list(Q.CHECK_SEASONS), "candidate": name,
+                          "check_seasons": list(Q.CHECK_SEASONS), "candidate": name, "chosen_by": chosen_by,
                           "unit": "opponent-adjusted EPA per dropback vs league mean",
                           "team_rating_config": str(HOLDOUT_CFG.relative_to(ROOT)).replace("\\", "/"),
                           **{k: v for k, v in asdict(p).items() if v is not None}, "halflife_none": p.halflife is None,
                           "exp_cap": Q.EXP_CAP, "prior_cols": cols, "prior_coef": [float(x) for x in theta],
                           "lam": lam, "lam_se": lam_se, "c": c, "c_se": c_se}}
-    OUT_CFG.write_text(dumps(sec))
+    keep = OUT_CFG.read_text().split("\n[anchor_split]", 1) if OUT_CFG.exists() else []   # other sections stay
+    OUT_CFG.write_text(dumps(sec) + ("\n[anchor_split]" + keep[1] if len(keep) == 2 else ""))
     print("\n".join(md))
 
 

@@ -18,26 +18,24 @@ Fit seasons 2019-2022, check seasons 2023-2024. Score: QB-change team-games, dro
 
 Best: draft group + experience + c, garbage weight tuned. Chosen (simplest within one SE of the best): **draft group + experience prior + c**.
 
+**User override: one prior + backup drop-off c** (user choice 2026-12-04 (one-SE rule picked 'draft group + experience prior + c'; near-tie, fewer settings)).
+
 ## Chosen settings, fit on 2019-22
 
 | setting | value |
 |---|---|
-| K | 200 |
+| K | 100 |
 | halflife | 20.0 |
-| season_carry | 0.7 |
+| season_carry | 0.5 |
 | garbage_w | 1.0 |
-| prior | group_exp |
-| prior round1 | -0.0722 |
-| prior round2_3 | -0.1275 |
-| prior round4_7 | -0.1710 |
-| prior undrafted | -0.1942 |
-| prior exp | +0.0211 |
-| lambda | 0.376 (SE 0.112) |
-| backup drop-off c | -0.0490 (SE 0.0120) |
+| prior | one |
+| prior one | -0.1005 |
+| lambda | 0.311 (SE 0.116) |
+| backup drop-off c | -0.0528 (SE 0.0120) |
 
 ## In-sample (2019-22) vs out-of-sample (2023-24)
 
 | seasons | QB-change team-games | Stage 2 loss | Stage 3 loss | diff | SE | mean y | mean prediction |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 2019-22 (in-sample) | 435 | 0.07040 | 0.06537 | -0.00503 | 0.00171 | -0.0594 | -0.0594 |
-| 2023-24 (out-of-sample) | 240 | 0.05211 | 0.04926 | -0.00284 | 0.00215 | -0.0238 | -0.0609 |
+| 2019-22 (in-sample) | 435 | 0.07040 | 0.06584 | -0.00456 | 0.00162 | -0.0594 | -0.0594 |
+| 2023-24 (out-of-sample) | 240 | 0.05211 | 0.05032 | -0.00179 | 0.00203 | -0.0238 | -0.0621 |

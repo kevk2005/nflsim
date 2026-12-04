@@ -3,30 +3,31 @@
 fit_date = "2026-12-04"
 fit_seasons = [2019, 2020, 2021, 2022]
 check_seasons = [2023, 2024]
-candidate = "draft group + experience prior + c"
+candidate = "one prior + backup drop-off c"
+chosen_by = "user choice 2026-12-04 (one-SE rule picked 'draft group + experience prior + c'; near-tie, fewer settings)"
 unit = "opponent-adjusted EPA per dropback vs league mean"
 team_rating_config = "config/holdout/pbp_engine_2025.toml"
-K = 200
+K = 100
 halflife = 20.0
-season_carry = 0.7
+season_carry = 0.5
 garbage_w = 1.0
-prior = "group_exp"
+prior = "one"
 halflife_none = false
 exp_cap = 4
-prior_cols = ["round1", "round2_3", "round4_7", "undrafted", "exp"]
-prior_coef = [-0.072245, -0.1275, -0.170963, -0.194223, 0.021074]
+prior_cols = ["one"]
+prior_coef = [-0.100479]
 # lam and c refit on 2019-24 pooled on 2026-12-04 (user decision); the rating
 # settings and prior above are still the 2019-22 fit. 2023-24 is no longer a clean check for lam and c.
-lam = 0.465276
-lam_se = 0.0877416
-c = -0.0332505
-c_se = 0.00938457
+lam = 0.398851
+lam_se = 0.0922735
+c = -0.0369871
+c_se = 0.00941182
 lam_c_fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
 lam_c_fit_date = "2026-12-04"
-lam_2019_22 = 0.37589
-lam_se_2019_22 = 0.111684
-c_2019_22 = -0.049049
-c_se_2019_22 = 0.012034
+lam_2019_22 = 0.310997
+lam_se_2019_22 = 0.115564
+c_2019_22 = -0.052765
+c_se_2019_22 = 0.012014
 
 [anchor_split]
 # Pass/run split of the market anchor's shift in QB-change games (see diagnostics/pbp_stage3_qb.md).
