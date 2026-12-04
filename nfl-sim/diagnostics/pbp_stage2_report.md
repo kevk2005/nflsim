@@ -221,13 +221,13 @@ it). Seasons used per term: pass terms and run yards 2022-24 (charting data star
 dropback 2023-24, play calling, 4th down and pace 2019-24. All development checks use 2022-24 games under the
 2025 holdout config (`diagnostics/stage2_dev.py`). The holdout was looked at once, at the end.
 
-| Per unit of matchup, 2022-24 dev games | Before | After | Real (SE) |
+| Per unit of matchup, 2022-24 dev games | Before (2019-24 refit, no other change) | After | Real (SE) |
 |---|---:|---:|---:|
 | Points per unit of run matchup | 21.3 | 25.0 | 31.5 (7.3) |
-| Pass yards per attempt per unit of run matchup (b) | ~0 | 3.4 | 5.1 (1.4) |
-| Dropbacks per unit of pass matchup (c) | — | +12.9 | +10.0 (3.1) |
-| Dropbacks per unit of run matchup (c) | −16 | −41.8 | −47.4 (6.5) |
-| Home margin (points) | 1.46 | 1.79 | 2.19 |
+| Pass yards per attempt per unit of run matchup (b) | 1.9 | 3.4 | 5.1 (1.4) |
+| Dropbacks per unit of pass matchup (c) | +6.8 | +12.9 | +10.0 (3.1) |
+| Dropbacks per unit of run matchup (c) | −25.7 | −41.8 | −47.4 (6.5) |
+| Home margin (points) | 0.99 | 1.79 | 2.19 |
 | Margin slope, corrected for sim noise (market 1.05 on these games) | 1.23 | 1.17 | — |
 
 - **(a) Yardage tilts:** each table (run, air yards, YAC) gets a shift plus a stretch, fitted so mean gains
