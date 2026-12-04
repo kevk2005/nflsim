@@ -140,3 +140,14 @@ def test_api_key_never_written(env):
     for p in list((tmp / "fo").rglob("*")) + [ledger]:
         if p.is_file():
             assert KEY.encode() not in p.read_bytes(), p
+
+
+def test_schedule_refresh_once_a_day(env, monkeypatch):
+    sched, client, fake, tmp, _ = env
+    calls = []
+    monkeypatch.setattr(FO, "refresh_schedule",
+                        lambda season, st, now: (calls.append(1), st.__setitem__("schedule_day", "x")) if st.get("schedule_day") != "x" else None)
+    idle = pd.Timestamp("2026-12-09T20:00:00Z")
+    for k in range(3):
+        FO.plan_and_run(_args(no_schedule_refresh=False), now=idle + pd.Timedelta(minutes=15 * k), client=client, log=lambda *a: None)
+    assert len(calls) == 1

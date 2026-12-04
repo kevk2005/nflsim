@@ -263,6 +263,7 @@ def plan_and_run(args, now: pd.Timestamp | None = None, client: OF.Client | None
     state = load_state(season)
     if args.auto and not args.dry_run and not getattr(args, "no_schedule_refresh", False):
         refresh_schedule(season, state, now)
+        save_state(season, state)      # keep the once-a-day mark even when nothing is pulled
     sched = schedule(season)
     client = client or OF.Client()
     res = {"time": OF._iso(now), "mode": "auto" if args.auto else ("early" if args.early else "close"),
