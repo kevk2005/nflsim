@@ -15,7 +15,25 @@ halflife_none = false
 exp_cap = 4
 prior_cols = ["round1", "round2_3", "round4_7", "undrafted", "exp"]
 prior_coef = [-0.072245, -0.1275, -0.170963, -0.194223, 0.021074]
-lam = 0.37589
-lam_se = 0.111684
-c = -0.049049
-c_se = 0.012034
+# lam and c refit on 2019-24 pooled on 2026-12-04 (user decision); the rating
+# settings and prior above are still the 2019-22 fit. 2023-24 is no longer a clean check for lam and c.
+lam = 0.465276
+lam_se = 0.0877416
+c = -0.0332505
+c_se = 0.00938457
+lam_c_fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+lam_c_fit_date = "2026-12-04"
+lam_2019_22 = 0.37589
+lam_se_2019_22 = 0.111684
+c_2019_22 = -0.049049
+c_se_2019_22 = 0.012034
+
+[anchor_split]
+# Pass/run split of the market anchor's shift in QB-change games (see diagnostics/pbp_stage3_qb.md).
+rule = "equal"   # pass and run offense move by the same amount, as in Stage 2
+decided = "2026-12-04"
+# Chosen using 2023-24: the pre-set rule on 2019-22 picked "binary" (all on pass), but no split beat the equal
+# split on 2023-24 (binary +0.010, SE 0.011), so the user kept the equal split. 2023-24 is no longer a clean
+# check for this choice.
+chosen_using_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+pre_set_rule_pick_2019_22 = "binary"
