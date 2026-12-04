@@ -38,3 +38,15 @@ decided = "2026-12-04"
 # check for this choice.
 chosen_using_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
 pre_set_rule_pick_2019_22 = "binary"
+
+[snap_slots]
+# Item 0: walk-forward snap share for depth-slot ranks (stage3/slots.py); fit on 2019-22 by
+# next-game snap-share error, simplest within one SE of the best (1.5, 0.25, 0.5).
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+halflife = 1
+halflife_none = false
+carry = 0.25
+M = 0.5
+rmse = 0.1678
+rmse_chart_rank_table = 0.2326
