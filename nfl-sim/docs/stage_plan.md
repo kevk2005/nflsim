@@ -33,6 +33,12 @@ Besides the design doc's market and backtest checks:
 
 ## Stage 3 additions (player ratings)
 
+**Top priority (user decision 2026-12-04): QB-change games.** On the Stage 2 holdout (2025 + 2026 to date) they
+are the largest gap to the market: Brier 0.2334 vs 0.2090 in the 176 games where a starting QB differs from the
+team's recent starter, against 0.2222 vs 0.2118 with the regular starters. The team ratings carry the old QB's
+passing; the new starter's own rating (and the drop-off to a backup) has to come in through player ratings.
+Item 0 (snap-based depth slots) stays the data prerequisite.
+
 0. **First task, before any usage ratings: rebuild depth-chart slots from snap counts for every season.**
    2023-24 slots currently come from published pregame depth charts, while 2025+ come from the snap-based
    chart. Use snap-based slots for all seasons, then refit usage, on-field and carrier weights. The overfitting

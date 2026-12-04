@@ -317,3 +317,66 @@ fix is small: a late-game feature (or a rule) for "a FG ties or wins with under 
    backlog?
 3. Remaining compression (slope 1.26 vs 1.17, mostly the regular-starter games: 1.32 vs 1.14): accept for now
    and move on, or look further?
+
+---
+
+# Addendum 2: your decisions of Dec 4
+
+Commits: `9b80d42` (fix 3), `9b5f265` (kickoff clock bug), `4a50a43` (league pace). 35 engine tests pass. Nothing
+below was checked on the 2025-26 holdout after the final backtest above: it's treated as spent.
+
+## Fix 3: late-game field-goal value in the 4th-down decision
+
+On real 2019-24 4th downs inside the opp 40 in Q4, Stage 1's kick model was wrong in three states, not just the
+one we discussed:
+
+| Q4, last 2:00 | Real kick | Stage 1 model | Sim after fix 3 (2022-24) |
+|---|---:|---:|---:|
+| Down 1-3 (FG ties or takes the lead) | 98% | 61% | 91% |
+| Tied | 93% | 82% | 99% |
+| Down 4-8 (FG doesn't catch up) | 0% | 43% | 0% |
+| Up 1-3 (FG extends the lead) | 65% | 44% | 70% |
+
+The new term is one general feature set: what a made FG does to the score (ties or leads / still behind /
+extends the lead) × time left (last 2:00, 5:00 to 2:00). It's fitted as an offset on 2019-24 and applies in
+every game, with or without ratings.
+
+**It did not fix the key numbers.** 3-point finishes are 10.3% vs 14.7% real (before: 10.3%), and tied games at
+5:00 still end at 7 in 31% of sims vs 12% real (end at 3: 39% vs 63%). The game states with 5:00 left match
+real; what's wrong is how close late drives are played. The sim reaches "4th down in FG range, down 1-3, last
+2:00" in 3% of games vs 7% real: real teams in a tie or one-score game run the clock and settle for the field
+goal, and sim teams keep scoring touchdowns. Overtime is also short (4.6% vs 6.0%). Details are in the backlog;
+fixing this means looking at late-drive play calling and clock, which is a Stage 1 situational task.
+
+## Item 2: does the anchor hit the total by cutting plays or points per drive?
+
+By cutting points per drive. 2025 regular season (272 games), anchor shifts from the backtest:
+
+| Per game | Real | Anchor off | Anchor on |
+|---|---:|---:|---:|
+| Plays | 122.5 | 126.9 | 126.9 |
+| Drives | 21.1 | 22.5 | 22.8 |
+| Points per drive | 2.18 | 2.10 | 1.96 |
+
+So plays were 3.6% too high with the anchor on, and player volume would have been inflated. Two causes,
+both fixed:
+
+1. **A bug in the 2025 holdout config:** its kickoff clock table was empty (n = 0), so every kickoff took 0
+   seconds. Its kickoff tables come from 2025 kickoffs (`--kickoff-before`), but the clock-duration fit only
+   saw the main training plays (before 2025-09-01). Fixed in `fit.py`; the config was rebuilt and only that
+   table changed. The main and 2026 configs were fine. A test now checks that every clock table in every config
+   has data. On 2022-24 games: plays 127.9 → 126.2 per game (real 125.5), drives 22.7 → 22.4 (21.9). This bug
+   was also part of the 2025 total bias I attributed only to pace in the first addendum.
+2. **The 2025 league slowdown:** team pace ratings are relative to the league's trailing mean, so a league-wide
+   change never reached the engine. 2025 running-clock runoffs were slower than the tables (pace score +0.11;
+   2019-24 between −0.03 and +0.08). The walk-forward league pace level now adds this season's league tempo
+   before each game, shrunk toward half of last season's (K = 4,000 snaps, about 3.5 weeks; tuned on 2020-24). In
+   2025 it rises from 0.01 in week 1 to 0.09 by the end. The runoff term was refitted with it (coefficient 0.98).
+
+Expected effect on 2025, not measured: the kickoff fix is worth about 1.7 plays per game on 2022-24, and the pace
+level about 1.4 more by late 2025 (+0.6 s per running-clock snap × ~70 snaps). Together that's roughly 3 of the
+4.4 extra plays. I haven't rerun 2025 to confirm, since the holdout is spent.
+
+## Item 3
+
+Slope gap accepted. QB-change games are now the top Stage 3 item in `docs/stage_plan.md`.
