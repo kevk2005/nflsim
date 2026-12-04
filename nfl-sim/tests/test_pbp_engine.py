@@ -201,3 +201,13 @@ def test_timeout_rows_placed_after_the_play_before_them():
     out = _fix_timeout_order(f)
     assert out["play_id"].to_list() == [10.0, 30.0, 30.5, 40.0, 40.5, 40.6]
     assert out.sort("play_id")["desc"].to_list() == f["desc"].to_list()   # play_id order now equals file order
+
+
+def test_participation_without_a_file_keeps_its_columns():
+    # 2026 has no participation file yet: prepare_season joins on game_id/play_id, so the empty frame
+    # needs the same columns as a real season's
+    from nflsim.pbp_engine import data as D
+    empty = D._participation([1900])
+    assert empty.height == 0 and dict(empty.schema) == D.PARTICIPATION_SCHEMA
+    if (D.RAW / "participation" / "2024.parquet").exists():
+        assert dict(D._participation([2024]).schema) == D.PARTICIPATION_SCHEMA

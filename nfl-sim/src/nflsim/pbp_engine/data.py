@@ -200,6 +200,11 @@ def _ftn(seasons) -> pl.DataFrame:
     )
 
 
+PARTICIPATION_SCHEMA = {"game_id": pl.String, "play_id": pl.Float64, "n_rb": pl.Int32, "n_te": pl.Int32, "n_wr": pl.Int32,
+                        "offense_players": pl.String, "was_pressure": pl.Boolean, "number_of_pass_rushers": pl.Int32,
+                        "defense_man_zone_type": pl.String, "defense_coverage_type": pl.String}
+
+
 def load_participation(seasons) -> pl.DataFrame:
     from . import cache
     seasons = list(seasons)
@@ -211,8 +216,8 @@ def load_participation(seasons) -> pl.DataFrame:
 def _participation(seasons) -> pl.DataFrame:
     fr = [pl.read_parquet(RAW / "participation" / f"{s}.parquet") for s in seasons
           if (RAW / "participation" / f"{s}.parquet").exists()]
-    if not fr:
-        return pl.DataFrame()
+    if not fr:   # season without a participation file yet (2026): same columns, no rows
+        return pl.DataFrame(schema=PARTICIPATION_SCHEMA)
     p = pl.concat(fr, how="diagonal_relaxed")
 
     def cnt(pos):
