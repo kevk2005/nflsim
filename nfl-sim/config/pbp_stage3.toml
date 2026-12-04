@@ -1,0 +1,21 @@
+
+[qb_ratings]
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+check_seasons = [2023, 2024]
+candidate = "draft group + experience prior + c"
+unit = "opponent-adjusted EPA per dropback vs league mean"
+team_rating_config = "config/holdout/pbp_engine_2025.toml"
+K = 200
+halflife = 20.0
+season_carry = 0.7
+garbage_w = 1.0
+prior = "group_exp"
+halflife_none = false
+exp_cap = 4
+prior_cols = ["round1", "round2_3", "round4_7", "undrafted", "exp"]
+prior_coef = [-0.072245, -0.1275, -0.170963, -0.194223, 0.021074]
+lam = 0.37589
+lam_se = 0.111684
+c = -0.049049
+c_se = 0.012034
