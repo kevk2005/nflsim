@@ -1,0 +1,200 @@
+"""Stage 3 engine: the v1 play-by-play engine plus the player-usage hook (user-approved design 2026-12-04).
+
+``Game3`` subclasses the frozen v1 ``Game`` (nflsim.pbp_engine.engine, fingerprinted for the forward test, not
+edited). With ``usage=None`` every overridden method calls the v1 method unchanged, so sims are bit-identical
+to v1 (tested). With ``usage`` (per sim, per team):
+
+  car (n, 2, 4, 14)  carry shares per situation bucket and depth slot (slot QB1 = the starter's designed runs;
+                     when the starter is out of the game QB2 takes his share)
+  tgt (n, 2, 4, 14)  target shares per bucket and slot (QB slots 0)
+  onm (n, 2, 14)     on-field multiplier per slot from recorded snap share (0 = no player in the slot)
+  cut dict           bucket cutoffs (config/pbp_stage3.toml [usage_buckets])
+
+a run or pass first draws the ball carrier / target from the shares of the current bucket (renormalized over
+the team's slots), so the touch shares are never capped or distorted by the on-field layer. Personnel is then
+drawn from the v1 model restricted to groupings with at least one player of his position, and the on-field set
+always includes him; the other on-field players are drawn with the v1 Plackett-Luce keys using the on-field
+weights refit on snap slots (config/pbp_stage3_onfield.toml) times ``onm``. The run type is drawn from the v1
+model restricted to the carrier's kind (QB: designed run or sneak; RB/FB: rb; WR/TE: wr_te). Everything after
+the carrier / target is v1 (yards, fumbles, air yards, ...).
+"""
+from __future__ import annotations
+
+import tomllib
+
+import numpy as np
+
+from nflsim.pbp_engine import engine as E
+from nflsim.pbp_engine.data import PERSONNEL, PERSONNEL_NAMES, ROOT
+from nflsim.pbp_engine.features import N_US, onehot
+
+ONFIELD_CFG = ROOT / "config" / "pbp_stage3_onfield.toml"
+_ONF = None
+NS = len(E.SLOTS)
+POS_OF_SLOT = np.array(["QB", "QB", "RB", "RB", "RB", "RB", "WR", "WR", "WR", "WR", "WR", "TE", "TE", "TE"])
+PCOL = {"RB": 0, "TE": 1, "WR": 2}   # PERSONNEL counts are (RB incl. FB, TE, WR)
+assert len(POS_OF_SLOT) == NS and [E.SLOTS[k] for k in E.POS_SLOTS["RB"]] == ["RB1", "RB2", "RB3", "FB"]
+
+
+def onfield_table() -> dict:
+    global _ONF
+    if _ONF is None:
+        c = tomllib.load(open(ONFIELD_CFG, "rb"))["on_field"]["odds_weights"]
+        _ONF = {pos: {n: np.asarray(w) for n, w in t.items()} for pos, t in c.items()}
+    return _ONF
+
+
+def bucket(qtr, hsecs, gsecs, sd, down, togo, yl, cut) -> np.ndarray:
+    """Situation bucket (0 normal, 1 obvious passing, 2 short yardage / goal line, 3 red zone); same rules as
+    stage3/usage.bucket_of (sd = offense score minus defense score)."""
+    short_goal = ((down >= 3) & (togo <= 2)) | (yl <= 5)
+    red = (yl <= 20) & ~short_goal
+    passing = (((down >= 3) & (togo >= 3)) | ((down == 2) & (togo >= cut["long"]))
+               | (np.isin(qtr, [2, 4]) & (hsecs <= cut["two_min"])) | ((qtr == 4) & (gsecs <= cut["late_s"]) & (sd <= -cut["late_d"])))
+    return np.where(short_goal, 2, np.where(red, 3, np.where(passing, 1, 0)))
+
+
+class Game3(E.Game):
+    def __init__(self, *a, usage=None, **k):
+        super().__init__(*a, **k)
+        self.usage = usage
+        if usage is not None:
+            n = self.n
+            self.U_car = np.ascontiguousarray(np.broadcast_to(usage["car"], (n, 2, 4, NS)))
+            self.U_tgt = np.ascontiguousarray(np.broadcast_to(usage["tgt"], (n, 2, 4, NS)))
+            self.U_onm = np.ascontiguousarray(np.broadcast_to(usage["onm"], (n, 2, NS)))
+            self.cut = usage["cut"]
+            self.onf = onfield_table()
+            self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
+
+    def bucket(self, i):
+        return bucket(self.qtr[i], self.hsecs(i), self.gsecs(i), self.sd(i), self.down[i], self.togo[i], self.yl[i],
+                      self.cut)
+
+    # ---- personnel: draw the touch first, then personnel and on-field players that include him
+    def personnel(self, i, X, is_pass):
+        if self.usage is None:
+            return super().personnel(i, X, is_pass)
+        P = self.P
+        p = self.pos[i].astype(int)
+        n = len(i)
+        b = self.bucket(i)
+        passing = np.asarray(is_pass) > 0
+        W = np.where(passing[:, None], self.U_tgt[i, p, b], self.U_car[i, p, b]).copy()
+        qo = self.qb_out[i, p]                           # starter out: QB2 runs with his share
+        W[qo, E.QB2] = W[qo, E.QB1]
+        W[qo, E.QB1] = 0.0
+        if passing.any():
+            W[passing, :2] = 0.0
+        none = W.sum(1) <= 0
+        W[none & passing, E.POS_SLOTS["WR"][0]] = 1.0
+        W[none & ~passing, E.POS_SLOTS["RB"][0]] = 1.0
+        ut = self.u(i)
+        t = E._choose(W, ut)
+        self.touch[i] = t
+        self.trace_on and self.tr(i, "touch", W / W.sum(1, keepdims=True), ut, np.array(E.SLOTS)[t])
+        us = self.usit(i)
+        Pm = E._softmax(np.column_stack([X, is_pass, onehot(us, N_US)[:, 1:]]) @ P.coef["personnel"].T)
+        counts_all = np.asarray(PERSONNEL)                  # (groups, 3)
+        tpos = POS_OF_SLOT[t]
+        need_col = np.array([PCOL.get(x, -1) for x in tpos])
+        ok = np.ones_like(Pm, bool)
+        has = need_col >= 0
+        ok[has] = counts_all[:, need_col[has]].T >= 1
+        Pm = np.where(ok, Pm, 0.0)
+        Pm = Pm / Pm.sum(1, keepdims=True)
+        u = self.u(i)
+        g = E._choose(Pm, u)
+        self.trace_on and self.tr(i, "personnel", Pm, u, np.array(PERSONNEL_NAMES)[g])
+        on = np.zeros((n, NS), bool)
+        counts = counts_all[g]
+        U = self.u(i, 12)
+        G = -np.log(-np.log(U))
+        onm = self.U_onm[i, p]
+        col = 0
+        for pi, pos in enumerate(["RB", "TE", "WR"]):
+            sl = E.POS_SLOTS[pos]
+            need = counts[:, pi]
+            gg = G[:, col:col + len(sl)]
+            col += len(sl)
+            for nv in np.unique(need):
+                m = need == nv
+                if nv <= 0:
+                    continue
+                if nv >= len(sl):
+                    on[np.ix_(np.where(m)[0], sl)] = True
+                    continue
+                w = self.onf[pos].get(str(int(nv)), self.onf[pos]["1"])[us[m]] * onm[m][:, sl]
+                with np.errstate(divide="ignore"):
+                    keys = np.log(w) + gg[m]
+                forced = (t[m][:, None] == np.asarray(sl)[None, :])
+                keys = np.where(forced, np.inf, keys)
+                top = np.argsort(-keys, axis=1)[:, :nv]
+                rows = np.where(m)[0]
+                on[rows[:, None], np.asarray(sl)[top]] = True
+        self.rec_usage(i, 0, (on.astype(np.int64) << np.arange(NS)).sum(1))
+        return g, on
+
+    # ---- run: the carrier drawn in personnel(); run type restricted to his kind
+    def play_run(self, i):
+        if self.usage is None:
+            return super().play_run(i)
+        P = self.P
+        p = self.pos[i]
+        X = self.situ(i)
+        g, on = self.personnel(i, X, np.zeros(len(i)))
+        car = self.touch[i].astype(np.int64)
+        u = self.u(i, 6)
+        Prt = E._softmax(np.column_stack([X, onehot(g, 7)]) @ P.coef["run_type"].T)
+        kind = np.where(car <= E.QB2, 1, np.where(POS_OF_SLOT[car] == "RB", 0, 3))
+        allow = np.zeros_like(Prt, bool)
+        allow[kind == 0, 0] = True
+        allow[kind == 3, 3] = True
+        allow[kind == 1, 1] = True
+        allow[kind == 1, 2] = True
+        Prt = np.where(allow, Prt, 0.0)
+        Prt = Prt / Prt.sum(1, keepdims=True)
+        rt = E._choose(Prt, u[:, 0])
+        self.trace_on and self.tr(i, "run_type", Prt, u[:, 0], np.array(E.RUN_TYPES)[rt])
+        yl = self.yl[i].astype(int)
+        self.rec_usage(i, 1, car)
+        zone = E.zone7(yl)
+        short = (self.togo[i] <= 2).astype(int)
+        u_run = P.tt.apply("run_yards", u[:, 2], self.team_F(i, "run")) if self.has_r else u[:, 2]
+        gain = P.q["run"].draw(u_run, rt, zone, short).astype(int)
+        self.trace_on and self.tr(i, "run_yards", None, u[:, 2], gain, extra=[f"table run[{E.RUN_TYPES[a]},z{b},s{c}]" for a, b, c in zip(rt, zone, short)])
+        fam = np.where(rt == 0, "rb_run", np.where(rt == 3, "wr_te_run", "qb_run"))
+        pf = np.array([P.fum[f]["fumble_rate"] for f in fam])
+        pl_ = np.array([P.fum[f]["lost_given_fumble"] for f in fam])
+        fum = u[:, 3] < pf
+        lost = fum & (u[:, 4] < pl_)
+        self.trace_on and self.tr(i, "fumble", np.column_stack([1 - pf, pf]), u[:, 3], np.where(lost, "FUMBLE LOST", np.where(fum, "fumble, offense recovers", "no")))
+        self.tadd(i, p, "rush_att")
+        self.tadd(i, p, "plays")
+        self.padd(i, p, car, "rush_att")
+        self.padd(i[fum], p[fum], car[fum], "fumbles")
+        qr = car <= E.QB2
+        self.note_qb_play(i[qr], np.ones(qr.sum(), int))
+        self.tadd(i[fum], p[fum], "fumbles")
+        self.resolve(i, gain, kind="run", carrier=car, fumble_lost=lost, fam=0, u_extra=u[:, 5],
+                     desc_fn=lambda k: f"{E.SLOTS[car[k]]} {E.RUN_TYPES[rt[k]].replace('_', ' ')} run for {gain[k]}")
+
+    # ---- pass: the target drawn in personnel(); v1 throw() then picks exactly him
+    def throw(self, i, X, on, pt, pres, blitz, man, sh, qb, u, Fp=None):
+        if self.usage is not None:
+            on = np.zeros_like(on)
+            on[np.arange(len(i)), self.touch[i]] = True
+        return super().throw(i, X, on, pt, pres, blitz, man, sh, qb, u, Fp)
+
+
+def simulate(n: int = 10000, seed: int = 0, params=None, seeds=None, playoff=False, log_sample: int = 20,
+             trace: bool = False, record_snaps: bool = False, record_usage: bool = False, ratings=None, usage=None):
+    """engine.simulate with the usage hook (``usage=None``: identical to v1)."""
+    P = params or E.Params()
+    g = Game3(P, n if seeds is None else len(seeds), seed=seed, seeds=seeds, playoff=playoff,
+              log_sample=log_sample, trace=trace, ratings=ratings, usage=usage)
+    if record_snaps:
+        g.snap_rec = []
+    if record_usage:
+        g.usage_rec = []
+    return g.run()
