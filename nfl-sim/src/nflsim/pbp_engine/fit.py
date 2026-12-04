@@ -207,8 +207,17 @@ def prepare(as_of: dt.date, n_seasons: int = 3) -> pl.DataFrame:
     return cache.get_or_make("fit_prepared", key, lambda: _prepare(as_of, n_seasons), kind="parquet")
 
 
-def _prepare(as_of: dt.date, n_seasons: int) -> pl.DataFrame:
-    d = D.load_pbp(as_of, n_seasons)
+def prepare_season(season: int, as_of: dt.date) -> pl.DataFrame:
+    """One season of labeled plays (games before ``as_of``) joined like ``prepare`` (cached on disk)."""
+    raw = [D.RAW / sub / f"{season}.parquet" for sub in ("pbp", "ftn", "participation")]
+    raw = [f for f in raw if f.exists()] + [D.PROCESSED / "roles.parquet", D.PROCESSED / "player_games.parquet"]
+    key = cache.value_key(str(as_of), season, cache.files_key(raw),
+                          cache.src_key(_prepare, slot_ranks, slot_of, sys.modules[D.__name__]))
+    return cache.get_or_make("fit_prepared_season", key, lambda: _prepare(as_of, 1, seasons=[season]), kind="parquet")
+
+
+def _prepare(as_of: dt.date, n_seasons: int, seasons=None) -> pl.DataFrame:
+    d = D.load_pbp(as_of, n_seasons) if seasons is None else D.load_pbp(as_of, seasons=seasons)
     seasons = sorted(d["season"].unique().to_list())
     d = d.sort(["game_id", "play_id"])
     ftn = D.load_ftn(seasons)
@@ -245,12 +254,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     cfg: dict = {"meta": meta}
     # Stage 2: walk-forward team ratings for every training play (each game's ratings use earlier games only)
     from . import team_ratings as TR
-    from . import team_terms as TT
     tuned = TR.tune_all(as_of, log=lambda *a: None)
-    rtab = TR.build_table(TR.params_from(tuned), before=as_of)
-    terms: dict = {"features": TT.FEATS, "note": "pass / run matchup = offense + defense rating (EPA/play); pass "
-                   "models see [pass matchup, run matchup, home], run yards [run matchup, pass matchup, home]; "
-                   "home = +1 offense at home, -1 away, 0 neutral. Fitted with the Stage 1 model held fixed as an offset."}
 
     # ---------------- play call: pass vs run --------------------------------------------------
     calls = d.filter(pl.col("kind").is_in(["pass", "run", "np_pass", "np_run"]) & pl.col("down").is_not_null()
@@ -358,17 +362,13 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     if bad_pr:
         log("pressure/dropback: seasons left out (was_pressure missing on sacks):", bad_pr)
     cfg.setdefault("data_notes", {})["pressure_seasons_left_out"] = bad_pr
-    has_pr = (dbf["was_pressure"].is_not_null().to_numpy() & has_mz & has_sh
-              & ~dbf["season"].is_in(bad_pr).to_numpy())
+    has_cov_t = dbf["was_pressure"].is_not_null().to_numpy() & has_mz & has_sh   # throws: pressure known
+    has_pr = has_cov_t & ~dbf["season"].is_in(bad_pr).to_numpy()
     pres = dbf["was_pressure"].fill_null(False).to_numpy().astype(int)
     PT_names = ["pt_play_action", "pt_screen", "pt_rpo"]
     Xpr = np.column_stack([Xs, blitz, man, sh, onehot(ptype, 4)])
     cfg["pressure"] = logit(Xpr[has_pr], pres[has_pr], SITU_NAMES + ["blitz", "man", "single_high"] + PT_names,
                             ["no", "pressure"], C=2.0)
-    rp_db, rr_db, hm_db, ok_db = TT.attach(dbf, rtab)
-    F_db = np.column_stack([rp_db, rr_db, hm_db])
-    m_ = has_pr & ok_db
-    terms["pressure"] = TT.fit_logit_offset(Xpr[m_], cfg["pressure"]["coef"], pres[m_], F_db[m_])
     # dropback outcome
     sack = _np(dbf, "sack") == 1
     scr = _np(dbf, "qb_scramble") == 1
@@ -379,12 +379,11 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     yo = np.where(sack, 1, np.where(scr, 2, np.where(taway, 3, 0)))
     Xo = np.column_stack([Xs, pres, blitz, man, onehot(ptype, 4)])
     cfg["dropback"] = logit(Xo[has_pr], yo[has_pr], SITU_NAMES + ["pressure", "blitz", "man"] + PT_names, DROPBACK, C=2.0)
-    terms["dropback"] = TT.fit_logit_offset(Xo[m_], cfg["dropback"]["coef"], yo[m_], F_db[m_])
     log("pressure", cfg["pressure"]["observed_share"], "dropback", cfg["dropback"]["observed_share"])
 
     # ---------------- targets: Luce weights over on-field slots -------------------------------
     thr = dbf.with_columns(ptype=pl.Series(ptype), pres=pl.Series(pres), blitz=pl.Series(blitz),
-                           man=pl.Series(man), sh=pl.Series(sh), has_cov=pl.Series(has_pr))
+                           man=pl.Series(man), sh=pl.Series(sh), has_cov=pl.Series(has_cov_t))
     thr = thr.filter((pl.col("sack") == 0) & (pl.col("qb_scramble") == 0) & ~pl.Series(taway)
                      & pl.col("air_yards").is_not_null() & (pl.col("rec_slot") >= 2))
     tgt = {}
@@ -427,11 +426,6 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     cfg["throw"] = logit(Xt[hc], yt[hc], SITU_NAMES + AIR_NAMES + ["pressure", "blitz", "man", "single_high"]
                          + PT_names + SG_names, THROW, C=2.0)
     log("throw", cfg["throw"]["observed_share"])
-    rp_t, rr_t, hm_t, ok_t = TT.attach(thr, rtab)
-    F_t = np.column_stack([rp_t, rr_t, hm_t])
-    terms["throw"] = TT.fit_logit_offset(Xt[hc & ok_t], cfg["throw"]["coef"], yt[hc & ok_t], F_t[hc & ok_t])
-    k_air = np.column_stack([sgrp, pt, zone4(_np(thr, "yl")), need])
-    terms["air_yards"] = TT.fit_tilt(cfg["air_yards"], k_air[ok_t], ay[ok_t], F_t[ok_t])
     comp = thr.filter(pl.col("complete_pass") == 1)
     cay = _np(comp, "air_yards")
     yac = _np(comp, "yards_after_catch")
@@ -440,10 +434,6 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
                                                  ay_bucket(cay)]), [N_SG, 4, 5], 120, censored=yac_td)
     cfg["yac"]["censoring"] = "TD catches: YAC is a lower bound (Kaplan-Meier)"
     cfg["yac"]["key"] = "slot_group x pass_type x air_yards(<=0,1-5,6-10,11-20,21+)"
-    rp_c, rr_c, hm_c, ok_c = TT.attach(comp, rtab)
-    k_yac = np.column_stack([SLOT_GROUP[comp["rec_slot"].to_numpy()], comp["ptype"].to_numpy(), ay_bucket(cay)])
-    terms["yac"] = TT.fit_tilt(cfg["yac"], k_yac[ok_c], yac[ok_c], np.column_stack([rp_c, rr_c, hm_c])[ok_c],
-                               censored=yac_td[ok_c])
 
     # ---------------- runs --------------------------------------------------------------------
     runs = d.filter((pl.col("kind") == "run") & (pl.col("qb_scramble") == 0) & pl.col("down").is_not_null()
@@ -459,12 +449,6 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     run_td = (_np(runs, "touchdown") == 1) & (runs["td_team"] == runs["posteam"]).fill_null(False).to_numpy() & (ry >= _np(runs, "yl"))
     cfg["run_yards"] = fit_table(ry, np.column_stack([rtype, zone7(_np(runs, "yl")), short]), [4, 7, 2], 150, censored=run_td)
     cfg["run_yards"]["key"] = "run_type(rb,qb,sneak,wr_te) x zone(1-2,3-5,6-10,11-20,21-50,51-89,90-99) x togo<=2"
-    rp_r, rr_r, hm_r, ok_r = TT.attach(runs, rtab)
-    k_run = np.column_stack([rtype, zone7(_np(runs, "yl")), short])
-    terms["run_yards"] = TT.fit_tilt(cfg["run_yards"], k_run[ok_r], ry[ok_r], np.column_stack([rr_r, rp_r, hm_r])[ok_r], names=TT.FEATS_RUN,
-                                     censored=run_td[ok_r])
-    terms["coverage"] = {"dropbacks_rated": round(float(ok_db.mean()), 4), "runs_rated": round(float(ok_r.mean()), 4)}
-    log("team terms", {k: v.get("beta", v.get("gamma")) for k, v in terms.items() if isinstance(v, dict) and "n" in v})
     log("run_type", cfg["run_type"]["observed_share"])
     # carrier weights: RB-type runs among on-field RB/FB; WR/TE runs among on-field WR/TE
     carr = {}
@@ -702,20 +686,12 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     from . import team_tendencies as TN
     tobs = TN.load_observations(as_of, cfg)
     ttuned = TN.tune_all(tobs, log=lambda *a: None)
-    ttab = TN.build_table(tobs, ttuned)
-    tc, ok_c = TN.attach(calls, ttab)
-    terms["call_pass"] = TT.fit_logit_offset(Xc[ok_c], cfg["call_pass"]["coef"], is_db.astype(int)[ok_c],
-                                             tc["proe"][ok_c, None], names=["proe"])
-    t4, ok_4 = TN.attach(f4, ttab)
-    terms["fourth_down"] = TT.fit_logit_offset(X4[ok_4], cfg["fourth_down"]["coef"], y4[ok_4], t4["fourth"][ok_4, None],
-                                               names=["fourth"])
-    pf, pkeys, prun = TN.pace_frame(d, cfg)
-    tp, ok_p = TN.attach(pf, ttab)
-    terms["runoff"] = TT.fit_tilt(cfg["clock"]["runoff"], pkeys[ok_p], prun[ok_p], tp["pace"][ok_p, None], names=["pace"])
-    terms["runoff"]["note"] = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
     cfg["team_tendencies"] = TN.config_section(ttuned)
-    log("tendency terms", {k: terms[k].get("beta", terms[k].get("gamma")) for k in ("call_pass", "fourth_down", "runoff")})
-    cfg["team_terms"] = terms
+    # ---------------- Stage 2: team terms, fitted on 2019-2024 plays (team_fit.py) -------------------
+    from . import team_fit as TF
+    cfg["team_terms"] = TF.fit_terms(cfg, log=log)
+    log("team terms", {k: v.get("beta", v.get("gamma")) for k, v in cfg["team_terms"].items()
+                       if isinstance(v, dict) and "n" in v})
     log("team ratings", cfg["team_ratings"]["pass"], cfg["team_ratings"]["run"])
     return cfg
 

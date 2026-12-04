@@ -172,8 +172,11 @@ def _ftn(seasons) -> pl.DataFrame:
     # only the used columns: seasons differ in unused ones (e.g. a timestamp's time-zone label in 2026)
     fr = [pl.read_parquet(RAW / "ftn" / f"{s}.parquet", columns=cols) for s in seasons
           if (RAW / "ftn" / f"{s}.parquet").exists()]
-    if not fr:
-        return pl.DataFrame()
+    if not fr:   # seasons before FTN charting (2022): same columns, no rows
+        return pl.DataFrame(schema={"game_id": pl.String, "play_id": pl.Float64, "is_play_action": pl.Boolean,
+                                    "is_screen_pass": pl.Boolean, "is_rpo": pl.Boolean, "is_throw_away": pl.Boolean,
+                                    "is_qb_sneak": pl.Boolean, "n_blitzers": pl.Int32, "n_pass_rushers": pl.Int32,
+                                    "is_drop": pl.Boolean})
     f = pl.concat(fr, how="diagonal_relaxed")
     return f.select(
         pl.col("nflverse_game_id").alias("game_id"),

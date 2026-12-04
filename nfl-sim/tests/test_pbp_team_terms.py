@@ -1,6 +1,8 @@
 """Stage 2 team strength in the engine: zero ratings = Stage 1 exactly; ratings move results the right way."""
 from __future__ import annotations
 
+import datetime as dt
+
 import numpy as np
 import pytest
 
@@ -57,3 +59,18 @@ def test_per_sim_ratings_match_single_matchup(P):
     b = simulate(seeds=seeds[1::2], params=P, ratings=R2)
     assert np.array_equal(mixed.score[0::2], a.score) and np.array_equal(mixed.score[1::2], b.score)
     assert np.array_equal(mixed.team[1::2], b.team)
+
+
+def test_team_terms_fit_window_excludes_holdout():
+    """[team_terms] in every config is fitted on 2019-2024 plays only (user decision 2026-12-03)."""
+    import tomllib
+
+    from nflsim.pbp_engine import team_fit as TF
+    from nflsim.pbp_engine.fit import CONFIG
+    from nflsim.pbp_engine.stage2 import HOLDOUT_CFG
+    assert max(TF.TERM_SEASONS) <= 2024 and TF.DATA_BEFORE <= dt.date(2025, 3, 1)
+    for p in (CONFIG, HOLDOUT_CFG[2025], HOLDOUT_CFG[2026]):
+        t = tomllib.load(open(p, "rb"))["team_terms"]
+        assert t["fit_window"] == [2019, 2024], p
+        for name, seasons in t["seasons_used"].items():
+            assert seasons and min(seasons) >= 2019 and max(seasons) <= 2024, (p, name)

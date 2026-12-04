@@ -651,67 +651,76 @@ n_games = 3198
 
 [team_terms]
 features = ["pass_matchup", "run_matchup", "home"]
-note = "pass / run matchup = offense + defense rating (EPA/play); pass models see [pass matchup, run matchup, home], run yards [run matchup, pass matchup, home]; home = +1 offense at home, -1 away, 0 neutral. Fitted with the Stage 1 model held fixed as an offset."
+fit_window = [2019, 2024]
+note = "pass / run matchup = offense + defense rating (EPA/play); pass models see [pass matchup, run matchup, home], run yards [run matchup, pass matchup, home]; home = +1 offense at home, -1 away, 0 neutral. Fitted on 2019-2024 plays (seasons with the needed data) with the Stage 1 model held fixed as an offset."
+fit_date = "2026-12-03"
 
 [team_terms.pressure]
 features = ["pass_matchup", "run_matchup", "home"]
-beta = [[0.0, 0.0, 0.0], [-0.39624, -0.66929, -0.02137]]
-se = [[0.0, 0.0, 0.0], [0.14345, 0.29995, 0.0093]]
-n = 58708
+beta = [[0.0, 0.0, 0.0], [-0.39432, -0.33212, -0.02421]]
+se = [[0.0, 0.0, 0.0], [0.17419, 0.36311, 0.0114]]
+n = 39082
 
 [team_terms.dropback]
 features = ["pass_matchup", "run_matchup", "home"]
-beta = [[0.0, 0.0, 0.0], [-1.43361, -0.88668, 0.00443], [-0.89342, 2.72081, 0.02207], [-1.66104, 1.28221, -0.04495]]
-se = [[0.0, 0.0, 0.0], [0.29359, 0.61448, 0.01904], [0.29586, 0.62404, 0.01914], [0.33554, 0.70488, 0.02175]]
-n = 58708
+beta = [[0.0, 0.0, 0.0], [-1.59463, -0.68614, 0.0001], [-1.44537, 3.96918, 0.00497], [-1.77419, 0.84959, -0.04047]]
+se = [[0.0, 0.0, 0.0], [0.35687, 0.74472, 0.02326], [0.36251, 0.76698, 0.02361], [0.40872, 0.85068, 0.0266]]
+n = 39082
 
 [team_terms.throw]
 features = ["pass_matchup", "run_matchup", "home"]
-beta = [[0.0, 0.0, 0.0], [-1.27038, -0.01963, -0.0267], [-0.99263, -1.75043, -0.02805]]
-se = [[0.0, 0.0, 0.0], [0.16682, 0.35042, 0.01082], [0.48224, 0.99857, 0.03101]]
-n = 49147
+beta = [[0.0, 0.0, 0.0], [-0.94295, -0.57831, -0.02869], [-1.32319, -0.46077, -0.03761]]
+se = [[0.0, 0.0, 0.0], [0.15991, 0.33885, 0.01073], [0.46243, 0.97457, 0.03068]]
+n = 49853
 
 [team_terms.air_yards]
 features = ["pass_matchup", "run_matchup", "home"]
-gamma = [0.13136, 0.10364, -0.00476]
-se = [0.07, 0.14706, 0.0045]
-intercept_info = -0.0095
-n = 50607
+gamma = [0.02618, 0.34859, -0.00746]
+se = [0.06692, 0.14252, 0.00448]
+intercept_info = 0.0056
+n = 51308
 
 [team_terms.yac]
 features = ["pass_matchup", "run_matchup", "home"]
-gamma = [0.49865, 0.06535, 0.00767]
-se = [0.0847, 0.17705, 0.00543]
-intercept_info = 0.0048
-n = 34563
+gamma = [0.50801, 0.0265, 0.00568]
+se = [0.08099, 0.17227, 0.00542]
+intercept_info = 0.0068
+n = 34948
 
 [team_terms.run_yards]
 features = ["run_matchup", "pass_matchup", "home"]
-gamma = [1.02883, 0.42097, 0.0047]
-se = [0.16554, 0.07969, 0.0051]
-intercept_info = -0.0063
-n = 39152
-
-[team_terms.coverage]
-dropbacks_rated = 1.0
-runs_rated = 1.0
+gamma = [1.00447, 0.37987, 0.00158]
+se = [0.15977, 0.07662, 0.00511]
+intercept_info = 0.0014
+n = 39492
 
 [team_terms.call_pass]
 features = ["proe"]
-beta = [[0.0], [0.86509]]
-se = [[0.0], [0.04059]]
-n = 104027
+beta = [[0.0], [0.9862]]
+se = [[0.0], [0.02521]]
+n = 207207
 
 [team_terms.fourth_down]
 features = ["fourth"]
-beta = [[0.0], [-1.00921], [-0.90142]]
-se = [[0.0], [0.1328], [0.13582]]
-n = 12161
+beta = [[0.0], [-0.90783], [-0.90099]]
+se = [[0.0], [0.09743], [0.09952]]
+n = 23653
 
 [team_terms.runoff]
 features = ["pace"]
-gamma = [0.97785]
-se = [0.02562]
-intercept_info = -0.0419
-n = 58559
+gamma = [1.00909]
+se = [0.01626]
+intercept_info = -0.0373
+n = 114015
 note = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
+
+[team_terms.seasons_used]
+pressure = [2023, 2024]
+dropback = [2023, 2024]
+throw = [2022, 2023, 2024]
+air_yards = [2022, 2023, 2024]
+yac = [2022, 2023, 2024]
+run_yards = [2022, 2023, 2024]
+call_pass = [2019, 2020, 2021, 2022, 2023, 2024]
+fourth_down = [2019, 2020, 2021, 2022, 2023, 2024]
+runoff = [2019, 2020, 2021, 2022, 2023, 2024]
