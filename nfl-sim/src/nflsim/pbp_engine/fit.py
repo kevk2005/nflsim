@@ -896,7 +896,9 @@ def _fit_oob(d: pl.DataFrame) -> dict:
         for g in range(5):
             for h in range(2):
                 m = (fam == f) & (gb == g) & (hur == h)
-                tab[f, g, h] = smooth_rate(oob[m].sum(), m.sum(), oob[(fam == f) & (gb == g)].mean(), 30)
+                parent = oob[(fam == f) & (gb == g)].mean()
+                # thin cells (< 300 plays) use the play-type x gain rate (overfitting check, Dec 2026)
+                tab[f, g, h] = parent if m.sum() < 300 else smooth_rate(oob[m].sum(), m.sum(), parent, 30)
     return {"rate": np.round(tab, 5).tolist(),
             "key": "[run, completion, scramble][gain <=0,1-5,6-10,11-20,21+][hurry-up no/yes] (non-TD plays)"}
 
@@ -989,7 +991,7 @@ def _fit_end_half(d: pl.DataFrame) -> dict:
     for a in range(4):
         for b in range(3):
             mm = m & (cb == a) & (yb == b)
-            tab[a, b] = smooth_rate(kn[mm].sum(), mm.sum(), kn[m].mean(), 10)
+            tab[a, b] = smooth_rate(kn[mm].sum(), mm.sum(), kn[m].mean(), 40)  # 40: borrow more (overfitting check)
     # spikes: clock running at the snap in hurry-up windows
     prev_run = s["prev_running"].fill_null(False).to_numpy()
     hurry = ((qtr == 2) | ((qtr >= 4) & (sd <= 0))) & (cl <= 120) & (down <= 3)

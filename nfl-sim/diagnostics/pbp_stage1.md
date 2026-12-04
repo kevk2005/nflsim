@@ -2,7 +2,7 @@
 
 20,000 simulated games of two league-average teams (seed 2026) vs 816 real regular-season games (2023-2025). Config fit 2026-12-03 on seasons [2023, 2024, 2025].
 
-Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
+Run time: 33.0 s for 20,000 games (16.5 s per 10,000).
 
 *Real game-level spread includes real team-strength differences; Stage 1 teams are identical, so smaller SDs are expected.
 
@@ -11,11 +11,11 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 
 | Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
 |---|---:|---:|---:|---:|:--:|
-| Points per team | 22.6 | 23 | +2.0% | ±4% | yes |
+| Points per team | 22.6 | 23 | +1.9% | ±4% | yes |
 | SD of game total* | 13.6 | 12.7 | -6.6% | info | n/a |
-| SD of margin* | 14.3 | 13.7 | -4.3% | info | n/a |
-| Overtime rate | 5.3% | 4.6% | -11.9% | ±35% | yes |
-| Tie rate | 0.1% | 0.5% | +275.4% | info | n/a |
+| SD of margin* | 14.3 | 13.7 | -4.2% | info | n/a |
+| Overtime rate | 5.3% | 4.7% | -10.5% | ±35% | yes |
+| Tie rate | 0.1% | 0.5% | +283.5% | info | n/a |
 
 *Why these tolerances:* Points feed totals and spreads directly, and the real 3-season mean is known to about 1%, so 4%. Overtime happens in ~40 of 816 real games (standard error ~15%), so 35%. SDs and ties are info only: both Stage 1 teams are identical, so they can't match real games that include strength gaps.
 
@@ -29,7 +29,7 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 | Rush attempts per team | 26.1 | 26.2 | +0.4% | ±4% | yes |
 | Dropback share of plays | 60.6% | 60.9% | +0.5% | ±3% | yes |
 | Drives per team | 10.8 | 11.1 | +2.3% | ±3% | yes |
-| First downs per team | 19.4 | 19.9 | +2.3% | ±4% | yes |
+| First downs per team | 19.4 | 19.9 | +2.2% | ±4% | yes |
 
 *Why these tolerances:* Averages over ~100k real plays (standard error under 1%) that drive volume props, so 3-4%.
 
@@ -39,16 +39,16 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 |---|---:|---:|---:|---:|:--:|
 | Completion % | 64.7% | 65.6% | +1.4% | ±2% | yes |
 | Yards per attempt | 7.06 | 7.15 | +1.3% | ±3% | yes |
-| Average depth of target | 7.79 | 7.85 | +0.8% | ±5% | yes |
+| Average depth of target | 7.79 | 7.86 | +0.8% | ±5% | yes |
 | Passing yards per team | 232 | 237 | +2.5% | ±4% | yes |
-| Sack rate (per dropback) | 6.6% | 6.6% | -0.2% | ±6% | yes |
+| Sack rate (per dropback) | 6.6% | 6.6% | -0.1% | ±6% | yes |
 | Scramble rate (per dropback) | 5.3% | 5.5% | +3.8% | ±8% | yes |
-| INT rate (per attempt) | 2.2% | 2.3% | +4.4% | ±8% | yes |
-| Completions of 20+ (per attempt) | 8.9% | 9.3% | +3.5% | ±6% | yes |
-| Completions of 40+ (per attempt) | 1.4% | 1.3% | -5.0% | ±12% | yes |
+| INT rate (per attempt) | 2.2% | 2.3% | +4.3% | ±8% | yes |
+| Completions of 20+ (per attempt) | 8.9% | 9.3% | +3.6% | ±6% | yes |
+| Completions of 40+ (per attempt) | 1.4% | 1.3% | -5.3% | ±12% | yes |
 | Pressure rate | 30.0% | 31.2% | +3.7% | ±5% | yes |
-| Blitz rate (FTN, 1+ blitzer) | 28.4% | 29.6% | +4.2% | ±5% | yes |
-| Screen share of dropbacks | 8.9% | 9.5% | +6.1% | ±10% | yes |
+| Blitz rate (FTN, 1+ blitzer) | 28.4% | 29.6% | +4.1% | ±5% | yes |
+| Screen share of dropbacks | 8.9% | 9.5% | +6.0% | ±10% | yes |
 | Play-action share (not screen/RPO) | 19.0% | 19.3% | +1.8% | ±8% | yes |
 
 *Why these tolerances:* Completion %, yards per attempt and passing yards: huge samples and core props, 2-4%. Sacks, pressure, blitz: 5-6%. INTs (~1,200 real) and scrambles: 8%. 20+ completions 6%; 40+ (~750 real) 12%. Screens and play action are charted by FTN with their own definitions, so 8-10%.
@@ -59,7 +59,7 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 |---|---:|---:|---:|---:|:--:|
 | Yards per carry | 4.49 | 4.51 | +0.5% | ±3% | yes |
 | Rushing yards per team | 117 | 118 | +0.9% | ±4% | yes |
-| Runs of 10+ | 11.5% | 11.6% | +1.2% | ±6% | yes |
+| Runs of 10+ | 11.5% | 11.6% | +1.1% | ±6% | yes |
 | Runs of 20+ | 2.4% | 2.4% | +0.1% | ±12% | yes |
 
 *Why these tolerances:* Per-carry averages over ~40k carries: 3-4%. 10+ runs 6%; 20+ runs (~1,000 real) 12%.
@@ -68,8 +68,8 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 
 | Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
 |---|---:|---:|---:|---:|:--:|
-| INTs per team | 0.733 | 0.775 | +5.6% | ±8% | yes |
-| Fumbles per play | 0.0154 | 0.0154 | -0.3% | ±10% | yes |
+| INTs per team | 0.733 | 0.774 | +5.5% | ±8% | yes |
+| Fumbles per play | 0.0154 | 0.0154 | -0.4% | ±10% | yes |
 | Fumbles lost per team | 0.444 | 0.433 | -2.5% | ±10% | yes |
 
 *Why these tolerances:* ~1,200 INTs and ~700 lost fumbles in the real data (standard error 3-4%), so 8-10%.
@@ -78,15 +78,15 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 
 | Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
 |---|---:|---:|---:|---:|:--:|
-| 3rd-down conversion | 39.6% | 38.0% | -4.0% | ±4% | **no** |
+| 3rd-down conversion | 39.6% | 38.0% | -4.0% | ±4% | yes |
 | 4th-down go rate | 21.1% | 21.1% | -0.1% | ±8% | yes |
-| 4th-down decisions per team | 7.45 | 7.17 | -3.7% | ±6% | yes |
+| 4th-down decisions per team | 7.45 | 7.17 | -3.8% | ±6% | yes |
 | Punts per team | 3.82 | 3.8 | -0.6% | ±6% | yes |
 | FG attempts per team | 2 | 2.08 | +4.1% | ±6% | yes |
-| FG % | 85.2% | 85.6% | +0.5% | ±2% | yes |
+| FG % | 85.2% | 85.6% | +0.6% | ±2% | yes |
 | XP % | 95.5% | 95.4% | -0.1% | ±2% | yes |
-| Two-point tries per game | 0.478 | 0.442 | -7.5% | ±15% | yes |
-| Two-point success | 47.2% | 47.0% | -0.4% | ±10% | yes |
+| Two-point tries per game | 0.478 | 0.439 | -8.1% | ±15% | yes |
+| Two-point success | 47.2% | 46.9% | -0.7% | ±10% | yes |
 
 *Why these tolerances:* 3rd-down conversion (~20k attempts) drives drive length, so 4%. FG% and XP% 2% (big samples, every kicker average here). 4th-down go rate 8%, decisions and punts 6%. Two-point tries (~390 real) 10-15%.
 
@@ -97,12 +97,12 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 | TD | 22.0% | 21.8% | -1.1% | ±5% | yes |
 | FG | 15.7% | 16.1% | +2.3% | ±7% | yes |
 | Punt | 35.1% | 34.3% | -2.2% | ±5% | yes |
-| Turnover | 10.0% | 10.1% | +0.8% | ±10% | yes |
-| Downs | 5.8% | 6.0% | +4.5% | ±15% | yes |
-| End of half | 7.4% | 7.9% | +7.2% | ±20% | yes |
-| Missed FG | 2.7% | 2.7% | +0.0% | ±20% | yes |
-| Safety | 0.2% | 0.3% | +16.4% | ±50% | yes |
-| Opp TD | 1.1% | 0.8% | -23.6% | ±40% | yes |
+| Turnover | 10.0% | 10.1% | +0.7% | ±10% | yes |
+| Downs | 5.8% | 6.0% | +4.6% | ±15% | yes |
+| End of half | 7.4% | 7.9% | +7.3% | ±20% | yes |
+| Missed FG | 2.7% | 2.7% | -0.1% | ±20% | yes |
+| Safety | 0.2% | 0.3% | +17.1% | ±50% | yes |
+| Opp TD | 1.1% | 0.8% | -23.5% | ±40% | yes |
 | Average drive start (own yard line) | 29.9 | 30.9 | +3.4% | ±4% | yes |
 
 *Why these tolerances:* Tolerance widens as the outcome gets rarer: TD and punt 5%, FG 7%, turnover 10%, downs 15%, end of half and missed FG 20%, opponent TD 40%, safety 50% (~45 real safeties).
@@ -114,8 +114,8 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 | Accepted scrimmage penalties per team | 5.25 | 5.11 | -2.8% | ±10% | yes |
 | Penalty yards per team | 43 | 39.7 | -7.6% | ±12% | yes |
 | Pre-snap penalties per team | 2.18 | 2.2 | +0.7% | ±10% | yes |
-| DPI per team | 0.524 | 0.496 | -5.4% | ±15% | yes |
-| DPI yards per team | 8.03 | 6.9 | -14.0% | ±20% | yes |
+| DPI per team | 0.524 | 0.495 | -5.4% | ±15% | yes |
+| DPI yards per team | 8.03 | 6.89 | -14.1% | ±20% | yes |
 
 *Why these tolerances:* Penalty counts depend on how nflverse records declined, offsetting and multiple flags (Stage 1 allows one per play), so 10-20%.
 
@@ -123,12 +123,12 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 
 | Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
 |---|---:|---:|---:|---:|:--:|
-| Timeouts per team (all; info) | 3.69 | 3.27 | -11.2% | info | n/a |
-| Timeouts per team that precede another snap | 3.43 | 3.27 | -4.5% | ±15% | yes |
-| Kneels per team | 0.776 | 0.821 | +5.8% | ±25% | yes |
-| Spikes per team | 0.133 | 0.0789 | -40.7% | ±35% | **no** |
-| Snaps in last 2 min of Q2/Q4 per team | 8.08 | 8.88 | +9.8% | ±10% | yes |
-| Snaps in last 2 min of Q2 per team | 4.7 | 5.03 | +7.0% | ±12% | yes |
+| Timeouts per team (all; info) | 3.69 | 3.27 | -11.4% | info | n/a |
+| Timeouts per team that precede another snap | 3.43 | 3.27 | -4.6% | ±15% | yes |
+| Kneels per team | 0.776 | 0.809 | +4.3% | ±25% | yes |
+| Spikes per team | 0.133 | 0.0793 | -40.3% | ±35% | **no** |
+| Snaps in last 2 min of Q2/Q4 per team | 8.08 | 8.87 | +9.7% | ±10% | yes |
+| Snaps in last 2 min of Q2 per team | 4.7 | 5.02 | +6.9% | ±12% | yes |
 
 *Why these tolerances:* Timeouts, kneels and spikes are small counts with clock-log noise in nflverse: 15% / 25% / 35%. Late-half snap counts 10-12%.
 
@@ -136,17 +136,17 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 
 | Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
 |---|---:|---:|---:|---:|:--:|
-| Strip sacks (fumbles per sack) | 11.9% | 12.4% | +4.2% | ±15% | yes |
-| Pick-six per INT | 0.0852 | 0.0807 | -5.3% | ±30% | yes |
-| Pick-sixes per game | 0.125 | 0.125 | -0.0% | ±30% | yes |
-| Safeties per game | 0.0539 | 0.0649 | +20.4% | ±35% | yes |
-| Fumble-return TDs per game | 0.0625 | 0.0609 | -2.6% | ±40% | yes |
-| Punt-return TDs per game | 0.0368 | 0.035 | -4.9% | ±40% | yes |
-| Punt block rate | 0.4% | 0.4% | +0.3% | ±40% | yes |
-| FG block rate | 1.8% | 1.8% | +3.8% | ±30% | yes |
+| Strip sacks (fumbles per sack) | 11.9% | 12.3% | +3.9% | ±15% | yes |
+| Pick-six per INT | 0.0852 | 0.0806 | -5.4% | ±30% | yes |
+| Pick-sixes per game | 0.125 | 0.125 | -0.1% | ±30% | yes |
+| Safeties per game | 0.0539 | 0.0653 | +21.1% | ±35% | yes |
+| Fumble-return TDs per game | 0.0625 | 0.0611 | -2.2% | ±40% | yes |
+| Punt-return TDs per game | 0.0368 | 0.0352 | -4.3% | ±40% | yes |
+| Punt block rate | 0.4% | 0.4% | -0.2% | ±40% | yes |
+| FG block rate | 1.8% | 1.8% | +3.0% | ±30% | yes |
 | Kickoff touchback rate (2025+ rules) | 19.2% | 18.1% | -5.3% | ±10% | yes |
-| Kickoff-return TDs per game (2025+) | 0.0222 | 0.0214 | -3.5% | ±50% | yes |
-| Onside kicks per game | 0.188 | 0.185 | -2.0% | ±40% | yes |
+| Kickoff-return TDs per game (2025+) | 0.0222 | 0.0209 | -6.0% | ±50% | yes |
+| Onside kicks per game | 0.188 | 0.186 | -1.3% | ±40% | yes |
 
 *Why these tolerances:* 30-100 real events each (standard error 10-18%), so 15-50%. Kickoff checks use 2025 games only (new kickoff rules).
 
@@ -156,7 +156,7 @@ Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 |---|---:|---:|---:|---:|---:|---:|
 | 1 | 23% / 22% | 35% / 32% | 39% / 33% | 51% / 51% | 64% / 64% | 77% / 73% |
 | 2 | 33% / 31% | 40% / 39% | 53% / 53% | 70% / 70% | 81% / 76% | 85% / 84% |
-| 3 | 26% / 24% | 70% / 69% | 91% / 92% | 95% / 94% | 93% / 92% | 84% / 85% |
+| 3 | 26% / 25% | 70% / 69% | 91% / 92% | 95% / 94% | 93% / 92% | 84% / 85% |
 | 4 | 27% / 28% | 88% / 87% | 95% / 94% | 96% / 98% | 95% / 99% | 99% / 100% |
 
 Largest gap in cells with 400+ real and simulated plays: 6.1% points.
@@ -174,20 +174,20 @@ Cells with 300+ real snaps are checked: ⚠ marks a dropback-rate gap over 8% po
 | down 1-8 | 59% / 60% <sub>19012</sub> | 81% / 80% <sub>2227</sub> | 62% / 62% <sub>3669</sub> | 74% / 74% <sub>1581</sub> | 87% / 86% <sub>2125</sub> |
 | tied | 58% / 59% <sub>17014</sub> | 79% / 78% <sub>630</sub> | 60% / 61% <sub>1155</sub> | 62% / 60% <sub>386</sub> | 69% / 68% <sub>395</sub> |
 | up 1-8 | 58% / 59% <sub>14108</sub> | 80% / 80% <sub>1978</sub> | 55% / 55% <sub>3421</sub> | 38% / 35% <sub>1308</sub> | 21% / 20% <sub>479</sub> |
-| up 9-16 | 55% / 56% <sub>4916</sub> | 78% / 79% <sub>932</sub> | 46% / 45% <sub>2055</sub> | 24% / 22% <sub>693</sub> | 11% / 11% <sub>148</sub> |
+| up 9-16 | 55% / 56% <sub>4916</sub> | 78% / 79% <sub>932</sub> | 46% / 45% <sub>2055</sub> | 24% / 23% <sub>693</sub> | 11% / 12% <sub>148</sub> |
 | up 17+ | 52% / 53% <sub>2086</sub> | 72% / 73% <sub>265</sub> | 36% / 36% <sub>1605</sub> | 18% / 18% <sub>526</sub> | 14% / 11% <sub>148</sub> |
 
 #### Dropback rate on 1st & 10
 
 | Offense | Q1-Q3 (not Q2 last 2:00) | Q2 last 2:00 | Q4 15:00-5:01 | Q4 5:00-2:01 | Q4 last 2:00 |
 |---|---:|---:|---:|---:|---:|
-| down 17+ | 56% / 54% <sub>1268</sub> | 88% / 85% <sub>186</sub> | 77% / 77% <sub>977</sub> | 75% / 75% <sub>378</sub> | 59% / 62% <sub>210</sub> |
-| down 9-16 | 50% / 49% <sub>2962</sub> | 85% / 82% <sub>439</sub> | 76% / 75% <sub>1117</sub> | 95% / 93% <sub>445</sub> | 97% / 95% <sub>245</sub> |
+| down 17+ | 56% / 54% <sub>1268</sub> | 88% / 85% <sub>186</sub> | 77% / 77% <sub>977</sub> | 75% / 75% <sub>378</sub> | 59% / 61% <sub>210</sub> |
+| down 9-16 | 50% / 49% <sub>2962</sub> | 85% / 82% <sub>439</sub> | 76% / 75% <sub>1117</sub> | 95% / 94% <sub>445</sub> | 97% / 95% <sub>245</sub> |
 | down 1-8 | 47% / 48% <sub>7605</sub> | 82% / 79% <sub>839</sub> | 50% / 51% <sub>1427</sub> | 65% / 66% <sub>601</sub> | 90% / 86% <sub>758</sub> |
-| tied | 48% / 47% <sub>6654</sub> | 83% / 80% <sub>233</sub> | 46% / 46% <sub>465</sub> | 46% / 45% <sub>132</sub> | 66% / 64% <sub>163</sub> |
-| up 1-8 | 45% / 47% <sub>5627</sub> | 80% / 78% <sub>777</sub> | 38% / 40% <sub>1286</sub> | 13% / 13% <sub>463</sub> | 2% / 3% <sub>119</sub> |
+| tied | 48% / 47% <sub>6654</sub> | 83% / 80% <sub>233</sub> | 46% / 46% <sub>465</sub> | 46% / 45% <sub>132</sub> | 66% / 63% <sub>163</sub> |
+| up 1-8 | 45% / 47% <sub>5627</sub> | 80% / 78% <sub>777</sub> | 38% / 40% <sub>1286</sub> | 13% / 13% <sub>463</sub> | 2% / 4% <sub>119</sub> |
 | up 9-16 | 43% / 44% <sub>1995</sub> | 77% / 76% <sub>360</sub> | 27% / 28% <sub>784</sub> | 5% / 6% <sub>226</sub> | – |
-| up 17+ | 38% / 40% <sub>864</sub> | 70% / 70% <sub>106</sub> | 18% / 19% <sub>582</sub> | 6% / 6% <sub>196</sub> | – |
+| up 17+ | 38% / 40% <sub>864</sub> | 70% / 70% <sub>106</sub> | 18% / 20% <sub>582</sub> | 6% / 6% <sub>196</sub> | – |
 
 #### Pace: game-clock seconds from a snap to the same offense's next snap (same drive)
 
@@ -205,12 +205,12 @@ Cells with 300+ real snaps are checked: ⚠ marks a dropback-rate gap over 8% po
 
 | Final margin | Share of team-games | Mean pass att | SD pass att | 40+ attempts | Mean dropbacks |
 |---|---:|---:|---:|---:|---:|
-| lost by 17+ | 14.0% / 12.7% | 33.7 / 33.9 | 7.7 / 6.4 | 22% / 19% | 38.9 / 39.2 |
-| lost by 9-16 | 8.8% / 12.1% | 36.1 / 35.9 | 8.2 / 6.4 | 31% / 28% | 41.3 / 41.0 |
-| lost by 1-8 | 27.1% / 25.0% | 35.2 / 35.4 | 7.8 / 6.4 | 28% / 25% | 39.8 / 40.2 |
+| lost by 17+ | 14.0% / 12.7% | 33.7 / 33.9 | 7.7 / 6.5 | 22% / 19% | 38.9 / 39.2 |
+| lost by 9-16 | 8.8% / 12.2% | 36.1 / 35.9 | 8.2 / 6.4 | 31% / 28% | 41.3 / 41.1 |
+| lost by 1-8 | 27.1% / 24.9% | 35.2 / 35.4 | 7.8 / 6.4 | 28% / 25% | 39.8 / 40.2 |
 | tied | 0.1% / 0.5% | – | – | – | – |
-| won by 1-8 | 27.1% / 25.0% | 31.9 / 32.4 | 7.4 / 6.3 | 15% / 13% | 35.8 / 36.5 |
-| won by 9-16 | 8.8% / 12.1% | 30.0 / 30.3 | 6.2 / 5.3 | 6% / 4% | 33.5 / 33.9 |
+| won by 1-8 | 27.1% / 24.9% | 31.9 / 32.4 | 7.4 / 6.3 | 15% / 13% | 35.8 / 36.5 |
+| won by 9-16 | 8.8% / 12.2% | 30.0 / 30.3 | 6.2 / 5.3 | 6% / 4% | 33.5 / 33.9 |
 | won by 17+ | 14.0% / 12.7% | 28.8 / 29.7 | 6.2 / 5.1 | 5% / 3% | 32.0 / 33.0 |
 | all | 100.0% / 100.0% | 32.8 / 33.2 | 7.8 / 6.5 | 19% / 17% | 37.1 / 37.6 |
 
@@ -226,11 +226,11 @@ Field-goal range = ball inside the opponent 40. 'A kick helps' = Q2 at any score
 |---|---|---:|---:|---:|---:|
 | 1-3 s | no | 80% / 82% | 15% / 14% | 4% / 4% | 112 |
 | 1-3 s | yes | 97% / 95% | 0% / 2% | 3% / 3% | 35 |
-| 4-7 s | no | 53% / 53% | 28% / 27% | 19% / 20% | 111 |
+| 4-7 s | no | 53% / 54% | 28% / 27% | 19% / 20% | 111 |
 | 4-7 s | yes | 60% / 59% | 2% / 6% | 38% / 35% | 45 |
-| 8-12 s | no | 10% / 12% | 13% / 14% | 77% / 75% | 99 |
+| 8-12 s | no | 10% / 11% | 13% / 14% | 77% / 76% | 99 |
 | 8-12 s | yes | 1% / 1% | 5% / 5% | 94% / 94% | 83 |
-| 13-20 s | no | 0% / 0% | 10% / 7% | 90% / 93% | 155 |
+| 13-20 s | no | 0% / 0% | 10% / 8% | 90% / 92% | 155 |
 | 13-20 s | yes | 0% / 0% | 3% / 3% | 97% / 97% | 184 |
 
 Time ran out with the offense in field-goal range (no kick) per game: real 0.047, sim 0.046; with a timeout still left: real 0.012, sim 0.023 (with a timeout left, it's the play itself that used up the last seconds).
@@ -239,7 +239,7 @@ Time ran out with the offense in field-goal range (no kick) per game: real 0.047
 
 | Clock at the completion's snap | Timeout | Next snap, no timeout | Period ended | Real plays |
 |---|---:|---:|---:|---:|
-| 1-10 s | 30% / 42% | 55% / 29% | 16% / 29% | 44 |
+| 1-10 s | 30% / 42% | 55% / 28% | 16% / 30% | 44 |
 | 11-20 s | 28% / 34% | 67% / 56% | 5% / 10% | 137 |
 | 21-30 s | 23% / 22% | 74% / 72% | 3% / 6% | 198 |
 | 31-45 s | 20% / 20% | 80% / 76% | 1% / 4% | 352 |
@@ -248,10 +248,10 @@ Time ran out with the offense in field-goal range (no kick) per game: real 0.047
 
 | Situation | Ball | Throws per game | Air yards | Thrown into end zone | Completion | Out of bounds (completions) |
 |---|---|---:|---:|---:|---:|---:|
-| one play left | in range | 0.053 / 0.076 | 13.6 / 18.6 | 65% / 66% | 28% / 30% | 25% / 25% |
-| one play left | outside range | 0.156 / 0.046 | 22.5 / 23.2 | 13% / 5% | 42% / 42% | 26% / 26% |
+| one play left | in range | 0.053 / 0.076 | 13.6 / 18.6 | 65% / 66% | 28% / 30% | 25% / 27% |
+| one play left | outside range | 0.156 / 0.048 | 22.5 / 23.2 | 13% / 6% | 42% / 42% | 26% / 26% |
 | no timeout, 7-20 s | in range | 0.326 / 0.127 | 10.8 / 11.5 | 48% / 25% | 35% / 35% | 51% / 55% |
-| no timeout, 7-20 s | outside range | 0.252 / 0.186 | 14.5 / 14.0 | 1% / 1% | 52% / 54% | 29% / 28% |
+| no timeout, 7-20 s | outside range | 0.252 / 0.189 | 14.5 / 14.1 | 1% / 1% | 52% / 54% | 29% / 29% |
 
 One play left outside range: real throws include Hail Marys; the sim's Hail Marys are a separate play (not in this row).
 
@@ -261,18 +261,18 @@ Real: 1515 team-games, 2023-25; the 117 games a backup started from kickoff are 
 
 | Cause | close (0-3) | one score (4-8) | two scores (9-16) | 17+ | All |
 |---|---:|---:|---:|---:|---:|
-| rest | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0119 / 0.0099 | 0.0119 / 0.0099 |
-| injury | 0.0145 / 0.0189 | 0.0185 / 0.0170 | 0.0099 / 0.0129 | 0.0139 / 0.0058 | 0.0568 / 0.0546 |
-| bench | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0040 / 0.0060 | 0.0231 / 0.0209 | 0.0271 / 0.0270 |
-| all | 0.0145 / 0.0189 | 0.0185 / 0.0170 | 0.0139 / 0.0189 | 0.0488 / 0.0367 | 0.0957 / 0.0915 |
+| rest | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0119 / 0.0100 | 0.0119 / 0.0100 |
+| injury | 0.0145 / 0.0189 | 0.0185 / 0.0170 | 0.0099 / 0.0130 | 0.0139 / 0.0059 | 0.0568 / 0.0548 |
+| bench | 0.0000 / 0.0000 | 0.0000 / 0.0000 | 0.0040 / 0.0062 | 0.0231 / 0.0209 | 0.0271 / 0.0270 |
+| all | 0.0145 / 0.0189 | 0.0185 / 0.0170 | 0.0139 / 0.0192 | 0.0488 / 0.0368 | 0.0957 / 0.0918 |
 
 | Quarter | Q1 | Q2 | Q3 | Q4 | OT |
 |---|---:|---:|---:|---:|---:|
-| exits | 0.0079 / 0.0108 | 0.0165 / 0.0155 | 0.0271 / 0.0238 | 0.0442 / 0.0412 | 0.0000 / 0.0003 |
+| exits | 0.0079 / 0.0108 | 0.0165 / 0.0155 | 0.0271 / 0.0241 | 0.0442 / 0.0411 | 0.0000 / 0.0003 |
 
 Share of exits in close games (0-3): real 15%, sim 21%. Close-game exits are all injuries in both.
 
-Backup QB share of team pass attempts: real 3.66% (after a permanent exit; 4.16% counting brief relief appearances too), sim 3.74%.
+Backup QB share of team pass attempts: real 3.66% (after a permanent exit; 4.16% counting brief relief appearances too), sim 3.76%.
 
 ### Depth-slot usage (real / sim)
 
@@ -286,7 +286,7 @@ Slots come from each team's pregame depth chart (players not on it take the last
 | all | 57% / 58% | 29% / 30% | 15% / 13% | 8% / 8% | 73% / 75% | 70% / 71% | 53% / 54% | 29% / 29% | 29% / 27% | 65% / 68% | 41% / 42% | 25% / 24% | 99692 |
 | early downs | 63% / 63% | 27% / 27% | 13% / 11% | 9% / 10% | 72% / 74% | 68% / 69% | 50% / 51% | 27% / 28% | 27% / 25% | 65% / 68% | 45% / 46% | 27% / 27% | 54296 |
 | 3rd/4th down | 42% / 43% | 36% / 36% | 18% / 17% | 4% / 6% | 83% / 83% | 80% / 80% | 62% / 62% | 31% / 31% | 29% / 27% | 69% / 72% | 28% / 30% | 14% / 14% | 13290 |
-| goal line / short yardage | 61% / 63% | 30% / 30% | 13% / 11% | 13% / 13% | 57% / 65% ⚠ | 55% / 63% ⚠ | 40% / 46% | 22% / 24% | 23% / 23% | 67% / 70% | 57% / 56% | 37% / 37% | 3939 |
+| goal line / short yardage | 61% / 63% | 30% / 30% | 13% / 11% | 13% / 13% | 57% / 65% ⚠ | 55% / 62% ⚠ | 40% / 46% | 22% / 24% | 23% / 23% | 67% / 70% | 57% / 56% | 37% / 37% | 3939 |
 | red zone | 61% / 61% | 27% / 28% | 13% / 12% | 9% / 9% | 73% / 75% | 70% / 71% | 52% / 54% | 27% / 28% | 27% / 25% | 67% / 70% | 43% / 44% | 24% / 24% | 10348 |
 | two-minute drill | 50% / 50% | 33% / 34% | 16% / 15% | 3% / 3% | 80% / 82% | 78% / 79% | 62% / 63% | 32% / 33% | 29% / 27% | 70% / 71% | 29% / 29% | 14% / 13% | 10362 |
 | blowout | 39% / 41% | 33% / 35% | 28% / 25% | 7% / 8% | 59% / 60% | 62% / 64% | 55% / 56% | 36% / 37% | 43% / 44% | 53% / 57% | 39% / 41% | 32% / 33% | 7457 |
@@ -297,10 +297,10 @@ Slots come from each team's pregame depth chart (players not on it take the last
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | all | 5% / 5% | 1% / 0% | 55% / 54% | 23% / 25% | 12% / 11% | 0% / 1% | 1% / 1% | 1% / 1% | 0% / 0% | 0% / 0% | 39126 |
 | early downs | 2% / 3% | 1% / 0% | 60% / 59% | 23% / 25% | 11% / 10% | 0% / 0% | 1% / 1% | 1% / 1% | 0% / 0% | 0% / 0% | 25303 |
-| 3rd/4th down | 10% / 9% | 2% / 0% | 44% / 39% | 29% / 31% | 13% / 15% | 1% / 3% | 0% / 1% | 1% / 0% | 0% / 0% | 0% / 0% | 1396 |
+| 3rd/4th down | 10% / 9% | 2% / 0% | 44% / 39% | 29% / 31% | 13% / 15% | 1% / 3% | 0% / 1% | 1% / 1% | 0% / 0% | 0% / 0% | 1396 |
 | goal line / short yardage | 23% / 26% | 3% / 1% | 42% / 42% | 18% / 20% | 8% / 7% | 2% / 2% | 1% / 1% | 1% / 1% | 1% / 0% | 0% / 0% | 2906 |
 | red zone | 6% / 6% | 1% / 0% | 57% / 55% | 22% / 24% | 9% / 10% | 0% / 1% | 1% / 1% | 1% / 1% | 0% / 0% | 0% / 0% | 4741 |
-| two-minute drill | 9% / 7% | 1% / 0% | 51% / 46% | 25% / 30% | 11% / 13% | 1% / 1% | 1% / 1% | 0% / 0% | 0% / 0% | 0% / 0% | 1847 |
+| two-minute drill | 9% / 8% | 1% / 0% | 51% / 46% | 25% / 30% | 11% / 13% | 1% / 1% | 1% / 1% | 0% / 0% | 0% / 0% | 0% / 0% | 1847 |
 | blowout | 2% / 4% | 2% / 1% | 35% / 38% | 29% / 32% | 30% / 23% ⚠ | 0% / 1% | 0% / 0% | 0% / 0% | 0% / 0% | 0% / 0% | 2933 |
 
 #### Targets (share of the team's targets)
@@ -318,13 +318,12 @@ Slots come from each team's pregame depth chart (players not on it take the last
 ⚠ = off by more than 6% (snaps) or 6% (carries, targets) in a situation with 400+ real plays.
 
 ### Not in the real-data table
-- Onside recovery rate (sim): 6.2%
-- Starting-QB exits per team-game (sim): 0.091
+- Onside recovery rate (sim): 6.5%
+- Starting-QB exits per team-game (sim): 0.092
 
 ### Checks outside tolerance
 
-- 3rd-down conversion: real 0.3961, sim 0.3801 (-4.0%, tolerance 4%)
-- Spikes per team: real 0.133, sim 0.07885 (-40.7%, tolerance 35%)
+- Spikes per team: real 0.133, sim 0.07933 (-40.3%, tolerance 35%)
 - Depth slots: On the field, goal line / short yardage, WR1: real 57%, sim 65%
-- Depth slots: On the field, goal line / short yardage, WR2: real 55%, sim 63%
+- Depth slots: On the field, goal line / short yardage, WR2: real 55%, sim 62%
 - Depth slots: Carries, blowout, RB3: real 30%, sim 23%
