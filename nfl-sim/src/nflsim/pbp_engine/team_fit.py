@@ -48,7 +48,8 @@ def _tend_tuned(cfg):
 def tables(cfg: dict):
     """Walk-forward rating and tendency tables covering every game before DATA_BEFORE."""
     rtab = TR.build_table(_side_params(cfg), before=DATA_BEFORE)
-    ttab = TN.build_table(TN.load_observations(DATA_BEFORE, cfg), _tend_tuned(cfg))
+    obs = TN.load_observations(DATA_BEFORE, cfg)
+    ttab = TN.add_league_pace(TN.build_table(obs, _tend_tuned(cfg)), obs, cfg.get("team_terms", {}).get("league_pace"))
     return rtab, ttab
 
 
@@ -206,6 +207,10 @@ def home_penalties(seasons=TERM_SEASONS) -> dict:
 
 
 def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=print) -> dict:
+    # league pace level first: the pace feature of the runoff term includes it (same as in the engine inputs)
+    lp = TN.tune_league_pace(TN.load_observations(DATA_BEFORE, cfg))
+    log(f"  league pace: K {lp['K']}, prior {lp['prior']}, skill {lp['skill_vs_tables']}")
+    cfg = {**cfg, "team_terms": {**cfg.get("team_terms", {}), "league_pace": lp}}
     data = data or collect(cfg, seasons, log=log)
     terms: dict = {"features": TT.FEATS, "fit_window": [min(seasons), max(seasons)],
                    "note": "pass / run matchup = offense + defense rating (EPA/play); pass models see [pass matchup, "
@@ -246,6 +251,7 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
     terms["runoff"]["note"] = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
     for nm in ("call_pass", "fourth_down", "runoff"):
         used[nm] = sorted(set(data[nm]["season"].tolist()))
+    terms["league_pace"] = lp
     terms["home_penalties"] = home_penalties(seasons)
     used["home_penalties"] = list(seasons)
     terms["seasons_used"] = used

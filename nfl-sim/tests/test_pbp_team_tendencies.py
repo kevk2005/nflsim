@@ -69,3 +69,22 @@ def test_tendencies_move_engine():
     share = lambda r: r.team[:, 0, TS["dropbacks"]].sum() / r.team[:, 0, TS["plays"]].sum()  # noqa: E731
     assert share(b) > share(a) + 0.05
     assert b.team[:, 0, TS["plays"]].mean() > a.team[:, 0, TS["plays"]].mean() + 1.5
+
+
+def test_league_pace_level_is_walk_forward():
+    """The league pace level for a game uses only that season's games played before its date (plus the prior
+    from last season): changing a later game's pace cannot move it."""
+    import datetime as dt
+    import numpy as np
+    import polars as pl
+    from nflsim.pbp_engine.team_tendencies import league_pace_level
+    d = [dt.date(2025, 9, 7), dt.date(2025, 9, 14), dt.date(2025, 9, 21)]
+    obs = pl.DataFrame({"season": [2024, 2025, 2025, 2025], "gdate": [dt.date(2024, 12, 1), *d],
+                        "pace_n": [100.0, 100.0, 100.0, 100.0], "pace_s": [10.0, 20.0, 30.0, 40.0]})
+    L = league_pace_level(obs, [d[1]], [2025], K=100, prior=0.5)
+    # before 9/14: one game (s 20, n 100) + 100 pseudo-snaps at 0.5 x 0.1
+    assert np.isclose(L[0], (20 + 100 * 0.05) / 200)
+    obs2 = obs.with_columns(pace_s=pl.Series([10.0, 20.0, 999.0, 999.0]))
+    assert np.isclose(league_pace_level(obs2, [d[1]], [2025], K=100, prior=0.5)[0], L[0])
+    # first game of a season: prior only
+    assert np.isclose(league_pace_level(obs, [d[0]], [2025], K=100, prior=0.5)[0], 0.05)

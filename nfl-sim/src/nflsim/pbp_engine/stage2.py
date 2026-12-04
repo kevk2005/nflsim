@@ -73,6 +73,7 @@ def game_inputs(games: pl.DataFrame, cfg: dict, data_before: dt.date) -> tuple[n
     rt = cache.get_or_make("s2_rtab", key, lambda: TR.build_table(_side_params(cfg), before=data_before), kind="parquet")
     obs = TN.load_observations(data_before, cfg)
     tt = cache.get_or_make("s2_ttab", key, lambda: TN.build_table(obs, _tend_tuned(cfg)), kind="parquet")
+    tt = TN.add_league_pace(tt, obs, cfg.get("team_terms", {}).get("league_pace"))   # walk-forward league tempo
     j = (rt.select("game_id", "team", "off_pass", "def_pass", "off_run", "def_run", "qb_change")
          .join(tt.select("game_id", "team", *TN.KINDS), on=["game_id", "team"], how="left"))
     g = games.select("game_id", "home_team", "away_team", "neutral")

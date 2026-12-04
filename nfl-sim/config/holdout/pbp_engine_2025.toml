@@ -734,11 +734,19 @@ note = "fourth = team 4th-down aggressiveness (needs ratings); the late-FG indic
 
 [team_terms.runoff]
 features = ["pace"]
-gamma = [1.00788]
-se = [0.01622]
-intercept_info = 0.0264
+gamma = [0.97904]
+se = [0.01585]
+intercept_info = 0.0153
 n = 114015
 note = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
+
+[team_terms.league_pace]
+K = 4000.0
+prior = 0.5
+skill_vs_tables = 0.007449
+tune_seasons = [2020, 2024]
+fit_date = "2026-12-04"
+note = "league pace level (normal score vs the runoff tables) added walk-forward to every team's pace: this season's league snaps before the game + K pseudo-snaps at prior x last season's mean"
 
 [team_terms.home_penalties]
 off_log_ratio = -0.03941

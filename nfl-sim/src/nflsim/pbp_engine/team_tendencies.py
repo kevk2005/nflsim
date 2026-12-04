@@ -331,3 +331,71 @@ def config_section(tuned: dict) -> dict:
         out[k] = {**{a: round(float(b), 4) for a, b in tuned[k]["params"].items()},
                   "skill": round(tuned[k]["skill"], 5), "n_games": tuned[k]["n_games"]}
     return out
+
+
+# --------------------------------------------------------------------------- league pace level
+# Team pace values are relative to the league's trailing ~1-year mean, so a league-wide change in tempo (2025
+# was slower than the runoff tables) never reaches the engine. The league level is added back walk-forward:
+# this season's league running-clock snaps before the game, shrunk toward PRIOR x last season's league mean
+# with K pseudo-snaps. K and PRIOR are tuned on 2020-2024 (next-game league pace error).
+LP_GRID = {"K": [250, 500, 1000, 2000, 4000, 8000, 16000, 32000], "prior": [0.0, 0.5, 1.0]}
+LP_TUNE = (2020, 2024)
+
+
+def _lp_parts(obs: pl.DataFrame):
+    by = (obs.group_by("season", "gdate").agg(n=pl.col("pace_n").sum(), s=pl.col("pace_s").sum())
+          .sort("season", "gdate"))
+    full = by.group_by("season").agg(pl.col("n").sum(), pl.col("s").sum())
+    prev_mean = {int(r["season"]) + 1: (r["s"] / r["n"] if r["n"] else 0.0) for r in full.iter_rows(named=True)}
+    per = {}
+    for s_ in by["season"].unique().to_list():
+        b = by.filter(pl.col("season") == s_)
+        per[int(s_)] = (np.array([x.toordinal() for x in b["gdate"].to_list()]),
+                        np.concatenate([[0.0], np.cumsum(b["n"].to_numpy())]),
+                        np.concatenate([[0.0], np.cumsum(b["s"].to_numpy())]))
+    return per, prev_mean
+
+
+def league_pace_level(obs: pl.DataFrame, dates, seasons, K: float, prior: float, parts=None) -> np.ndarray:
+    """League pace (mean normal score vs the runoff tables) known before each (date, season): only league
+    games of that season played before the date, plus K pseudo-snaps at prior x last season's mean."""
+    per, prev_mean = parts or _lp_parts(obs)
+    out = np.zeros(len(dates))
+    for j, (d_, s_) in enumerate(zip(dates, seasons)):
+        m0 = prior * prev_mean.get(int(s_), 0.0)
+        if int(s_) in per:
+            o, cn, cs = per[int(s_)]
+            k = np.searchsorted(o, d_.toordinal(), side="left")
+            n, s = cn[k], cs[k]
+        else:
+            n = s = 0.0
+        out[j] = (s + K * m0) / (n + K)
+    return out
+
+
+def tune_league_pace(obs: pl.DataFrame, seasons=LP_TUNE) -> dict:
+    """Grid search over K and prior on each team-game's mean pace score in ``seasons`` (snap-weighted)."""
+    o = obs.filter((pl.col("season") >= seasons[0]) & (pl.col("season") <= seasons[1]) & (pl.col("pace_n") > 0))
+    y, w = (o["pace_s"] / o["pace_n"]).to_numpy(), o["pace_n"].to_numpy()
+    parts = _lp_parts(obs)
+    dates, ss = o["gdate"].to_list(), o["season"].to_numpy()
+    base = float((w * y ** 2).sum())
+    best = None
+    for K in LP_GRID["K"]:
+        for pr in LP_GRID["prior"]:
+            L = league_pace_level(obs, dates, ss, K, pr, parts)
+            e = float((w * (y - L) ** 2).sum())
+            if best is None or e < best[0]:
+                best = (e, K, pr)
+    return {"K": float(best[1]), "prior": float(best[2]), "skill_vs_tables": round(1 - best[0] / base, 6),
+            "tune_seasons": list(seasons), "fit_date": dt.date.today().isoformat(),
+            "note": "league pace level (normal score vs the runoff tables) added walk-forward to every team's pace: "
+                    "this season's league snaps before the game + K pseudo-snaps at prior x last season's mean"}
+
+
+def add_league_pace(table: pl.DataFrame, obs: pl.DataFrame, lp: dict | None) -> pl.DataFrame:
+    """Tendency table with the league pace level added to the pace column (no-op without ``lp``)."""
+    if not lp:
+        return table
+    L = league_pace_level(obs, table["gameday"].to_list(), table["season"].to_numpy(), lp["K"], lp["prior"])
+    return table.with_columns(pace=pl.col("pace") + pl.Series(L), league_pace=pl.Series(L))
