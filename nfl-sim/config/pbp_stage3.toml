@@ -83,3 +83,7 @@ target.bucketed_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25
 target.bucketed_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 80, K2 = 160 }
 target.chosen_prior_plain = "plain, snap prior"
 target.chosen_prior_bucketed = "bucketed, snap prior"
+# Plain vs bucketed decided on props (stage3/remeasure.py, screen, 2026-12-04): one-SE on scaled CRPS per
+# team-game, 2019-22: bucketed - plain +0.107 (SE 0.105) control, -0.024 (SE 0.089) QB-change -> plain (simpler).
+chosen_model = "plain"
+chosen_date = "2026-12-04"

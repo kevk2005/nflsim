@@ -139,9 +139,10 @@ def fit(log=print) -> dict:
             "n": len(y), "chart_rank_rmse": float(np.sqrt(((np.array([r[3] for r in rows]) - y) ** 2).mean()))}
 
 
-def build(params: dict | None = None, log=print) -> pl.DataFrame:
+def build(params: dict | None = None, log=print, roles_path=None, out=None) -> pl.DataFrame:
     p = params or _params()
-    roles = pl.read_parquet(D.PROCESSED / "roles.parquet")
+    out_path = out or OUT
+    roles = pl.read_parquet(roles_path or D.PROCESSED / "roles.parquet")
     sc = snap_rows()
     hist = history(sc)
     imp = impute_table(roles.filter(pl.col("position").is_in(POSITIONS)), sc)
@@ -160,8 +161,8 @@ def build(params: dict | None = None, log=print) -> pl.DataFrame:
                              .over(["game_id", "team", "position"]))
                        .otherwise(pl.col("rank_chart")).cast(pl.Int64))
     out = r.select("game_id", "team", "player_id", "position", "rank", "rank_chart", "snap_est", "src")
-    out.write_parquet(OUT)
-    log(f"wrote {OUT.relative_to(ROOT)}: {out.height} rows")
+    out.write_parquet(out_path)
+    log(f"wrote {out_path.relative_to(ROOT)}: {out.height} rows")
     return out
 
 

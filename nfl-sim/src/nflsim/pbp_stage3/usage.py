@@ -33,6 +33,10 @@ from .backtest import S3_CFG
 from . import slots as SL
 
 HIST_SEASONS = list(range(2016, 2025))
+# game-time player set (eval rows, sim-to-player slots): the snap-slot table built from the roles with players
+# ruled out on the final injury report removed (default), or the Tuesday-information table (stage3/tuesday.py).
+# Fitted tables (slot classes of past touches, slot snap means) always use SL.OUT.
+ROLES = [SL.OUT]
 FIT = (2019, 2020, 2021, 2022)
 BUCKETS = ["normal", "passing", "short_goal", "red_zone"]
 CLS = ["QB1", "QB2", "RB1", "RB2", "RB3+FB", "WR1", "WR2", "WR3", "WR4+", "TE1", "TE2+", "other"]
@@ -207,7 +211,7 @@ class Data:
     def eval_rows(self, games: list[str]) -> pl.DataFrame:
         """Candidates per team-game: snap-slot players (RB/FB/WR/TE) and the starting QB (carries only)."""
         from nflsim.pbp_engine import team_ratings as TR
-        roles = pl.read_parquet(SL.OUT).filter(pl.col("game_id").is_in(games))
+        roles = pl.read_parquet(ROLES[0]).filter(pl.col("game_id").is_in(games))
         rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
         r = roles.with_columns(slot=pl.Series([rk.get((g, p), -1) for g, p in zip(roles["game_id"], roles["player_id"])]))
         r = r.filter((pl.col("slot") >= 2)).with_columns(cls=pl.col("slot").map_elements(
@@ -458,3 +462,66 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# --------------------------------------------------------------------------- engine3 input
+VARIANTS = {"plain": False, "bucketed": True}
+
+
+def settings(variant: str) -> dict:
+    """Per kind: (prior, halflife, carry, K1, K2) of the config's chosen prior for this variant."""
+    q = tomllib.loads(S3_CFG.read_text())["usage_shares"]
+    out = {}
+    for kind in KINDS:
+        name = q[kind][f"chosen_prior_{variant}"]
+        st = q[kind][name.replace(", ", "_").replace(" ", "_")]
+        out[kind] = (name.split(", ")[1].split(" ")[0], None if st["halflife_none"] else st["halflife"], st["carry"],
+                     st["K1"], st["K2"])
+    return out
+
+
+def slot_snap_means() -> np.ndarray:
+    """Mean walk-forward snap share per depth slot over 2019-22 (the on-field multiplier's denominator)."""
+    roles = pl.read_parquet(SL.OUT).filter(pl.col("game_id").str.slice(0, 4).cast(pl.Int32).is_in(list(FIT)))
+    rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
+    s = np.array([rk.get((g, p), -1) for g, p in zip(roles["game_id"], roles["player_id"])])
+    e = roles["snap_est"].to_numpy()
+    m = np.ones(len(SLOTS))
+    for k in range(2, len(SLOTS)):
+        x = e[(s == k) & np.isfinite(e)]
+        if len(x):
+            m[k] = x.mean()
+    return m
+
+
+def game_usage(games: list[str], variant: str, data: Data | None = None) -> dict:
+    """(game_id, team) -> {"car": (4, 14), "tgt": (4, 14), "onm": (14,)} for engine3 (slots by walk-forward snap
+    rank; QB1 = the actual starter; empty slots get share 0 and on-field multiplier 0)."""
+    data = data or Data(cutoffs(), log=lambda *a: None)
+    prep = Prep(data, games)
+    st = settings(variant)
+    bucketed = VARIANTS[variant]
+    S = {}
+    for kind, name in enumerate(KINDS):
+        prior, h, c, K1, K2 = st[name]
+        S[kind] = _shares(prep, h, c, K1, K2, bucketed, prior)[:, kind, :]      # (rows, 4)
+    sm = slot_snap_means()
+    ev = prep.ev
+    out = {}
+    for r, (g, t, sl, se) in enumerate(zip(ev["game_id"], ev["team"], ev["slot"], ev["snap_est"])):
+        u = out.setdefault((g, t), {"car": np.zeros((4, len(SLOTS))), "tgt": np.zeros((4, len(SLOTS))),
+                                    "onm": np.r_[1.0, 1.0, np.zeros(len(SLOTS) - 2)]})
+        u["car"][:, sl] = S[0][r]
+        if sl >= 2:
+            u["tgt"][:, sl] = S[1][r]
+            u["onm"][sl] = max(se if se is not None and np.isfinite(se) else 0.0, 0.01) / sm[sl]
+    return out
+
+
+def snap_slot_table(games: list[str]) -> pl.DataFrame:
+    """(game_id, team, player_id, slot name) by walk-forward snap rank (item 0), for matching sims to players."""
+    roles = pl.read_parquet(ROLES[0]).filter(pl.col("game_id").is_in(games))
+    rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
+    s = [rk.get((g, p), -1) for g, p in zip(roles["game_id"], roles["player_id"])]
+    return roles.select("game_id", "team", "player_id").with_columns(
+        slot=pl.Series([SLOTS[k] if k >= 0 else None for k in s])).drop_nulls("slot")

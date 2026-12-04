@@ -46,18 +46,19 @@ for st in ("team_dropbacks", "team_designed_runs", "team_plays", "team_pass_rate
     LAYER[st] = ("volume", "team")
 LAYER["team_yds_per_dropback"] = ("efficiency", "team")
 LAYER["team_pass_yds"] = ("outcome", "team")
+LAYER["team_points"] = ("outcome", "team")
 for st in ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds"):
     LAYER[f"QB1_{st}"] = ("outcome", "QB")
 LAYER["QB1_att_share"] = ("share", "QB")
 LAYER["QB1_yds_per_att"] = ("efficiency", "QB")
 for s in ("RB1", "RB2"):
-    for st in ("rush_att", "rush_yds", "targets", "rec", "rec_yds"):
+    for st in ("rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"):
         LAYER[f"{s}_{st}"] = ("outcome", "RB")
     LAYER[f"{s}_carry_share"] = ("share", "RB")
     LAYER[f"{s}_target_share"] = ("share", "RB")
     LAYER[f"{s}_yds_per_carry"] = ("efficiency", "RB")
 for s in ("WR1", "WR2", "WR3", "TE1"):
-    for st in ("targets", "rec", "rec_yds"):
+    for st in ("targets", "rec", "rec_yds", "rec_td"):
         LAYER[f"{s}_{st}"] = ("outcome", "WR/TE")
     LAYER[f"{s}_target_share"] = ("share", "WR/TE")
     LAYER[f"{s}_yds_per_target"] = ("efficiency", "WR/TE")
@@ -79,7 +80,8 @@ def sim_stats(PL: np.ndarray, TM: np.ndarray, side: int) -> dict:
     att = p[:, :, PS["pass_att"]].sum(1)
     v.update(team_dropbacks=db, team_designed_runs=dr, team_plays=db + dr, team_pass_rate=_ratio(db, db + dr),
              team_targets=tgt, team_pass_att=att, team_pass_yds=p[:, :, PS["pass_yds"]].sum(1),
-             team_yds_per_dropback=_ratio(p[:, :, PS["pass_yds"]].sum(1) - t[:, TS["sack_yds"]], db))
+             team_yds_per_dropback=_ratio(p[:, :, PS["pass_yds"]].sum(1) - t[:, TS["sack_yds"]], db),
+             team_points=t[:, TS["points"]])
     q = p[:, SL["QB1"]]
     for st in ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds"):
         v[f"QB1_{st}"] = q[:, PS[st]]
@@ -87,14 +89,14 @@ def sim_stats(PL: np.ndarray, TM: np.ndarray, side: int) -> dict:
     v["QB1_yds_per_att"] = _ratio(q[:, PS["pass_yds"]], q[:, PS["pass_att"]])
     for s in ("RB1", "RB2"):
         x = p[:, SL[s]]
-        for st in ("rush_att", "rush_yds", "targets", "rec", "rec_yds"):
+        for st in ("rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"):
             v[f"{s}_{st}"] = x[:, PS[st]]
         v[f"{s}_carry_share"] = _ratio(x[:, PS["rush_att"]], dr)
         v[f"{s}_target_share"] = _ratio(x[:, PS["targets"]], tgt)
         v[f"{s}_yds_per_carry"] = _ratio(x[:, PS["rush_yds"]], x[:, PS["rush_att"]])
     for s in ("WR1", "WR2", "WR3", "TE1"):
         x = p[:, SL[s]]
-        for st in ("targets", "rec", "rec_yds"):
+        for st in ("targets", "rec", "rec_yds", "rec_td"):
             v[f"{s}_{st}"] = x[:, PS[st]]
         v[f"{s}_target_share"] = _ratio(x[:, PS["targets"]], tgt)
         v[f"{s}_yds_per_target"] = _ratio(x[:, PS["rec_yds"]], x[:, PS["targets"]])
@@ -130,7 +132,7 @@ def _w_props(items, sims, flag):
 
 
 # --------------------------------------------------------------------------- real outcomes
-def actuals(game_ids: list[str]) -> pl.DataFrame:
+def actuals(game_ids: list[str], slots: pl.DataFrame | None = None) -> pl.DataFrame:
     """Long table (game_id, team, stat, actual, slot player snap share bucket)."""
     seasons = sorted({int(g[:4]) for g in game_ids})
     tg = TR.add_qb_flags(TR.load_team_games()).filter(pl.col("game_id").is_in(game_ids)).select(
@@ -140,25 +142,32 @@ def actuals(game_ids: list[str]) -> pl.DataFrame:
     ps = pl.concat([pl.read_parquet(D.RAW / "player_stats" / f"{s}.parquet",
                                     columns=["game_id", "player_id", "team", "attempts", "completions", "passing_yards",
                                              "passing_tds", "passing_interceptions", "carries", "rushing_yards",
-                                             "targets", "receptions", "receiving_yards", "sack_yards_lost"])
+                                             "targets", "receptions", "receiving_yards", "sack_yards_lost", "rushing_tds",
+                                             "receiving_tds"])
                     for s in seasons], how="diagonal_relaxed").filter(pl.col("game_id").is_in(game_ids)).fill_null(0)
     team = ps.group_by(["game_id", "team"]).agg(team_targets=pl.col("targets").sum(), team_pass_att=pl.col("attempts").sum(),
                                               team_pass_yds=pl.col("passing_yards").sum(), sack_yds=pl.col("sack_yards_lost").sum())   # negative: yards lost
-    slots = depth_slots(game_ids).select("game_id", "team", "player_id", "slot")
+    slots = (depth_slots(game_ids) if slots is None else slots).select("game_id", "team", "player_id", "slot")
+    slot_tbl = slots
     qb = tg.select("game_id", "team", pl.col("starter").alias("player_id"), slot=pl.lit("QB1"))
     slots = pl.concat([slots.filter(pl.col("slot") != "QB1"), qb.drop_nulls("player_id")])
-    snaps = snap_counts(seasons, game_ids)
+    snaps = snap_counts(seasons, game_ids, slot_tbl)
     a = slots.join(ps.drop("team"), on=["game_id", "player_id"], how="left").fill_null(0).join(
         snaps, on=["game_id", "player_id"], how="left")
     t = tg.join(team, on=["game_id", "team"], how="left")
     rows = []
+    sch = S.schedule(seasons, types=("REG", "WC", "DIV", "CON", "SB")).filter(pl.col("game_id").is_in(game_ids))
+    pts = {}
+    for g, h, a_, hs, as_ in zip(sch["game_id"], sch["home_team"], sch["away_team"], sch["home_score"], sch["away_score"]):
+        pts[(g, h)], pts[(g, a_)] = hs, as_
     tm = {(r["game_id"], r["team"]): r for r in t.iter_rows(named=True)}
     for (g, tt), r in tm.items():
         db, dr = r["team_dropbacks"], r["team_designed_runs"]
         tv = {"team_dropbacks": db, "team_designed_runs": dr, "team_plays": db + dr,
               "team_pass_rate": db / (db + dr) if db + dr else None, "team_targets": r["team_targets"],
               "team_pass_att": r["team_pass_att"], "team_pass_yds": r["team_pass_yds"],
-              "team_yds_per_dropback": (r["team_pass_yds"] + (r["sack_yds"] or 0)) / db if db else None}
+              "team_yds_per_dropback": (r["team_pass_yds"] + (r["sack_yds"] or 0)) / db if db else None,
+              "team_points": pts.get((g, tt))}
         rows += [(g, tt, k, v, None) for k, v in tv.items()]
     for r in a.iter_rows(named=True):
         s, key = r["slot"], (r["game_id"], r["team"])
@@ -175,13 +184,15 @@ def actuals(game_ids: list[str]) -> pl.DataFrame:
                   "att_share": r["attempts"] / T["team_pass_att"] if T["team_pass_att"] else None,
                   "yds_per_att": r["passing_yards"] / r["attempts"] if r["attempts"] else None}
         elif s.startswith("RB"):
-            st = {"rush_att": r["carries"], "rush_yds": r["rushing_yards"], "targets": r["targets"], "rec": r["receptions"],
-                  "rec_yds": r["receiving_yards"],
+            st = {"rush_att": r["carries"], "rush_yds": r["rushing_yards"], "rush_td": r["rushing_tds"],
+                  "targets": r["targets"], "rec": r["receptions"], "rec_yds": r["receiving_yards"],
+                  "rec_td": r["receiving_tds"],
                   "carry_share": r["carries"] / T["team_designed_runs"] if T["team_designed_runs"] else None,
                   "target_share": r["targets"] / T["team_targets"] if T["team_targets"] else None,
                   "yds_per_carry": r["rushing_yards"] / r["carries"] if r["carries"] else None}
         else:
             st = {"targets": r["targets"], "rec": r["receptions"], "rec_yds": r["receiving_yards"],
+                  "rec_td": r["receiving_tds"],
                   "target_share": r["targets"] / T["team_targets"] if T["team_targets"] else None,
                   "yds_per_target": r["receiving_yards"] / r["targets"] if r["targets"] else None}
         rows += [(r["game_id"], r["team"], f"{s}_{k}", v, bucket) for k, v in st.items()]
@@ -190,13 +201,13 @@ def actuals(game_ids: list[str]) -> pl.DataFrame:
         pl.col("actual").cast(pl.Float64))
 
 
-def snap_counts(seasons, game_ids) -> pl.DataFrame:
+def snap_counts(seasons, game_ids, slots: pl.DataFrame | None = None) -> pl.DataFrame:
     """(game_id, player_id, snap_share): offensive plays a player was on, over the most any teammate in the
     depth chart was on (a proxy for the team's offensive plays)."""
     part = D.load_participation(seasons).filter(pl.col("game_id").is_in(game_ids)).select("game_id", "offense_players")
     x = part.drop_nulls().with_columns(pl.col("offense_players").str.split(";")).explode("offense_players").rename(
         {"offense_players": "player_id"}).group_by(["game_id", "player_id"]).len("snaps")
-    sl = depth_slots(game_ids).select("game_id", "team", "player_id")
+    sl = (depth_slots(game_ids) if slots is None else slots).select("game_id", "team", "player_id")
     x = x.join(sl, on=["game_id", "player_id"], how="inner")
     return x.with_columns(snap_share=pl.col("snaps") / pl.col("snaps").max().over(["game_id", "team"])).select(
         "game_id", "player_id", "snap_share")
