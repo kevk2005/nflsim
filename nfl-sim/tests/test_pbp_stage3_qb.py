@@ -68,6 +68,7 @@ def test_fit_lambda_recovers_slope():
     assert abs(lam - 0.4) < 3 * se and abs(c + 0.05) < 3 * se_c
 
 
+@pytest.mark.slow
 def test_equal_split_anchor_matches_stage2():
     """rule None (equal split, and every regular-starter game) reproduces Stage 2's anchor exactly."""
     from nflsim.pbp_engine.engine import Params

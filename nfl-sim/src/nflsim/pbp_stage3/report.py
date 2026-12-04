@@ -1,6 +1,8 @@
-"""Stage 3 item 1 report from the backtest jobs: python -m nflsim.pbp_stage3.report
+"""Stage 3 item 1 report from the backtest jobs: python -m nflsim.pbp_stage3.report [--mode final] [--before DIR]
 
-Writes diagnostics/pbp_stage3_qb.md. Every table is split into the fit seasons (2019-22, in-sample) and the
+Reads diagnostics/stage3/<mode>/ and writes diagnostics/pbp_stage3_qb.md (screen mode: pbp_stage3_qb_screen.md).
+``--before DIR`` adds a before/after table for an earlier run's on_s3 (e.g. diagnostics/stage3/v1).
+Every table is split into the fit seasons (2019-22, in-sample) and the
 check seasons (2023-24, out-of-sample). Prop rows for QB-change games are the side whose starter differs from
 its regular starter; the control is both sides of regular-starter games (Stage 2 and Stage 3 are identical
 there by construction). CRPS from the sim's 1st-99th percentiles (2 x mean pinball loss); coverage = share of
@@ -13,7 +15,10 @@ the simplest rule within one paired SE of the best wins (order: equal, binary, g
 """
 from __future__ import annotations
 
+import argparse
 import datetime as dt
+import tomllib
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -30,6 +35,7 @@ SPLITS = [("on_s3", "equal split"), ("on_s3_bin", "binary (all on pass)"), ("on_
           ("on_s3_g10", "g0 = 0.10"), ("on_s3_g05", "g0 = 0.05")]
 SEL_STATS = ["pass_att", "pass_yds", "rb_carries", "pass_rate"]
 PCOLS = [f"p{p:02d}" for p in B.PCT]
+DIR = B.OUT / "final"   # set by main()
 TAU = B.PCT / 100.0
 
 
@@ -52,8 +58,8 @@ def actuals() -> pl.DataFrame:
                      value_name="actual").drop_nulls("actual")
 
 
-def load(job: str, act: pl.DataFrame) -> pl.DataFrame:
-    d = pl.read_parquet(B.OUT / f"{job}.parquet").join(act, on=["game_id", "team", "stat"], how="inner")
+def load(job: str, act: pl.DataFrame, where: Path | None = None) -> pl.DataFrame:
+    d = pl.read_parquet((where or DIR) / f"{job}.parquet").join(act, on=["game_id", "team", "stat"], how="inner")
     Qm = d.select(PCOLS).to_numpy()
     y = d["actual"].to_numpy().astype(float)[:, None]
     pin = ((y < Qm).astype(float) - TAU) * (Qm - y)          # pinball loss at each percentile
@@ -75,7 +81,7 @@ def brier_table(games: pl.DataFrame) -> list[str]:
             "on_s3": "Stage 3, anchor on (equal split)"}
     wp = {}
     for j in jobs:
-        d = pl.read_parquet(B.OUT / f"{j}.parquet", columns=["game_id", "side", "wp", "margin", "stat"]).filter(
+        d = pl.read_parquet(DIR / f"{j}.parquet", columns=["game_id", "side", "wp", "margin", "stat"]).filter(
             (pl.col("side") == 0) & (pl.col("stat") == "pass_att"))
         wp[j] = dict(zip(d["game_id"], d["wp"]))
     g = g.filter(pl.col("game_id").is_in(list(wp["off_s2"])) & pl.col("mkt").is_not_nan() & pl.col("y").is_not_null())
@@ -137,6 +143,24 @@ def split_tables(act) -> tuple[list[str], str]:
     return out + [""], chosen
 
 
+def before_after(act, before: Path) -> list[str]:
+    """Earlier run's on_s3 vs this run's, QB-change sides; paired CRPS difference with SE."""
+    out = [f"## Before vs after ({before.resolve().relative_to(ROOT.resolve()).as_posix()} vs this run), QB-change sides, anchor on", "",
+           "Bias = sim mean - actual. CRPS diff = after - before, paired by team-game (SE).", "",
+           "| stat | seasons | Stage 2 bias / CRPS | before bias / CRPS | after bias / CRPS | CRPS diff (SE) | team-games |",
+           "|---|---|---:|---:|---:|---:|---:|"]
+    D = {k: load("on_s3" if k != "s2" else "on_s2", act, w).filter(pl.col("qb_change"))
+         for k, w in (("s2", DIR), ("before", before), ("after", DIR))}
+    for st in ("pass_yds", "pass_att", "rb_carries"):
+        for lab, ss in (("2019-22", FIT), ("2023-24", CHECK)):
+            x = {k: v.filter((pl.col("stat") == st) & pl.col("season").is_in(list(ss))).sort(["game_id", "team"]) for k, v in D.items()}
+            dif = x["after"]["crps"].to_numpy() - x["before"]["crps"].to_numpy()
+            cell = lambda v: f"{v['err'].mean():+.2f} / {v['crps'].mean():.3f}"  # noqa: E731
+            out.append(f"| {st} | {lab} | {cell(x['s2'])} | {cell(x['before'])} | {cell(x['after'])} | "
+                       f"{dif.mean():+.3f} ({_se(dif):.3f}) | {len(dif)} |")
+    return out + [""]
+
+
 def prop_tables(act, chosen) -> list[str]:
     runs = [("on_s2", "Stage 2", True), (chosen, f"Stage 3, {dict(SPLITS)[chosen]}", True), ("ctl_s2", "Control: regular starters", False)]
     out = ["## Starting QB and RB props (anchor on)", "",
@@ -162,20 +186,41 @@ def prop_tables(act, chosen) -> list[str]:
     return out
 
 
-def main():
+def main(argv=None):
+    global DIR
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=list(B.MODES), default="final")
+    ap.add_argument("--before", type=Path)
+    a = ap.parse_args(argv)
+    DIR = B.OUT / a.mode
+    M = B.MODES[a.mode]
+    q = tomllib.load(open(B.S3_CFG, "rb"))
+    qr, sp = q["qb_ratings"], q["anchor_split"]
+    lc = qr.get("lam_c_fit_seasons", qr["fit_seasons"])
     act = actuals()
     _, games, _, _ = B.inputs()
-    md = [f"# Stage 3, item 1: QB-change games ({dt.date.today().isoformat()})", "",
-          "Settings fit on 2019-22 (config/pbp_stage3.toml); 2023-24 is out-of-sample. Engine and Stage 2 settings: "
-          "config/holdout/pbp_engine_2025.toml (tuned on 2019-24, so in-sample on both periods for Stage 2 and "
-          f"Stage 3 alike). {B.SIMS} sims per game; the anchor solves with {S.ANCHOR_SOLVE_SIMS}.", ""]
+    ctl = pl.read_parquet(DIR / "ctl_s2.parquet", columns=["game_id"])["game_id"].n_unique()
+    md = [f"# Stage 3, item 1: QB-change games ({dt.date.today().isoformat()}, {a.mode} run)", "",
+          f"QB ratings: {qr['candidate']} ({qr['chosen_by']}); rating settings fit on "
+          f"{qr['fit_seasons'][0]}-{qr['fit_seasons'][-1]}; lambda {qr['lam']:.3f} and c {qr['c']:+.4f} fit on "
+          f"{lc[0]}-{lc[-1]}. Anchor split: {sp['rule']} (chosen using 2019-24). **2023-24 is not a clean "
+          "out-of-sample check for lambda, c or the split**; it still is for the rating settings. Engine and "
+          "Stage 2 settings: config/holdout/pbp_engine_2025.toml (tuned on 2019-24). "
+          f"{M['sims']} sims per game; the anchor solves with {M['solve_sims']} sims, up to {M['iters']} updates. "
+          f"Control: {ctl} regular-starter games (fixed sample).", ""]
     md += brier_table(games)
-    st, chosen = split_tables(act)
-    md += st
-    md += prop_tables(act, chosen)
-    OUT.write_text("\n".join(md) + "\n")
+    if all((DIR / f"{j}.parquet").exists() for j, _ in SPLITS):
+        md += split_tables(act)[0]
+    else:
+        md += ["## Anchor shift split", "", "Settled on 2026-12-04 (equal split); the comparison of split rules is in "
+               "diagnostics/pbp_stage3_qb_v1.md (draft-group prior, lambda and c fit on 2019-22).", ""]
+    if a.before:
+        md += before_after(act, a.before)
+    md += prop_tables(act, "on_s3")
+    out = OUT if a.mode == "final" else OUT.with_name("pbp_stage3_qb_screen.md")
+    out.write_text("\n".join(md) + "\n")
     print("\n".join(md))
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

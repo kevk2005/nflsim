@@ -27,3 +27,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: long simulation backtests; skipped by default, run with -m slow"]
+addopts = "-m 'not slow'"

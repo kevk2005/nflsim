@@ -1,6 +1,6 @@
-# Stage 3, item 1: QB-change games (2026-12-04)
+# Stage 3, item 1: QB-change games (2026-12-04, final run)
 
-Settings fit on 2019-22 (config/pbp_stage3.toml); 2023-24 is out-of-sample. Engine and Stage 2 settings: config/holdout/pbp_engine_2025.toml (tuned on 2019-24, so in-sample on both periods for Stage 2 and Stage 3 alike). 500 sims per game; the anchor solves with 300.
+QB ratings: one prior + backup drop-off c (user choice 2026-12-04 (one-SE rule picked 'draft group + experience prior + c'; near-tie, fewer settings)); rating settings fit on 2019-2022; lambda 0.399 and c -0.0370 fit on 2019-2024. Anchor split: equal (chosen using 2019-24). **2023-24 is not a clean out-of-sample check for lambda, c or the split**; it still is for the rating settings. Engine and Stage 2 settings: config/holdout/pbp_engine_2025.toml (tuned on 2019-24). 500 sims per game; the anchor solves with 300 sims, up to 8 updates. Control: 400 regular-starter games (fixed sample).
 
 ## Win probability, QB-change games
 
@@ -9,38 +9,30 @@ Brier score (lower is better). Market: no-vig closing moneyline. Paired differen
 | predictor | 2019-22 (in-sample) | 2023-24 (out-of-sample) |
 |---|---:|---:|
 | Stage 2, anchor off | 0.2153 | 0.2282 |
-| Stage 3, anchor off | 0.2069 | 0.2208 |
+| Stage 3, anchor off | 0.2075 | 0.2200 |
 | Stage 2, anchor on | 0.1914 | 0.2129 |
-| Stage 3, anchor on (equal split) | 0.1899 | 0.2104 |
+| Stage 3, anchor on (equal split) | 0.1911 | 0.2112 |
 | Market | 0.1881 | 0.2128 |
-| Stage 3 - Stage 2, anchor off | -0.0084 (SE 0.0030) | -0.0074 (SE 0.0039) |
-| Stage 3 - Stage 2, anchor on | -0.0015 (SE 0.0015) | -0.0025 (SE 0.0021) |
+| Stage 3 - Stage 2, anchor off | -0.0078 (SE 0.0026) | -0.0082 (SE 0.0037) |
+| Stage 3 - Stage 2, anchor on | -0.0004 (SE 0.0014) | -0.0017 (SE 0.0019) |
 | games | 381 | 208 |
 
-## Anchor shift split, QB-change sides (anchor on, Stage 3 QB term on)
+## Anchor shift split
 
-Score: mean over pass attempts, pass yards, RB carries and pass rate of CRPS relative to the equal split (1.000 = equal split; lower is better). Selection on 2019-22 only.
+Settled on 2026-12-04 (equal split); the comparison of split rules is in diagnostics/pbp_stage3_qb_v1.md (draft-group prior, lambda and c fit on 2019-22).
 
-| split rule | score 2019-22 | diff vs best (SE) | score 2023-24 | diff vs equal 2023-24 (SE) |
-|---|---:|---:|---:|---:|
-| equal split | 1.0000 | +0.0145 (0.0073) | 0.9791 | +0.0000 (0.0000) |
-| binary (all on pass) | 0.9860 | +0.0006 (0.0029) | 0.9895 | +0.0104 (0.0111) |
-| g0 = 0.20 | 0.9930 | +0.0075 (0.0041) | 0.9753 | -0.0038 (0.0078) |
-| g0 = 0.10 | 0.9891 | +0.0036 (0.0023) | 0.9798 | +0.0007 (0.0091) |
-| g0 = 0.05 | 0.9855 | +0.0000 (0.0000) | 0.9829 | +0.0038 (0.0098) |
+## Before vs after (diagnostics/stage3/v1 vs this run), QB-change sides, anchor on
 
-Best on 2019-22: g0 = 0.05. Chosen (simplest within one SE): **binary (all on pass)**.
+Bias = sim mean - actual. CRPS diff = after - before, paired by team-game (SE).
 
-Sim mean vs actual on QB-change sides (anchor on):
-
-| run | seasons | anchor shift d | pass weight w | pass rate sim / real | QB pass yds sim / real | RB carries sim / real |
+| stat | seasons | Stage 2 bias / CRPS | before bias / CRPS | after bias / CRPS | CRPS diff (SE) | team-games |
 |---|---|---:|---:|---:|---:|---:|
-| Stage 2 | 2019-22 | -0.0322 | 0.500 | 0.615 / 0.606 | 214.2 / 213.1 | 21.2 / 21.7 |
-| Stage 2 | 2023-24 | -0.0564 | 0.500 | 0.621 / 0.613 | 209.6 / 208.6 | 20.8 / 21.4 |
-| Stage 3, equal split | 2019-22 | -0.0020 | 0.500 | 0.600 / 0.606 | 206.3 / 213.1 | 22.1 / 21.7 |
-| Stage 3, equal split | 2023-24 | -0.0250 | 0.500 | 0.606 / 0.613 | 202.2 / 208.6 | 21.7 / 21.4 |
-| Stage 3, binary (all on pass) | 2019-22 | -0.0045 | 0.799 | 0.596 / 0.606 | 205.0 / 213.1 | 22.3 / 21.7 |
-| Stage 3, binary (all on pass) | 2023-24 | -0.0278 | 0.823 | 0.595 / 0.613 | 197.1 / 208.6 | 22.3 / 21.4 |
+| pass_yds | 2019-22 | +1.05 / 43.793 | -6.84 / 43.612 | -4.93 / 43.584 | -0.028 (0.127) | 435 |
+| pass_yds | 2023-24 | +0.98 / 43.134 | -6.40 / 42.948 | -4.75 / 42.834 | -0.114 (0.165) | 240 |
+| pass_att | 2019-22 | -0.20 / 5.729 | -1.22 / 5.708 | -0.98 / 5.685 | -0.022 (0.017) | 435 |
+| pass_att | 2023-24 | +0.61 / 5.402 | -0.42 / 5.354 | -0.20 / 5.342 | -0.012 (0.020) | 240 |
+| rb_carries | 2019-22 | -0.49 / 3.738 | +0.36 / 3.647 | +0.16 / 3.655 | +0.008 (0.013) | 435 |
+| rb_carries | 2023-24 | -0.54 / 3.784 | +0.33 / 3.782 | +0.14 / 3.770 | -0.012 (0.017) | 240 |
 
 ## Starting QB and RB props (anchor on)
 
@@ -48,27 +40,27 @@ Bias = sim mean - actual; cover = share inside the sim's 10-90% range (0.80 if c
 
 ### 2019-22 (in-sample)
 
-| stat | Stage 2 bias / cover / CRPS | Stage 3, binary (all on pass) bias / cover / CRPS | Control: regular starters bias / cover / CRPS |
+| stat | Stage 2 bias / cover / CRPS | Stage 3, equal split bias / cover / CRPS | Control: regular starters bias / cover / CRPS |
 |---|---:|---:|---:|
-| pass_att | -0.20 / 0.67 / 5.729 | -1.50 / 0.67 / 5.613 | -1.85 / 0.72 / 5.128 |
-| pass_cmp | +0.14 / 0.70 / 3.945 | -0.97 / 0.71 / 3.856 | -0.87 / 0.73 / 3.594 |
-| pass_yds | +1.05 / 0.71 / 43.793 | -8.10 / 0.72 / 42.997 | -12.00 / 0.74 / 44.077 |
-| pass_td | +0.00 / 0.95 / 0.510 | -0.04 / 0.95 / 0.511 | -0.14 / 0.91 / 0.638 |
-| pass_int | -0.05 / 0.94 / 0.484 | -0.05 / 0.94 / 0.481 | +0.02 / 0.95 / 0.452 |
-| rb_carries | -0.49 / 0.76 / 3.738 | +0.56 / 0.77 / 3.638 | +0.08 / 0.79 / 3.730 |
-| pass_rate | +0.009 / 0.71 / 0.062 | -0.010 / 0.74 / 0.058 | -0.005 / 0.75 / 0.058 |
-| team-games | 435 | 435 | 1448 |
+| pass_att | -0.20 / 0.67 / 5.729 | -0.98 / 0.68 / 5.685 | -1.71 / 0.71 / 5.102 |
+| pass_cmp | +0.14 / 0.70 / 3.945 | -0.53 / 0.71 / 3.900 | -0.87 / 0.73 / 3.573 |
+| pass_yds | +1.05 / 0.71 / 43.793 | -4.93 / 0.70 / 43.584 | -12.74 / 0.72 / 44.578 |
+| pass_td | +0.00 / 0.95 / 0.510 | -0.03 / 0.95 / 0.513 | -0.12 / 0.92 / 0.640 |
+| pass_int | -0.05 / 0.94 / 0.484 | -0.05 / 0.94 / 0.484 | +0.04 / 0.96 / 0.431 |
+| rb_carries | -0.49 / 0.76 / 3.738 | +0.16 / 0.77 / 3.655 | +0.18 / 0.77 / 3.889 |
+| pass_rate | +0.009 / 0.71 / 0.062 | -0.002 / 0.72 / 0.060 | -0.006 / 0.74 / 0.061 |
+| team-games | 435 | 435 | 548 |
 
 ### 2023-24 (out-of-sample)
 
-| stat | Stage 2 bias / cover / CRPS | Stage 3, binary (all on pass) bias / cover / CRPS | Control: regular starters bias / cover / CRPS |
+| stat | Stage 2 bias / cover / CRPS | Stage 3, equal split bias / cover / CRPS | Control: regular starters bias / cover / CRPS |
 |---|---:|---:|---:|
-| pass_att | +0.61 / 0.71 / 5.402 | -1.20 / 0.71 / 5.329 | +0.52 / 0.76 / 4.707 |
-| pass_cmp | +0.52 / 0.75 / 3.552 | -0.99 / 0.75 / 3.557 | +0.27 / 0.76 / 3.386 |
-| pass_yds | +0.98 / 0.72 / 43.134 | -11.50 / 0.70 / 43.195 | -2.35 / 0.74 / 41.392 |
-| pass_td | -0.02 / 0.94 / 0.507 | -0.08 / 0.94 / 0.507 | -0.12 / 0.93 / 0.601 |
-| pass_int | +0.02 / 0.95 / 0.486 | +0.01 / 0.95 / 0.485 | +0.13 / 0.97 / 0.423 |
-| rb_carries | -0.54 / 0.78 / 3.784 | +0.92 / 0.75 / 3.872 | -0.39 / 0.81 / 3.479 |
-| pass_rate | +0.008 / 0.72 / 0.057 | -0.018 / 0.73 / 0.058 | +0.011 / 0.77 / 0.054 |
-| team-games | 240 | 240 | 724 |
+| pass_att | +0.61 / 0.71 / 5.402 | -0.20 / 0.69 / 5.342 | +0.59 / 0.74 / 4.904 |
+| pass_cmp | +0.52 / 0.75 / 3.552 | -0.17 / 0.74 / 3.496 | +0.24 / 0.75 / 3.426 |
+| pass_yds | +0.98 / 0.72 / 43.134 | -4.75 / 0.72 / 42.834 | -2.01 / 0.72 / 41.307 |
+| pass_td | -0.02 / 0.94 / 0.507 | -0.05 / 0.94 / 0.506 | -0.16 / 0.92 / 0.609 |
+| pass_int | +0.02 / 0.95 / 0.486 | +0.02 / 0.95 / 0.487 | +0.09 / 0.96 / 0.447 |
+| rb_carries | -0.54 / 0.78 / 3.784 | +0.14 / 0.78 / 3.770 | -0.34 / 0.84 / 3.419 |
+| pass_rate | +0.008 / 0.72 / 0.057 | -0.004 / 0.75 / 0.057 | +0.014 / 0.75 / 0.057 |
+| team-games | 240 | 240 | 252 |
 

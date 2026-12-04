@@ -69,3 +69,11 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - **Leading team's pace, Q4 last 2:00 (up 1-8):** next snap within 8 s 60.8% sim vs 82.2% real after end-game package 2 (d8dbb13; was 55.7% after the timeout-order fix). Defense uses a timeout it has 80% vs 91%; when it has one, snap within 8 s 70% vs 97.5%. What's left: (a) snap-to-timeout gap after a run, median 7 s sim vs 5 s real. The run duration table comes from late out-of-bounds (wide) runs, mean 6.3 s. A shorter in-bounds duration helped (+1.4 points) but added 1.6 plays per game, because the runoff fit clips negative runoffs at 0 and pace was tuned with that. Fixing it needs the clip and the pace refit together. (b) when the defense has no timeout, sim leaders still snap within 8 s 26% vs 8% (incompletions and out of bounds). (c) defenses reach the last 2:00 with 1.46 timeouts vs 1.64.
 - ~~**2025 holdout totals run high**~~ (resolved 2026-12-03/04): 2022 participation data (Stage 2 fix 1), the 2025 holdout config's empty kickoff clock table (kickoffs took 0 s, commit 9b5f265), and the 2025 league tempo slowdown (walk-forward league pace level, 4a50a43).
 - ~~**`fit.prepare_season(2026)` crashes**~~ (fixed 2026-12-04): an empty participation frame now keeps its columns. 2026 plays have no personnel or coverage data until nflverse posts the file.
+
+## Found during the Stage 3 QB checks (2026-12-04)
+
+- **Regular-starter passing yards run low in 2019-22:** the starting QB's passing yards in regular-starter games
+  (the Stage 3 control, anchor on, 2019-22) average 12.0 yards below actual (attempts -1.9, completions -0.9);
+  in 2023-24 the gap is -2.4. Stage 2 behavior, unchanged by Stage 3. Check yards per completion by season
+  (era of the fitted yardage tables vs 2019-22) and whether the anchor's equal pass/run shift pulls passing
+  volume down when the market total is high. See `diagnostics/pbp_stage3_qb_v1.md`, prop tables.
