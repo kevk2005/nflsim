@@ -1,0 +1,27 @@
+{
+ "tag": "pbp-forward-v1",
+ "frozen_at": "2026-12-04",
+ "files": {
+  "src/nflsim/pbp_engine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "src/nflsim/pbp_engine/cache.py": "0171e37d1c3e2f98419c64cd4ea58940198306534e3895f6f45ca6012bf2aa02",
+  "src/nflsim/pbp_engine/data.py": "35b96a509916a08cdcccd8f74df46791623f2185fc6d312cf0bbad51c91be555",
+  "src/nflsim/pbp_engine/engine.py": "e297414fff980187482a09b5b6b8781663b8ec7652fafd92cccbd10bb50c96ae",
+  "src/nflsim/pbp_engine/exits.py": "bbe362568bdf1804aa06fc4f33558e62d2faf85f0ca64c6d750a893bc37a46eb",
+  "src/nflsim/pbp_engine/features.py": "736fdf8c18678deb559d75c2a29f12de058b24dcdf2b3a93509bddc81253b7ba",
+  "src/nflsim/pbp_engine/fit.py": "d8da4fda92d895535f686710254f9974ae6e047481a397e68025cd41f5e339c0",
+  "src/nflsim/pbp_engine/qtable.py": "02cb4bc1785307ca3c1315716ee96dea432d900814a41cd0df36d854f3a78a0e",
+  "src/nflsim/pbp_engine/rng.py": "340a5b0f8f7b3ec9d3b51a4d80540c748b1a48ab56c3917ec3d16d4f6c0c880e",
+  "src/nflsim/pbp_engine/situational.py": "89ea76dfd28f93ce5736314930939f939c4f47e0dda4ff30b78fb53c1660aa1c",
+  "src/nflsim/pbp_engine/stage2.py": "970482adf4f1fa3c2713cfc300d3347e034555c81e2b23fc6fbf11c06c95b88b",
+  "src/nflsim/pbp_engine/store.py": "98912cec1edf6455b94376787822838ef79142217237a65c6ec6a1d59898ab39",
+  "src/nflsim/pbp_engine/team_fit.py": "3b505c6cf30989e9dac99e8ae0647b75c9634d59a7e7f7c6f216c877ee011582",
+  "src/nflsim/pbp_engine/team_ratings.py": "ba2d9e339a3a64be8d503cafda803d6b052cb3c859c13acbf89f9450e868eaa2",
+  "src/nflsim/pbp_engine/team_tendencies.py": "a2be149382a9e9d2205d0b69e91121991d68f1753a9731870b3b2b492a0c8dfc",
+  "src/nflsim/pbp_engine/team_terms.py": "7ba397498694734448c3b50eaeae3315463e6422b326b025e5006752d9da0705",
+  "src/nflsim/pbp_engine/tomlw.py": "f186abb2c17cc0542b41a85ecc9ebc7b70e7927faec0fb141a9b2e2d624fcecb",
+  "src/nflsim/pbp_engine/trace.py": "cecbe81b478dd823122db779a93a3cceb8f126b1bdda971517c98ebba7c59f74",
+  "src/nflsim/pbp_engine/usage.py": "f215d90f3a8e7e78c099ea79e1b4349d7b247d89ff04ff4489c7c63d89ea51e8",
+  "src/nflsim/pbp_engine/validate.py": "47ae785da8869e5824fef6cafe480614b7a4c4a2d6d92a0f059d16753c6b87ba",
+  "config/pbp_engine.toml": "2c5727c79c1e0c7f3579022b7a2ec5076625f480f058943b565ddc73f6159f9c"
+ }
+}

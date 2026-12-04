@@ -39,6 +39,14 @@ team's recent starter, against 0.2222 vs 0.2118 with the regular starters. The t
 passing; the new starter's own rating (and the drop-off to a backup) has to come in through player ratings.
 Item 0 (snap-based depth slots) stays the data prerequisite.
 
+**Market anchor in QB-change games (user note 2026-12-04).** The Stage 2 anchor moves a team's pass and run
+offense EPA by the same amount. That's fine for team totals, but in QB-change games it's probably wrong for
+props: the market's move is mostly about the passer, so the anchor should mostly shift the pass side, which
+changes the pass/run mix, passing yards and rushing volume. In Stage 3, the new starter's QB rating sets the
+pass/run split of the anchor shift. For example, the shift goes on the pass offense in proportion to the
+QB-rating gap vs the team's recent starters, with the rest spread equally. Check it on prop calibration
+(QB passing yards, RB carries) in QB-change games against regular games.
+
 0. **First task, before any usage ratings: rebuild depth-chart slots from snap counts for every season.**
    2023-24 slots currently come from published pregame depth charts, while 2025+ come from the snap-based
    chart. Use snap-based slots for all seasons, then refit usage, on-field and carrier weights. The overfitting
