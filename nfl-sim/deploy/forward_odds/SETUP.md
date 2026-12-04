@@ -48,17 +48,15 @@ grading when Monday night's box scores were not in nflverse by Tuesday morning.
 Needs data/raw and data/processed copied from the PC once (about 400 MB, without data/raw/odds); the cache
 is rebuilt on the first run.
 
-Results branch: predictions and grades are written to a worktree of the `forward-results` branch
-(`FORWARD_OUT` in .env) and, with `FORWARD_GIT_PUSH=1`, committed and pushed there, never to any other
-branch (the code checks the worktree's branch and pushes an explicit `HEAD:refs/heads/forward-results`).
-The push uses a deploy key with write access (`~/.ssh/nflsim_results`) through the remote `results`:
+Results repo: predictions and grades are written to `~/forward_results` (`FORWARD_OUT` in .env), a clone
+of the private repo kevk2005/nflsim-forward-results on branch `forward-results`. With `FORWARD_GIT_PUSH=1`
+the job commits there and pushes `HEAD:refs/heads/forward-results` (after checking the branch). The deploy
+key (`~/.ssh/nflsim_results`, write access) is added to that repo only: a write deploy key counts as a
+repository admin on GitHub and bypasses rulesets, so it must not be on kevk2005/nflsim (tested 2026-12-04).
 
-    ssh-keygen -t ed25519 -N "" -C "nflsim VPS forward-results" -f ~/.ssh/nflsim_results
-    # add ~/.ssh/nflsim_results.pub on GitHub: repo -> Settings -> Deploy keys, "Allow write access"
-    cd ~/nflsim && git remote add results git@github.com:kevk2005/nflsim.git
+    ssh-keygen -t ed25519 -N "" -C "nflsim VPS nflsim-forward-results" -f ~/.ssh/nflsim_results
+    # add ~/.ssh/nflsim_results.pub: nflsim-forward-results -> Settings -> Deploy keys, "Allow write access"
+    mkdir -p ~/forward_results && cd ~/forward_results && git init -b forward-results
     git config core.sshCommand "ssh -i ~/.ssh/nflsim_results -o IdentitiesOnly=yes"
-    git fetch origin forward-results && git worktree add ~/forward_results forward-results
-    # .env: FORWARD_OUT=/home/kevin/forward_results/nfl-sim/forward_test   FORWARD_GIT_PUSH=1
-
-A write deploy key can push to any branch, so a ruleset on GitHub restricts updates on every branch
-except `forward-results` (repository admins bypass).
+    git remote add results git@github.com:kevk2005/nflsim-forward-results.git
+    # .env: FORWARD_OUT=/home/kevin/forward_results   FORWARD_GIT_PUSH=1

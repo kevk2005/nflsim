@@ -11,7 +11,8 @@ Steps: (1) skip and alert if less than MIN_FREE_GB of RAM is available; (2) data
 post a short results summary; (6) Discord: the week, games, missing lines and the SHA-256 of each saved
 file (a timestamped record of the predictions before kickoff); (7) if FORWARD_GIT_PUSH=1, commit the
 season folder and push it to the forward-results branch only (RESULTS_BRANCH; never any other ref).
-FORWARD_OUT (.env) puts predictions and grades in the forward-results worktree instead of this clone.
+FORWARD_OUT (.env) puts predictions and grades in ~/forward_results, a clone of the separate private repo
+kevk2005/nflsim-forward-results (its deploy key has no access to kevk2005/nflsim).
 --grade-only (Wednesday retry): steps 5 and 7 only. Failures alert on Discord and ping
 WEEKLY_HEALTHCHECK_URL/fail if it is set.
 """
