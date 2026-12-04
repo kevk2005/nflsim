@@ -2,133 +2,153 @@
 
 20,000 simulated games of two league-average teams (seed 2026) vs 816 real regular-season games (2023-2025). Config fit 2026-12-03 on seasons [2023, 2024, 2025].
 
-Run time: 33.6 s for 20,000 games (16.8 s per 10,000).
+Run time: 33.2 s for 20,000 games (16.6 s per 10,000).
 
 *Real game-level spread includes real team-strength differences; Stage 1 teams are identical, so smaller SDs are expected.
 
 
 ### Scoring
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Points per team | 22.6 | 23 | +2.0% | yes |
-| SD of game total* | 13.6 | 12.7 | -6.6% | n/a |
-| SD of margin* | 14.3 | 13.7 | -4.3% | n/a |
-| Overtime rate | 5.3% | 4.6% | -11.9% | yes |
-| Tie rate | 0.1% | 0.5% | +275.4% | n/a |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Points per team | 22.6 | 23 | +2.0% | ±4% | yes |
+| SD of game total* | 13.6 | 12.7 | -6.6% | info | n/a |
+| SD of margin* | 14.3 | 13.7 | -4.3% | info | n/a |
+| Overtime rate | 5.3% | 4.6% | -11.9% | ±35% | yes |
+| Tie rate | 0.1% | 0.5% | +275.4% | info | n/a |
+
+*Why these tolerances:* Points feed totals and spreads directly, and the real 3-season mean is known to about 1%, so 4%. Overtime happens in ~40 of 816 real games (standard error ~15%), so 35%. SDs and ties are info only: both Stage 1 teams are identical, so they can't match real games that include strength gaps.
 
 ### Volume and pace
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Offensive plays per team | 62.2 | 62.7 | +0.9% | yes |
-| Dropbacks per team | 37.1 | 37.6 | +1.3% | yes |
-| Pass attempts per team | 32.8 | 33.2 | +1.1% | yes |
-| Rush attempts per team | 26.1 | 26.2 | +0.4% | yes |
-| Dropback share of plays | 60.6% | 60.9% | +0.5% | yes |
-| Drives per team | 10.8 | 11.1 | +2.3% | yes |
-| First downs per team | 19.4 | 19.9 | +2.3% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Offensive plays per team | 62.2 | 62.7 | +0.9% | ±3% | yes |
+| Dropbacks per team | 37.1 | 37.6 | +1.3% | ±4% | yes |
+| Pass attempts per team | 32.8 | 33.2 | +1.1% | ±4% | yes |
+| Rush attempts per team | 26.1 | 26.2 | +0.4% | ±4% | yes |
+| Dropback share of plays | 60.6% | 60.9% | +0.5% | ±3% | yes |
+| Drives per team | 10.8 | 11.1 | +2.3% | ±3% | yes |
+| First downs per team | 19.4 | 19.9 | +2.3% | ±4% | yes |
+
+*Why these tolerances:* Averages over ~100k real plays (standard error under 1%) that drive volume props, so 3-4%.
 
 ### Passing
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Completion % | 64.7% | 65.6% | +1.4% | yes |
-| Yards per attempt | 7.06 | 7.15 | +1.3% | yes |
-| Average depth of target | 7.79 | 7.85 | +0.8% | yes |
-| Passing yards per team | 232 | 237 | +2.5% | yes |
-| Sack rate (per dropback) | 6.6% | 6.6% | -0.2% | yes |
-| Scramble rate (per dropback) | 5.3% | 5.5% | +3.8% | yes |
-| INT rate (per attempt) | 2.2% | 2.3% | +4.4% | yes |
-| Completions of 20+ (per attempt) | 8.9% | 9.3% | +3.5% | yes |
-| Completions of 40+ (per attempt) | 1.4% | 1.3% | -5.0% | yes |
-| Pressure rate | 30.0% | 31.2% | +3.7% | yes |
-| Blitz rate (FTN, 1+ blitzer) | 28.4% | 29.6% | +4.2% | yes |
-| Screen share of dropbacks | 8.9% | 9.5% | +6.1% | yes |
-| Play-action share (not screen/RPO) | 19.0% | 19.3% | +1.8% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Completion % | 64.7% | 65.6% | +1.4% | ±2% | yes |
+| Yards per attempt | 7.06 | 7.15 | +1.3% | ±3% | yes |
+| Average depth of target | 7.79 | 7.85 | +0.8% | ±5% | yes |
+| Passing yards per team | 232 | 237 | +2.5% | ±4% | yes |
+| Sack rate (per dropback) | 6.6% | 6.6% | -0.2% | ±6% | yes |
+| Scramble rate (per dropback) | 5.3% | 5.5% | +3.8% | ±8% | yes |
+| INT rate (per attempt) | 2.2% | 2.3% | +4.4% | ±8% | yes |
+| Completions of 20+ (per attempt) | 8.9% | 9.3% | +3.5% | ±6% | yes |
+| Completions of 40+ (per attempt) | 1.4% | 1.3% | -5.0% | ±12% | yes |
+| Pressure rate | 30.0% | 31.2% | +3.7% | ±5% | yes |
+| Blitz rate (FTN, 1+ blitzer) | 28.4% | 29.6% | +4.2% | ±5% | yes |
+| Screen share of dropbacks | 8.9% | 9.5% | +6.1% | ±10% | yes |
+| Play-action share (not screen/RPO) | 19.0% | 19.3% | +1.8% | ±8% | yes |
+
+*Why these tolerances:* Completion %, yards per attempt and passing yards: huge samples and core props, 2-4%. Sacks, pressure, blitz: 5-6%. INTs (~1,200 real) and scrambles: 8%. 20+ completions 6%; 40+ (~750 real) 12%. Screens and play action are charted by FTN with their own definitions, so 8-10%.
 
 ### Rushing
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Yards per carry | 4.49 | 4.51 | +0.5% | yes |
-| Rushing yards per team | 117 | 118 | +0.9% | yes |
-| Runs of 10+ | 11.5% | 11.6% | +1.2% | yes |
-| Runs of 20+ | 2.4% | 2.4% | +0.1% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Yards per carry | 4.49 | 4.51 | +0.5% | ±3% | yes |
+| Rushing yards per team | 117 | 118 | +0.9% | ±4% | yes |
+| Runs of 10+ | 11.5% | 11.6% | +1.2% | ±6% | yes |
+| Runs of 20+ | 2.4% | 2.4% | +0.1% | ±12% | yes |
+
+*Why these tolerances:* Per-carry averages over ~40k carries: 3-4%. 10+ runs 6%; 20+ runs (~1,000 real) 12%.
 
 ### Turnovers
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| INTs per team | 0.733 | 0.775 | +5.6% | yes |
-| Fumbles per play | 0.0154 | 0.0154 | -0.3% | yes |
-| Fumbles lost per team | 0.444 | 0.433 | -2.5% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| INTs per team | 0.733 | 0.775 | +5.6% | ±8% | yes |
+| Fumbles per play | 0.0154 | 0.0154 | -0.3% | ±10% | yes |
+| Fumbles lost per team | 0.444 | 0.433 | -2.5% | ±10% | yes |
+
+*Why these tolerances:* ~1,200 INTs and ~700 lost fumbles in the real data (standard error 3-4%), so 8-10%.
 
 ### Downs and decisions
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| 3rd-down conversion | 39.6% | 38.0% | -4.0% | **no** |
-| 4th-down go rate | 21.1% | 21.1% | -0.1% | yes |
-| 4th-down decisions per team | 7.45 | 7.17 | -3.7% | yes |
-| Punts per team | 3.82 | 3.8 | -0.6% | yes |
-| FG attempts per team | 2 | 2.08 | +4.1% | yes |
-| FG % | 85.2% | 85.6% | +0.5% | yes |
-| XP % | 95.5% | 95.4% | -0.1% | yes |
-| Two-point tries per game | 0.478 | 0.442 | -7.5% | yes |
-| Two-point success | 47.2% | 47.0% | -0.4% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| 3rd-down conversion | 39.6% | 38.0% | -4.0% | ±4% | **no** |
+| 4th-down go rate | 21.1% | 21.1% | -0.1% | ±8% | yes |
+| 4th-down decisions per team | 7.45 | 7.17 | -3.7% | ±6% | yes |
+| Punts per team | 3.82 | 3.8 | -0.6% | ±6% | yes |
+| FG attempts per team | 2 | 2.08 | +4.1% | ±6% | yes |
+| FG % | 85.2% | 85.6% | +0.5% | ±2% | yes |
+| XP % | 95.5% | 95.4% | -0.1% | ±2% | yes |
+| Two-point tries per game | 0.478 | 0.442 | -7.5% | ±15% | yes |
+| Two-point success | 47.2% | 47.0% | -0.4% | ±10% | yes |
+
+*Why these tolerances:* 3rd-down conversion (~20k attempts) drives drive length, so 4%. FG% and XP% 2% (big samples, every kicker average here). 4th-down go rate 8%, decisions and punts 6%. Two-point tries (~390 real) 10-15%.
 
 ### Drive outcomes (share of drives)
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| TD | 22.0% | 21.8% | -1.1% | yes |
-| FG | 15.7% | 16.1% | +2.3% | yes |
-| Punt | 35.1% | 34.3% | -2.2% | yes |
-| Turnover | 10.0% | 10.1% | +0.8% | yes |
-| Downs | 5.8% | 6.0% | +4.5% | yes |
-| End of half | 7.4% | 7.9% | +7.2% | yes |
-| Missed FG | 2.7% | 2.7% | +0.0% | yes |
-| Safety | 0.2% | 0.3% | +16.4% | yes |
-| Opp TD | 1.1% | 0.8% | -23.6% | yes |
-| Average drive start (own yard line) | 29.9 | 30.9 | +3.4% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| TD | 22.0% | 21.8% | -1.1% | ±5% | yes |
+| FG | 15.7% | 16.1% | +2.3% | ±7% | yes |
+| Punt | 35.1% | 34.3% | -2.2% | ±5% | yes |
+| Turnover | 10.0% | 10.1% | +0.8% | ±10% | yes |
+| Downs | 5.8% | 6.0% | +4.5% | ±15% | yes |
+| End of half | 7.4% | 7.9% | +7.2% | ±20% | yes |
+| Missed FG | 2.7% | 2.7% | +0.0% | ±20% | yes |
+| Safety | 0.2% | 0.3% | +16.4% | ±50% | yes |
+| Opp TD | 1.1% | 0.8% | -23.6% | ±40% | yes |
+| Average drive start (own yard line) | 29.9 | 30.9 | +3.4% | ±4% | yes |
+
+*Why these tolerances:* Tolerance widens as the outcome gets rarer: TD and punt 5%, FG 7%, turnover 10%, downs 15%, end of half and missed FG 20%, opponent TD 40%, safety 50% (~45 real safeties).
 
 ### Penalties
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Accepted scrimmage penalties per team | 5.25 | 5.11 | -2.8% | yes |
-| Penalty yards per team | 43 | 39.7 | -7.6% | yes |
-| Pre-snap penalties per team | 2.18 | 2.2 | +0.7% | yes |
-| DPI per team | 0.524 | 0.496 | -5.4% | yes |
-| DPI yards per team | 8.03 | 6.9 | -14.0% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Accepted scrimmage penalties per team | 5.25 | 5.11 | -2.8% | ±10% | yes |
+| Penalty yards per team | 43 | 39.7 | -7.6% | ±12% | yes |
+| Pre-snap penalties per team | 2.18 | 2.2 | +0.7% | ±10% | yes |
+| DPI per team | 0.524 | 0.496 | -5.4% | ±15% | yes |
+| DPI yards per team | 8.03 | 6.9 | -14.0% | ±20% | yes |
+
+*Why these tolerances:* Penalty counts depend on how nflverse records declined, offsetting and multiple flags (Stage 1 allows one per play), so 10-20%.
 
 ### Clock and game management
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Timeouts per team (all; info) | 3.69 | 3.27 | -11.2% | n/a |
-| Timeouts per team that precede another snap | 3.43 | 3.27 | -4.5% | yes |
-| Kneels per team | 0.776 | 0.821 | +5.8% | yes |
-| Spikes per team | 0.133 | 0.0789 | -40.7% | **no** |
-| Snaps in last 2 min of Q2/Q4 per team | 8.08 | 8.88 | +9.8% | yes |
-| Snaps in last 2 min of Q2 per team | 4.7 | 5.03 | +7.0% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Timeouts per team (all; info) | 3.69 | 3.27 | -11.2% | info | n/a |
+| Timeouts per team that precede another snap | 3.43 | 3.27 | -4.5% | ±15% | yes |
+| Kneels per team | 0.776 | 0.821 | +5.8% | ±25% | yes |
+| Spikes per team | 0.133 | 0.0789 | -40.7% | ±35% | **no** |
+| Snaps in last 2 min of Q2/Q4 per team | 8.08 | 8.88 | +9.8% | ±10% | yes |
+| Snaps in last 2 min of Q2 per team | 4.7 | 5.03 | +7.0% | ±12% | yes |
+
+*Why these tolerances:* Timeouts, kneels and spikes are small counts with clock-log noise in nflverse: 15% / 25% / 35%. Late-half snap counts 10-12%.
 
 ### Rare flows
 
-| Check | Real (2023-25) | Simulated | Diff | OK |
-|---|---:|---:|---:|:--:|
-| Strip sacks (fumbles per sack) | 11.9% | 12.4% | +4.2% | yes |
-| Pick-six per INT | 0.0852 | 0.0807 | -5.3% | yes |
-| Pick-sixes per game | 0.125 | 0.125 | -0.0% | yes |
-| Safeties per game | 0.0539 | 0.0649 | +20.4% | yes |
-| Fumble-return TDs per game | 0.0625 | 0.0609 | -2.6% | yes |
-| Punt-return TDs per game | 0.0368 | 0.035 | -4.9% | yes |
-| Punt block rate | 0.4% | 0.4% | +0.3% | yes |
-| FG block rate | 1.8% | 1.8% | +3.8% | yes |
-| Kickoff touchback rate (2025+ rules) | 19.2% | 18.1% | -5.3% | yes |
-| Kickoff-return TDs per game (2025+) | 0.0222 | 0.0214 | -3.5% | yes |
-| Onside kicks per game | 0.188 | 0.185 | -2.0% | yes |
+| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
+|---|---:|---:|---:|---:|:--:|
+| Strip sacks (fumbles per sack) | 11.9% | 12.4% | +4.2% | ±15% | yes |
+| Pick-six per INT | 0.0852 | 0.0807 | -5.3% | ±30% | yes |
+| Pick-sixes per game | 0.125 | 0.125 | -0.0% | ±30% | yes |
+| Safeties per game | 0.0539 | 0.0649 | +20.4% | ±35% | yes |
+| Fumble-return TDs per game | 0.0625 | 0.0609 | -2.6% | ±40% | yes |
+| Punt-return TDs per game | 0.0368 | 0.035 | -4.9% | ±40% | yes |
+| Punt block rate | 0.4% | 0.4% | +0.3% | ±40% | yes |
+| FG block rate | 1.8% | 1.8% | +3.8% | ±30% | yes |
+| Kickoff touchback rate (2025+ rules) | 19.2% | 18.1% | -5.3% | ±10% | yes |
+| Kickoff-return TDs per game (2025+) | 0.0222 | 0.0214 | -3.5% | ±50% | yes |
+| Onside kicks per game | 0.188 | 0.185 | -2.0% | ±40% | yes |
+
+*Why these tolerances:* 30-100 real events each (standard error 10-18%), so 15-50%. Kickoff checks use 2025 games only (new kickoff rules).
 
 ### Pass rate by down and distance (real / simulated)
 

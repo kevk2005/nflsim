@@ -1,0 +1,2256 @@
+# Play-by-play engine trace (Stage 1: realistic average football)
+# sim seed 17667403683197114226  (replay: python -m nflsim.pbp_engine.trace --sim-seed 17667403683197114226)
+# config fit 2026-12-03 on seasons [2023, 2024, 2025] (data before 2026-12-03, 816 games)
+# ratings loaded: none. Every player and team is league average (all rating adjustments = 0).
+# HOME = team 0, AWAY = team 1. 'opp N' / 'own N' = the opponent's / the offense's N-yard line.
+# Each decision line: name: probabilities  draw=u -> result   (result = first option whose
+#   cumulative probability exceeds the draw)
+
+[KICKOFF] Q1 15:00 HOME ball -- at own 25 | score H0-A0 (off +0) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.4203 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.7308 -> receiving ball start at own 22
+  => kickoff, returned to own 22
+    timeout_offense: no=0.993 TO=0.007 draw=0.0701 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.4383 -> no
+[SNAP] Q1 14:53 HOME ball 1&10 at own 22 | score H0-A0 (off +0) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5781 -> no
+    spike: no=1.000 spike=0.000 draw=0.9544 -> no
+    call_pass: run=0.540 pass=0.460 draw=0.0478 -> PASS
+    personnel: 11=0.461 12=0.337 21=0.123 13=0.051 22=0.011 10/01=0.008 heavy=0.009 draw=0.7906 -> 12
+    pass_type: std=0.375 play_action=0.521 screen=0.088 rpo=0.016 draw=0.8897 -> play_action
+    def_call: P(blitz)=0.256 P(man)=0.270 P(1-high)=0.400 draw=0.7664 -> no blitz, zone, 2-high (draws 0.766/0.949/0.498)
+    pressure: clean=0.723 pressure=0.277 draw=0.9309 -> clean
+    dropback: throw=0.926 sack=0.000 scramble=0.059 throwaway=0.015 draw=0.9544 -> scramble
+    scramble_yards: draw=0.0295 -> 1
+  => QB scrambles for 1
+    timeout_offense: no=0.992 TO=0.008 draw=0.7897 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9957 -> no
+    runoff_secs: draw=0.4033 -> 31.5 tempo Q1-Q3 (not Q2 last 2:00), tied
+[SNAP] Q1 14:12 HOME ball 2&9 at own 23 | score H0-A0 (off +0) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3821 -> no
+    spike: no=1.000 spike=0.000 draw=0.1007 -> no
+    call_pass: run=0.303 pass=0.697 draw=0.0364 -> PASS
+    personnel: 11=0.580 12=0.271 21=0.090 13=0.032 22=0.006 10/01=0.012 heavy=0.009 draw=0.5806 -> 12
+    pass_type: std=0.603 play_action=0.291 screen=0.096 rpo=0.010 draw=0.1157 -> std
+    def_call: P(blitz)=0.297 P(man)=0.284 P(1-high)=0.348 draw=0.8964 -> no blitz, zone, 2-high (draws 0.896/0.576/0.833)
+    pressure: clean=0.797 pressure=0.203 draw=0.0483 -> PRESSURE
+    dropback: throw=0.606 sack=0.242 scramble=0.078 throwaway=0.074 draw=0.4083 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.167 RB3=0.000 FB=0.000 WR1=0.291 WR2=0.248 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.154 TE3=0.139 draw=0.3211 -> WR1
+    air_yards: draw=0.0360 -> 0
+    throw_result: complete=0.750 incomplete=0.241 int=0.008 draw=0.3639 -> COMPLETE
+    yac: draw=0.4170 -> 5
+    penalty: draw=0.0008 -> def holding +5
+  => pass complete to WR1 (0 air + 5 YAC) | PENALTY def holding 5 (play nullified)
+    timeout_offense: no=0.988 TO=0.012 draw=0.2530 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.5532 -> no
+[SNAP] Q1 13:41 HOME ball 1&10 at own 28 | score H0-A0 (off +0) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.3623 -> no
+    spike: no=1.000 spike=0.000 draw=0.4920 -> no
+    call_pass: run=0.521 pass=0.479 draw=0.9781 -> RUN
+    personnel: 11=0.399 12=0.356 21=0.149 13=0.061 22=0.021 10/01=0.004 heavy=0.009 draw=0.3524 -> 11
+    run_type: rb=0.925 qb_designed=0.024 qb_sneak=0.001 wr_te=0.051 draw=0.4151 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.3570 -> RB1
+    run_yards: draw=0.4190 -> 3 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.7238 -> no
+  => RB1 rb run for 3
+    timeout_offense: no=0.992 TO=0.008 draw=0.8503 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7798 -> no
+    runoff_secs: draw=0.1856 -> 27.5 tempo Q1-Q3 (not Q2 last 2:00), tied
+[SNAP] Q1 13:06 HOME ball 2&7 at own 31 | score H0-A0 (off +0) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.6763 -> no
+    spike: no=1.000 spike=0.000 draw=0.6801 -> no
+    call_pass: run=0.357 pass=0.643 draw=0.5250 -> PASS
+    personnel: 11=0.545 12=0.291 21=0.100 13=0.037 22=0.008 10/01=0.010 heavy=0.009 draw=0.5732 -> 12
+    pass_type: std=0.533 play_action=0.368 screen=0.087 rpo=0.012 draw=0.2680 -> std
+    def_call: P(blitz)=0.337 P(man)=0.500 P(1-high)=0.927 draw=0.2421 -> BLITZ, man, 1-high (draws 0.242/0.428/0.146)
+    pressure: clean=0.690 pressure=0.310 draw=0.3201 -> clean
+    dropback: throw=0.961 sack=0.000 scramble=0.028 throwaway=0.010 draw=0.9649 -> scramble
+    scramble_yards: draw=0.7865 -> 11
+  => QB scrambles for 11
+    timeout_offense: no=0.992 TO=0.008 draw=0.4011 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9066 -> no
+    runoff_secs: draw=0.8213 -> 36.5 tempo Q1-Q3 (not Q2 last 2:00), tied
+[SNAP] Q1 12:25 HOME ball 1&10 at own 42 | score H0-A0 (off +0) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.4147 -> no
+    spike: no=1.000 spike=0.000 draw=0.9171 -> no
+    call_pass: run=0.504 pass=0.496 draw=0.4138 -> PASS
+    personnel: 11=0.485 12=0.319 21=0.120 13=0.046 22=0.011 10/01=0.009 heavy=0.009 draw=0.3491 -> 11
+    pass_type: std=0.498 play_action=0.339 screen=0.138 rpo=0.025 draw=0.9175 -> screen
+    def_call: P(blitz)=0.264 P(man)=0.513 P(1-high)=0.619 draw=0.2614 -> BLITZ, zone, 1-high (draws 0.261/0.843/0.407)
+    pressure: clean=0.819 pressure=0.181 draw=0.9232 -> clean
+    dropback: throw=0.990 sack=0.000 scramble=0.000 throwaway=0.009 draw=0.9581 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.347 FB=0.000 WR1=0.000 WR2=0.179 WR3=0.164 WR4=0.000 WR5=0.149 TE1=0.161 TE2=0.000 TE3=0.000 draw=0.4161 -> WR2
+    air_yards: draw=0.0996 -> -5
+    throw_result: complete=0.901 incomplete=0.092 int=0.007 draw=0.7305 -> COMPLETE
+    yac: draw=0.0493 -> 0
+  => pass complete to WR2 (-5 air + 0 YAC)
+    timeout_offense: no=0.992 TO=0.008 draw=0.9488 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.4875 -> no
+    runoff_secs: draw=0.2823 -> 30.3 tempo Q1-Q3 (not Q2 last 2:00), tied
+[SNAP] Q1 11:48 HOME ball 2&15 at own 37 | score H0-A0 (off +0) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.4273 -> no
+    spike: no=1.000 spike=0.000 draw=0.3012 -> no
+    call_pass: run=0.180 pass=0.820 draw=0.9642 -> RUN
+    personnel: 11=0.672 12=0.208 21=0.075 13=0.019 22=0.006 10/01=0.010 heavy=0.009 draw=0.1121 -> 11
+    run_type: rb=0.917 qb_designed=0.052 qb_sneak=0.001 wr_te=0.030 draw=0.3399 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=1.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.7536 -> RB3
+    run_yards: draw=0.2853 -> 2 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.3197 -> no
+  => RB3 rb run for 2
+    timeout_offense: no=0.992 TO=0.008 draw=0.8359 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.8392 -> no
+    runoff_secs: draw=0.6693 -> 34.5 tempo Q1-Q3 (not Q2 last 2:00), tied
+[SNAP] Q1 11:07 HOME ball 3&13 at own 39 | score H0-A0 (off +0) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7635 -> no
+    spike: no=1.000 spike=0.000 draw=0.9857 -> no
+    call_pass: run=0.062 pass=0.938 draw=0.4960 -> PASS
+    personnel: 11=0.862 12=0.076 21=0.011 13=0.002 22=0.002 10/01=0.026 heavy=0.020 draw=0.2180 -> 11
+    pass_type: std=0.875 play_action=0.007 screen=0.117 rpo=0.001 draw=0.0021 -> std
+    def_call: P(blitz)=0.278 P(man)=0.446 P(1-high)=0.898 draw=0.2609 -> BLITZ, man, 1-high (draws 0.261/0.339/0.739)
+    pressure: clean=0.542 pressure=0.458 draw=0.4707 -> clean
+    dropback: throw=0.950 sack=0.000 scramble=0.040 throwaway=0.009 draw=0.4501 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.123 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.261 WR2=0.246 WR3=0.000 WR4=0.177 WR5=0.000 TE1=0.193 TE2=0.000 TE3=0.000 draw=0.7421 -> WR4
+    air_yards: draw=0.9136 -> 36
+    throw_result: complete=0.358 incomplete=0.603 int=0.039 draw=0.5950 -> incomplete
+    penalty: draw=0.2073 -> DPI +6
+  => pass incomplete to WR4 (36 air) | PENALTY DPI 6 (play nullified)
+    timeout_offense: no=0.988 TO=0.012 draw=0.2994 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.9657 -> no
+[SNAP] Q1 11:03 HOME ball 1&10 at own 45 | score H0-A0 (off +0) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2072 -> no
+    spike: no=1.000 spike=0.000 draw=0.5945 -> no
+    call_pass: run=0.503 pass=0.497 draw=0.9371 -> RUN
+    personnel: 11=0.417 12=0.342 21=0.146 13=0.059 22=0.022 10/01=0.005 heavy=0.009 draw=0.2317 -> 11
+    run_type: rb=0.911 qb_designed=0.028 qb_sneak=0.001 wr_te=0.060 draw=0.7575 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.1794 -> RB1
+    run_yards: draw=0.1616 -> 1 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.6021 -> no
+  => RB1 rb run for 1
+    timeout_offense: no=0.992 TO=0.008 draw=0.6014 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9835 -> no
+    runoff_secs: draw=0.8346 -> 36.5 tempo Q1-Q3 (not Q2 last 2:00), tied
+[SNAP] Q1 10:20 HOME ball 2&9 at own 46 | score H0-A0 (off +0) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.1119 -> no
+    spike: no=1.000 spike=0.000 draw=0.6311 -> no
+    call_pass: run=0.276 pass=0.724 draw=0.8984 -> RUN
+    personnel: 11=0.539 12=0.284 21=0.111 13=0.038 22=0.012 10/01=0.007 heavy=0.009 draw=0.3300 -> 11
+    run_type: rb=0.896 qb_designed=0.045 qb_sneak=0.000 wr_te=0.059 draw=0.9754 -> wr_te
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.294 WR2=0.000 WR3=0.286 WR4=0.382 WR5=0.000 TE1=0.000 TE2=0.038 TE3=0.000 draw=0.6472 -> WR4
+    run_yards: draw=0.9968 -> 86 table run[wr_te,z5,s0]
+    fumble: no=0.985 fumble=0.015 draw=0.8419 -> no
+  => WR4 wr te run for 86 | TOUCHDOWN
+[TRY] Q1 10:13 HOME ball -- at own 46 | score H6-A0 (off +6) | TO H3 A3 | clock stopped
+    go_for_two: kick=0.997 go2=0.003 draw=0.8405 -> kick
+    xp: miss=0.045 make=0.955 draw=0.6669 -> good
+  => extra point good
+[KICKOFF] Q1 10:13 HOME ball -- at own 46 | score H7-A0 (off +7) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.1163 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.4360 -> receiving ball start at own 34
+  => kickoff, returned to own 34
+    timeout_offense: no=0.993 TO=0.007 draw=0.8608 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.8471 -> no
+[SNAP] Q1 10:06 AWAY ball 1&10 at own 34 | score H7-A0 (off -7) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.9089 -> no
+    spike: no=1.000 spike=0.000 draw=0.2141 -> no
+    call_pass: run=0.492 pass=0.508 draw=0.9941 -> RUN
+    personnel: 11=0.435 12=0.354 21=0.117 13=0.063 22=0.021 10/01=0.005 heavy=0.007 draw=0.9629 -> 13
+    run_type: rb=0.956 qb_designed=0.015 qb_sneak=0.001 wr_te=0.028 draw=0.1053 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.6769 -> RB1
+    run_yards: draw=0.9710 -> 18 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.8663 -> no
+  => RB1 rb run for 18
+    timeout_offense: no=0.993 TO=0.007 draw=0.2735 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.6218 -> no
+    runoff_secs: draw=0.6489 -> 34.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 09:26 AWAY ball 1&10 at opp 48 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9152 -> no
+    spike: no=1.000 spike=0.000 draw=0.6895 -> no
+    call_pass: run=0.498 pass=0.502 draw=0.6393 -> RUN
+    personnel: 11=0.441 12=0.343 21=0.117 13=0.064 22=0.022 10/01=0.005 heavy=0.007 draw=0.6794 -> 12
+    run_type: rb=0.936 qb_designed=0.024 qb_sneak=0.001 wr_te=0.039 draw=0.0587 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.6505 -> RB1
+    run_yards: draw=0.7408 -> 6 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.5274 -> no
+  => RB1 rb run for 6
+    timeout_offense: no=0.993 TO=0.007 draw=0.6116 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.0549 -> no
+    runoff_secs: draw=0.2486 -> 28.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 08:52 AWAY ball 2&4 at opp 42 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3204 -> no
+    spike: no=1.000 spike=0.000 draw=0.1223 -> no
+    call_pass: run=0.567 pass=0.433 draw=0.8486 -> RUN
+    personnel: 11=0.460 12=0.329 21=0.109 13=0.064 22=0.025 10/01=0.006 heavy=0.008 draw=0.6653 -> 12
+    run_type: rb=0.948 qb_designed=0.021 qb_sneak=0.000 wr_te=0.031 draw=0.9486 -> qb_designed
+    run_yards: draw=0.8014 -> 9 table run[qb_designed,z4,s0]
+    fumble: no=0.978 fumble=0.022 draw=0.8042 -> no
+  => QB1 qb designed run for 9 (out of bounds)
+    timeout_offense: no=0.993 TO=0.007 draw=0.9173 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9062 -> no
+    runoff_secs: draw=0.9820 -> 39.3 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 08:07 AWAY ball 1&10 at opp 33 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.4315 -> no
+    spike: no=1.000 spike=0.000 draw=0.0789 -> no
+    call_pass: run=0.546 pass=0.454 draw=0.6326 -> RUN
+    personnel: 11=0.434 12=0.334 21=0.117 13=0.074 22=0.026 10/01=0.006 heavy=0.007 draw=0.7433 -> 12
+    run_type: rb=0.928 qb_designed=0.028 qb_sneak=0.001 wr_te=0.043 draw=0.9334 -> qb_designed
+    run_yards: draw=0.9390 -> 15 table run[qb_designed,z4,s0]
+    fumble: no=0.978 fumble=0.022 draw=0.4941 -> no
+  => QB1 qb designed run for 15
+    timeout_offense: no=0.993 TO=0.007 draw=0.1445 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.2526 -> no
+    runoff_secs: draw=0.7127 -> 34.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 07:25 AWAY ball 1&10 at opp 18 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.4915 -> no
+    spike: no=1.000 spike=0.000 draw=0.9521 -> no
+    call_pass: run=0.576 pass=0.424 draw=0.8265 -> RUN
+    personnel: 11=0.457 12=0.323 21=0.107 13=0.066 22=0.036 10/01=0.005 heavy=0.007 draw=0.0200 -> 11
+    run_type: rb=0.861 qb_designed=0.048 qb_sneak=0.001 wr_te=0.090 draw=0.2056 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.1948 -> RB2
+    run_yards: draw=0.1002 -> -1 table run[rb,z3,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.4434 -> no
+  => RB2 rb run for -1
+    timeout_offense: no=0.993 TO=0.007 draw=0.0616 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.8905 -> no
+    runoff_secs: draw=0.6972 -> 34.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 06:45 AWAY ball 2&11 at opp 19 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7107 -> no
+    spike: no=1.000 spike=0.000 draw=0.8092 -> no
+    call_pass: run=0.281 pass=0.719 draw=0.6924 -> PASS
+    personnel: 11=0.693 12=0.203 21=0.053 13=0.024 22=0.007 10/01=0.015 heavy=0.006 draw=0.3035 -> 11
+    pass_type: std=0.712 play_action=0.091 screen=0.182 rpo=0.015 draw=0.6993 -> std
+    def_call: P(blitz)=0.209 P(man)=0.366 P(1-high)=0.273 draw=0.3089 -> no blitz, zone, 2-high (draws 0.309/0.429/0.367)
+    pressure: clean=0.771 pressure=0.229 draw=0.8756 -> clean
+    dropback: throw=0.926 sack=0.000 scramble=0.058 throwaway=0.016 draw=0.4267 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.155 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.246 WR2=0.243 WR3=0.195 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.161 TE3=0.000 draw=0.4693 -> WR2
+    air_yards: draw=0.4859 -> 7
+    throw_result: complete=0.750 incomplete=0.227 int=0.023 draw=0.2252 -> COMPLETE
+    yac: draw=0.7360 -> 4
+  => pass complete to WR2 (7 air + 4 YAC)
+    timeout_offense: no=0.993 TO=0.007 draw=0.4401 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.1529 -> no
+    runoff_secs: draw=0.3526 -> 31.3 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 06:09 AWAY ball 1&8 at opp 8 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7725 -> no
+    spike: no=1.000 spike=0.000 draw=0.9042 -> no
+    call_pass: run=0.666 pass=0.334 draw=0.2522 -> PASS
+    personnel: 11=0.546 12=0.278 21=0.091 13=0.056 22=0.017 10/01=0.007 heavy=0.003 draw=0.9170 -> 13
+    pass_type: std=0.351 play_action=0.575 screen=0.056 rpo=0.018 draw=0.6006 -> play_action
+    def_call: P(blitz)=0.226 P(man)=0.571 P(1-high)=0.938 draw=0.1839 -> BLITZ, man, 1-high (draws 0.184/0.450/0.130)
+    pressure: clean=0.538 pressure=0.462 draw=0.1073 -> PRESSURE
+    dropback: throw=0.509 sack=0.165 scramble=0.077 throwaway=0.249 draw=0.5383 -> sack
+    sack_yards: draw=0.3414 -> -8
+    strip_sack: no=0.881 fumble=0.119 draw=0.2822 -> no
+  => QB sacked for -8
+    timeout_offense: no=0.993 TO=0.007 draw=0.9325 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.4631 -> no
+    runoff_secs: draw=0.8526 -> 39.1 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 05:22 AWAY ball 2&16 at opp 16 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3496 -> no
+    spike: no=1.000 spike=0.000 draw=0.4782 -> no
+    call_pass: run=0.148 pass=0.852 draw=0.3019 -> PASS
+    personnel: 11=0.774 12=0.135 21=0.030 13=0.012 22=0.004 10/01=0.025 heavy=0.018 draw=0.3380 -> 11
+    pass_type: std=0.729 play_action=0.047 screen=0.218 rpo=0.007 draw=0.1099 -> std
+    def_call: P(blitz)=0.114 P(man)=0.353 P(1-high)=0.241 draw=0.1424 -> no blitz, zone, 2-high (draws 0.142/0.904/0.593)
+    pressure: clean=0.766 pressure=0.234 draw=0.0249 -> PRESSURE
+    dropback: throw=0.567 sack=0.227 scramble=0.098 throwaway=0.109 draw=0.2204 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.144 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.229 WR2=0.226 WR3=0.181 WR4=0.000 WR5=0.000 TE1=0.219 TE2=0.000 TE3=0.000 draw=0.0695 -> RB1
+    air_yards: draw=0.1501 -> -5
+    throw_result: complete=0.636 incomplete=0.334 int=0.030 draw=0.6676 -> incomplete
+  => pass incomplete to RB1 (-5 air)
+    timeout_offense: no=0.992 TO=0.008 draw=0.3767 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.5755 -> no
+[SNAP] Q1 05:18 AWAY ball 3&16 at opp 16 | score H7-A0 (off -7) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.7966 -> no
+    spike: no=1.000 spike=0.000 draw=0.3250 -> no
+    call_pass: run=0.075 pass=0.925 draw=0.0719 -> PASS
+    personnel: 11=0.856 12=0.055 21=0.006 13=0.001 22=0.003 10/01=0.035 heavy=0.044 draw=0.0026 -> 11
+    pass_type: std=0.763 play_action=0.003 screen=0.233 rpo=0.001 draw=0.1295 -> std
+    def_call: P(blitz)=0.130 P(man)=0.259 P(1-high)=0.244 draw=0.2349 -> no blitz, zone, 2-high (draws 0.235/0.984/0.665)
+    pressure: clean=0.686 pressure=0.314 draw=0.9335 -> clean
+    dropback: throw=0.918 sack=0.000 scramble=0.069 throwaway=0.013 draw=0.9829 -> scramble
+    scramble_yards: draw=0.2490 -> 3
+  => QB scrambles for 3
+    timeout_offense: no=0.993 TO=0.007 draw=0.0497 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.0103 -> no
+    runoff_secs: draw=0.3020 -> 29.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 04:42 AWAY ball 4&13 at opp 13 | score H7-A0 (off -7) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0343 -> no
+    spike: no=1.000 spike=0.000 draw=0.3819 -> no
+    fourth_down: go=0.008 punt=0.000 fg=0.991 draw=0.0298 -> fg
+    field_goal: P(block)=0.018 P(make|kick)=0.966 draw=0.6113 -> GOOD 31 yards
+  => 31-yard field goal GOOD
+[KICKOFF] Q1 04:37 AWAY ball -- at opp 13 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.8939 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.5709 -> receiving ball start at own 15
+  => kickoff, returned to own 15
+    timeout_offense: no=0.993 TO=0.007 draw=0.5084 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.2316 -> no
+[SNAP] Q1 04:32 HOME ball 1&10 at own 15 | score H7-A3 (off +4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2663 -> no
+    spike: no=1.000 spike=0.000 draw=0.2022 -> no
+    call_pass: run=0.559 pass=0.441 draw=0.5763 -> RUN
+    personnel: 11=0.401 12=0.343 21=0.148 13=0.068 22=0.026 10/01=0.004 heavy=0.010 draw=0.8807 -> 21
+    run_type: rb=0.960 qb_designed=0.014 qb_sneak=0.002 wr_te=0.025 draw=0.7679 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.988 FB=0.012 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.1949 -> RB3
+    run_yards: draw=0.0988 -> 0 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.6794 -> no
+  => RB3 rb run for 0
+    timeout_offense: no=0.991 TO=0.009 draw=0.3298 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.4101 -> no
+    runoff_secs: draw=0.5142 -> 33.0 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q1 03:53 HOME ball 2&10 at own 15 | score H7-A3 (off +4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.6685 -> no
+    spike: no=1.000 spike=0.000 draw=0.6781 -> no
+    call_pass: run=0.295 pass=0.705 draw=0.5916 -> PASS
+    personnel: 11=0.618 12=0.242 21=0.082 13=0.030 22=0.006 10/01=0.012 heavy=0.010 draw=0.7102 -> 12
+    pass_type: std=0.654 play_action=0.241 screen=0.097 rpo=0.008 draw=0.5456 -> std
+    def_call: P(blitz)=0.272 P(man)=0.278 P(1-high)=0.806 draw=0.7935 -> no blitz, man, 1-high (draws 0.794/0.215/0.645)
+    pressure: clean=0.782 pressure=0.218 draw=0.6231 -> clean
+    dropback: throw=0.947 sack=0.000 scramble=0.042 throwaway=0.011 draw=0.5710 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.152 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.274 WR2=0.233 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.210 TE2=0.000 TE3=0.130 draw=0.4584 -> WR2
+    air_yards: draw=0.9618 -> 35
+    throw_result: complete=0.376 incomplete=0.585 int=0.038 draw=0.2271 -> COMPLETE
+    yac: draw=0.0297 -> 0
+  => pass complete to WR2 (35 air + 0 YAC) (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.1921 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9108 -> no
+    runoff_secs: draw=0.1903 -> 25.1 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q1 03:24 HOME ball 1&10 at midfield | score H7-A3 (off +4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2576 -> no
+    spike: no=1.000 spike=0.000 draw=0.7939 -> no
+    call_pass: run=0.505 pass=0.495 draw=0.7322 -> RUN
+    personnel: 11=0.433 12=0.321 21=0.147 13=0.058 22=0.026 10/01=0.004 heavy=0.010 draw=0.2726 -> 11
+    run_type: rb=0.907 qb_designed=0.029 qb_sneak=0.001 wr_te=0.062 draw=0.5334 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.9706 -> RB1
+    run_yards: draw=0.0415 -> -2 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.4690 -> no
+  => RB1 rb run for -2
+    timeout_offense: no=0.991 TO=0.009 draw=0.8774 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.6822 -> no
+    runoff_secs: draw=0.4658 -> 32.5 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q1 02:42 HOME ball 2&12 at own 48 | score H7-A3 (off +4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.4283 -> no
+    spike: no=1.000 spike=0.000 draw=0.4429 -> no
+    call_pass: run=0.213 pass=0.787 draw=0.5210 -> PASS
+    personnel: 11=0.690 12=0.193 21=0.068 13=0.019 22=0.005 10/01=0.015 heavy=0.010 draw=0.3317 -> 11
+    pass_type: std=0.741 play_action=0.113 screen=0.136 rpo=0.010 draw=0.2488 -> std
+    def_call: P(blitz)=0.257 P(man)=0.308 P(1-high)=0.311 draw=0.4976 -> no blitz, zone, 2-high (draws 0.498/0.443/0.881)
+    pressure: clean=0.772 pressure=0.228 draw=0.4026 -> clean
+    dropback: throw=0.940 sack=0.000 scramble=0.049 throwaway=0.011 draw=0.1519 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.157 RB3=0.000 FB=0.000 WR1=0.273 WR2=0.233 WR3=0.000 WR4=0.000 WR5=0.193 TE1=0.000 TE2=0.145 TE3=0.000 draw=0.8919 -> TE2
+    air_yards: draw=0.4948 -> 5
+    throw_result: complete=0.811 incomplete=0.178 int=0.011 draw=0.7902 -> COMPLETE
+    yac: draw=0.5400 -> 3
+  => pass complete to TE2 (5 air + 3 YAC)
+    timeout_offense: no=0.991 TO=0.009 draw=0.3407 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.0164 -> no
+    runoff_secs: draw=0.1392 -> 27.1 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q1 02:11 HOME ball 3&4 at opp 44 | score H7-A3 (off +4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7530 -> no
+    spike: no=1.000 spike=0.000 draw=0.9902 -> no
+    call_pass: run=0.082 pass=0.918 draw=0.8714 -> PASS
+    personnel: 11=0.823 12=0.108 21=0.017 13=0.008 22=0.003 10/01=0.025 heavy=0.016 draw=0.5158 -> 11
+    pass_type: std=0.945 play_action=0.021 screen=0.032 rpo=0.003 draw=0.6551 -> std
+    def_call: P(blitz)=0.320 P(man)=0.546 P(1-high)=0.825 draw=0.8940 -> no blitz, man, 1-high (draws 0.894/0.450/0.196)
+    pressure: clean=0.730 pressure=0.270 draw=0.7714 -> clean
+    dropback: throw=0.932 sack=0.000 scramble=0.058 throwaway=0.009 draw=0.8469 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.102 FB=0.000 WR1=0.262 WR2=0.248 WR3=0.000 WR4=0.000 WR5=0.194 TE1=0.195 TE2=0.000 TE3=0.000 draw=0.9365 -> TE1
+    air_yards: draw=0.8376 -> 14
+    throw_result: complete=0.581 incomplete=0.389 int=0.030 draw=0.9365 -> incomplete
+  => pass incomplete to TE1 (14 air)
+    timeout_offense: no=0.987 TO=0.013 draw=0.8917 -> no
+    timeout_defense: no=0.999 TO=0.001 draw=0.3209 -> no
+[SNAP] Q1 02:07 HOME ball 4&4 at opp 44 | score H7-A3 (off +4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.9309 -> no
+    spike: no=1.000 spike=0.000 draw=0.1383 -> no
+    fourth_down: go=0.253 punt=0.726 fg=0.020 draw=0.6801 -> punt
+    punt_outcome: recv=0.987 keep=0.009 ret_td=0.003 blocked=0.001 draw=0.0720 -> receiving ball
+  => punt, receiving team at own 6
+    timeout_offense: no=0.993 TO=0.007 draw=0.5684 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.2765 -> no
+[SNAP] Q1 02:00 AWAY ball 1&10 at own 6 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.1468 -> no
+    spike: no=1.000 spike=0.000 draw=0.9784 -> no
+    call_pass: run=0.590 pass=0.410 draw=0.3374 -> PASS
+    personnel: 11=0.480 12=0.327 21=0.095 13=0.068 22=0.014 10/01=0.008 heavy=0.008 draw=0.3238 -> 11
+    pass_type: std=0.578 play_action=0.257 screen=0.145 rpo=0.020 draw=0.9148 -> screen
+    def_call: P(blitz)=0.215 P(man)=0.292 P(1-high)=0.374 draw=0.6079 -> no blitz, zone, 1-high (draws 0.608/0.827/0.189)
+    pressure: clean=0.888 pressure=0.112 draw=0.7007 -> clean
+    dropback: throw=0.989 sack=0.000 scramble=0.001 throwaway=0.010 draw=0.7225 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.367 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.190 WR2=0.158 WR3=0.144 WR4=0.000 WR5=0.000 TE1=0.142 TE2=0.000 TE3=0.000 draw=0.5331 -> WR1
+    air_yards: draw=0.8332 -> -1
+    throw_result: complete=0.922 incomplete=0.073 int=0.004 draw=0.1757 -> COMPLETE
+    yac: draw=0.7038 -> 9
+  => pass complete to WR1 (-1 air + 9 YAC)
+    timeout_offense: no=0.993 TO=0.007 draw=0.1791 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.1996 -> no
+    runoff_secs: draw=0.8233 -> 38.1 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 01:14 AWAY ball 2&2 at own 14 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.6638 -> no
+    spike: no=1.000 spike=0.000 draw=0.4091 -> no
+    call_pass: run=0.706 pass=0.294 draw=0.0768 -> PASS
+    personnel: 11=0.496 12=0.322 21=0.085 13=0.062 22=0.016 10/01=0.006 heavy=0.014 draw=0.1603 -> 11
+    pass_type: std=0.561 play_action=0.250 screen=0.145 rpo=0.045 draw=0.1727 -> std
+    def_call: P(blitz)=0.349 P(man)=0.383 P(1-high)=0.865 draw=0.6882 -> no blitz, man, 1-high (draws 0.688/0.063/0.170)
+    pressure: clean=0.777 pressure=0.223 draw=0.5713 -> clean
+    dropback: throw=0.940 sack=0.000 scramble=0.046 throwaway=0.013 draw=0.4305 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.151 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.271 WR2=0.231 WR3=0.203 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.144 TE3=0.000 draw=0.0154 -> RB1
+    air_yards: draw=0.3709 -> -1
+    throw_result: complete=0.810 incomplete=0.187 int=0.002 draw=0.1871 -> COMPLETE
+    yac: draw=0.5963 -> 9
+  => pass complete to RB1 (-1 air + 9 YAC)
+    timeout_offense: no=0.993 TO=0.007 draw=0.3651 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.6426 -> no
+    runoff_secs: draw=0.6512 -> 35.2 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 00:34 AWAY ball 1&10 at own 22 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5313 -> no
+    spike: no=1.000 spike=0.000 draw=0.2085 -> no
+    call_pass: run=0.513 pass=0.487 draw=0.1568 -> PASS
+    personnel: 11=0.514 12=0.311 21=0.094 13=0.053 22=0.012 10/01=0.008 heavy=0.008 draw=0.6587 -> 12
+    pass_type: std=0.393 play_action=0.510 screen=0.083 rpo=0.014 draw=0.6783 -> play_action
+    def_call: P(blitz)=0.263 P(man)=0.255 P(1-high)=0.385 draw=0.7179 -> no blitz, zone, 1-high (draws 0.718/0.442/0.195)
+    pressure: clean=0.704 pressure=0.296 draw=0.3423 -> clean
+    dropback: throw=0.924 sack=0.000 scramble=0.059 throwaway=0.016 draw=0.2661 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.152 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.274 WR2=0.233 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.210 TE2=0.000 TE3=0.130 draw=0.9866 -> TE3
+    air_yards: draw=0.8390 -> 15
+    throw_result: complete=0.717 incomplete=0.260 int=0.023 draw=0.2582 -> COMPLETE
+    yac: draw=0.9042 -> 13
+  => pass complete to TE3 (15 air + 13 YAC) (out of bounds)
+    timeout_offense: no=0.993 TO=0.007 draw=0.6843 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.3695 -> no
+    runoff_secs: draw=0.2225 -> 26.1 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q1 00:01 AWAY ball 1&10 at midfield | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3588 -> no
+    spike: no=1.000 spike=0.000 draw=0.7073 -> no
+    call_pass: run=0.488 pass=0.512 draw=0.4634 -> PASS
+    personnel: 11=0.533 12=0.294 21=0.094 13=0.049 22=0.013 10/01=0.009 heavy=0.008 draw=0.1494 -> 11
+    pass_type: std=0.515 play_action=0.326 screen=0.135 rpo=0.023 draw=0.0549 -> std
+    def_call: P(blitz)=0.275 P(man)=0.502 P(1-high)=0.603 draw=0.1054 -> BLITZ, zone, 2-high (draws 0.105/0.693/0.788)
+    pressure: clean=0.690 pressure=0.310 draw=0.6815 -> clean
+    dropback: throw=0.961 sack=0.000 scramble=0.029 throwaway=0.011 draw=0.6313 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.151 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.271 WR2=0.231 WR3=0.203 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.144 TE3=0.000 draw=0.2991 -> WR1
+    air_yards: draw=0.2904 -> 5
+    throw_result: complete=0.803 incomplete=0.185 int=0.013 draw=0.3410 -> COMPLETE
+    yac: draw=0.9098 -> 10
+  => pass complete to WR1 (5 air + 10 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.7496 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.5362 -> no
+[SNAP] Q2 15:00 AWAY ball 1&10 at opp 35 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2640 -> no
+    spike: no=1.000 spike=0.000 draw=0.6605 -> no
+    call_pass: run=0.531 pass=0.469 draw=0.6968 -> RUN
+    personnel: 11=0.450 12=0.317 21=0.119 13=0.072 22=0.029 10/01=0.005 heavy=0.008 draw=0.6112 -> 12
+    run_type: rb=0.929 qb_designed=0.028 qb_sneak=0.001 wr_te=0.042 draw=0.8451 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.4345 -> RB1
+    run_yards: draw=0.6915 -> 5 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.7320 -> no
+    penalty: draw=0.0266 -> off holding -10
+  => RB1 rb run for 5 | PENALTY off holding 10 (play nullified)
+    timeout_offense: no=0.987 TO=0.013 draw=0.7654 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.9595 -> no
+[SNAP] Q2 14:39 AWAY ball 1&20 at opp 45 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0337 -> no
+    spike: no=1.000 spike=0.000 draw=0.7135 -> no
+    call_pass: run=0.256 pass=0.744 draw=0.8043 -> RUN
+    personnel: 11=0.670 12=0.204 21=0.074 13=0.024 22=0.010 10/01=0.011 heavy=0.008 draw=0.7442 -> 12
+    run_type: rb=0.912 qb_designed=0.055 qb_sneak=0.001 wr_te=0.032 draw=0.1867 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.3020 -> RB2
+    run_yards: draw=0.7525 -> 6 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.7844 -> no
+  => RB2 rb run for 6
+    timeout_offense: no=0.991 TO=0.009 draw=0.5428 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.5164 -> no
+    runoff_secs: draw=0.4733 -> 32.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 14:00 AWAY ball 2&14 at opp 39 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5370 -> no
+    spike: no=1.000 spike=0.000 draw=0.2773 -> no
+    call_pass: run=0.196 pass=0.804 draw=0.3830 -> PASS
+    personnel: 11=0.744 12=0.163 21=0.046 13=0.017 22=0.004 10/01=0.018 heavy=0.008 draw=0.5350 -> 11
+    pass_type: std=0.758 play_action=0.082 screen=0.151 rpo=0.009 draw=0.3684 -> std
+    def_call: P(blitz)=0.220 P(man)=0.285 P(1-high)=0.774 draw=0.6871 -> no blitz, man, 1-high (draws 0.687/0.042/0.509)
+    pressure: clean=0.754 pressure=0.246 draw=0.7353 -> clean
+    dropback: throw=0.934 sack=0.000 scramble=0.052 throwaway=0.014 draw=0.5877 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.151 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.271 WR2=0.231 WR3=0.203 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.144 TE3=0.000 draw=0.7260 -> WR3
+    air_yards: draw=0.4551 -> 7
+    throw_result: complete=0.689 incomplete=0.295 int=0.016 draw=0.7904 -> incomplete
+    penalty: draw=0.7648 -> DPI +7
+  => pass incomplete to WR3 (7 air) | PENALTY DPI 7 (play nullified)
+    timeout_offense: no=0.987 TO=0.013 draw=0.7934 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.2571 -> no
+[SNAP] Q2 13:55 AWAY ball 1&10 at opp 32 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.7451 -> no
+    spike: no=1.000 spike=0.000 draw=0.8217 -> no
+    call_pass: run=0.543 pass=0.457 draw=0.2868 -> PASS
+    personnel: 11=0.525 12=0.287 21=0.094 13=0.059 22=0.015 10/01=0.010 heavy=0.009 draw=0.7526 -> 12
+    pass_type: std=0.396 play_action=0.481 screen=0.104 rpo=0.019 draw=0.8990 -> screen
+    def_call: P(blitz)=0.295 P(man)=0.474 P(1-high)=0.586 draw=0.2358 -> BLITZ, zone, 1-high (draws 0.236/0.480/0.527)
+    pressure: clean=0.807 pressure=0.193 draw=0.1316 -> PRESSURE
+    dropback: throw=0.868 sack=0.007 scramble=0.001 throwaway=0.124 draw=0.8196 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.368 RB3=0.000 FB=0.000 WR1=0.212 WR2=0.177 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.159 TE2=0.084 TE3=0.000 draw=0.8050 -> TE1
+    air_yards: draw=0.1798 -> -4
+    throw_result: complete=0.852 incomplete=0.137 int=0.011 draw=0.1176 -> COMPLETE
+    yac: draw=0.6600 -> 11
+  => pass complete to TE1 (-4 air + 11 YAC) (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.9584 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.3992 -> no
+    runoff_secs: draw=0.6424 -> 32.1 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 13:17 AWAY ball 2&3 at opp 25 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5933 -> no
+    spike: no=1.000 spike=0.000 draw=0.8823 -> no
+    call_pass: run=0.657 pass=0.343 draw=0.4896 -> RUN
+    personnel: 11=0.456 12=0.298 21=0.118 13=0.079 22=0.031 10/01=0.008 heavy=0.010 draw=0.2051 -> 11
+    run_type: rb=0.909 qb_designed=0.031 qb_sneak=0.000 wr_te=0.059 draw=0.3813 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.4802 -> RB2
+    run_yards: draw=0.7051 -> 6 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.3509 -> no
+  => RB2 rb run for 6 (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.7977 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.6935 -> no
+    runoff_secs: draw=0.1086 -> 21.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 12:46 AWAY ball 1&10 at opp 19 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.1165 -> no
+    spike: no=1.000 spike=0.000 draw=0.0161 -> no
+    call_pass: run=0.560 pass=0.440 draw=0.4587 -> RUN
+    personnel: 11=0.477 12=0.302 21=0.106 13=0.064 22=0.040 10/01=0.004 heavy=0.007 draw=0.3552 -> 11
+    run_type: rb=0.862 qb_designed=0.049 qb_sneak=0.001 wr_te=0.087 draw=0.7606 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.6375 -> RB1
+    run_yards: draw=0.9702 -> 15 table run[rb,z3,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.4501 -> no
+  => RB1 rb run for 15 (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.4166 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.6293 -> no
+    runoff_secs: draw=0.0776 -> 19.8 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 12:21 AWAY ball 1&4 at opp 4 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5067 -> no
+    spike: no=1.000 spike=0.000 draw=0.3281 -> no
+    call_pass: run=0.741 pass=0.259 draw=0.0385 -> PASS
+    personnel: 11=0.493 12=0.312 21=0.083 13=0.073 22=0.024 10/01=0.002 heavy=0.012 draw=0.2401 -> 11
+    pass_type: std=0.470 play_action=0.406 screen=0.070 rpo=0.054 draw=0.0876 -> std
+    def_call: P(blitz)=0.389 P(man)=0.752 P(1-high)=0.917 draw=0.7139 -> no blitz, man, 1-high (draws 0.714/0.230/0.589)
+    pressure: clean=0.811 pressure=0.189 draw=0.4576 -> clean
+    dropback: throw=0.924 sack=0.000 scramble=0.046 throwaway=0.029 draw=0.0352 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.144 FB=0.000 WR1=0.229 WR2=0.226 WR3=0.182 WR4=0.000 WR5=0.000 TE1=0.219 TE2=0.000 TE3=0.000 draw=0.1076 -> RB3
+    air_yards: draw=0.7568 -> 4
+    throw_result: complete=0.508 incomplete=0.472 int=0.020 draw=0.9606 -> incomplete
+  => pass incomplete to RB3 (4 air)
+    timeout_offense: no=0.987 TO=0.013 draw=0.5759 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.3298 -> no
+[SNAP] Q2 12:16 AWAY ball 2&4 at opp 4 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.4849 -> no
+    spike: no=1.000 spike=0.000 draw=0.7849 -> no
+    call_pass: run=0.508 pass=0.492 draw=0.4758 -> PASS
+    personnel: 11=0.492 12=0.326 21=0.072 13=0.068 22=0.019 10/01=0.008 heavy=0.015 draw=0.2632 -> 11
+    pass_type: std=0.533 play_action=0.371 screen=0.058 rpo=0.038 draw=0.9985 -> rpo
+    def_call: P(blitz)=0.309 P(man)=0.625 P(1-high)=0.464 draw=0.4100 -> no blitz, zone, 1-high (draws 0.410/0.765/0.025)
+    pressure: clean=0.821 pressure=0.179 draw=0.5600 -> clean
+    dropback: throw=0.924 sack=0.000 scramble=0.053 throwaway=0.023 draw=0.7955 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.144 FB=0.000 WR1=0.229 WR2=0.226 WR3=0.182 WR4=0.000 WR5=0.000 TE1=0.219 TE2=0.000 TE3=0.000 draw=0.4104 -> WR2
+    air_yards: draw=0.9880 -> 13
+    throw_result: complete=0.405 incomplete=0.516 int=0.080 draw=0.5838 -> incomplete
+  => pass incomplete to WR2 (13 air)
+    timeout_offense: no=0.987 TO=0.013 draw=0.6108 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.3513 -> no
+[SNAP] Q2 12:09 AWAY ball 3&4 at opp 4 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8805 -> no
+    spike: no=1.000 spike=0.000 draw=0.0948 -> no
+    call_pass: run=0.065 pass=0.935 draw=0.9227 -> PASS
+    personnel: 11=0.797 12=0.131 21=0.012 13=0.013 22=0.004 10/01=0.022 heavy=0.022 draw=0.8584 -> 12
+    pass_type: std=0.915 play_action=0.069 screen=0.012 rpo=0.004 draw=0.5493 -> std
+    def_call: P(blitz)=0.342 P(man)=0.866 P(1-high)=0.935 draw=0.1742 -> BLITZ, man, 1-high (draws 0.174/0.586/0.915)
+    pressure: clean=0.561 pressure=0.439 draw=0.2681 -> PRESSURE
+    dropback: throw=0.594 sack=0.218 scramble=0.052 throwaway=0.136 draw=0.9571 -> throwaway
+    grounding: draw=0.6064 -> no
+  => pass thrown away
+    timeout_offense: no=0.987 TO=0.013 draw=0.6485 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.9540 -> no
+[SNAP] Q2 12:04 AWAY ball 4&4 at opp 4 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.6094 -> no
+    spike: no=1.000 spike=0.000 draw=0.0057 -> no
+    fourth_down: go=0.187 punt=0.000 fg=0.813 draw=0.0844 -> go
+    call_pass: run=0.033 pass=0.967 draw=0.0365 -> PASS
+    personnel: 11=0.744 12=0.178 21=0.012 13=0.019 22=0.007 10/01=0.020 heavy=0.020 draw=0.9900 -> heavy
+    pass_type: std=0.805 play_action=0.177 screen=0.017 rpo=0.001 draw=0.3798 -> std
+    def_call: P(blitz)=0.398 P(man)=0.810 P(1-high)=0.926 draw=0.1628 -> BLITZ, man, 1-high (draws 0.163/0.300/0.582)
+    pressure: clean=0.575 pressure=0.425 draw=0.1199 -> PRESSURE
+    dropback: throw=0.721 sack=0.186 scramble=0.033 throwaway=0.060 draw=0.4906 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.160 RB3=0.000 FB=0.112 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.287 TE2=0.197 TE3=0.243 draw=0.4191 -> TE1
+    air_yards: draw=0.8544 -> 5
+    throw_result: complete=0.320 incomplete=0.621 int=0.060 draw=0.5780 -> incomplete
+  => pass incomplete to TE1 (5 air)
+  => turnover on downs
+    timeout_offense: no=0.992 TO=0.008 draw=0.7315 -> no
+    timeout_defense: no=0.986 TO=0.014 draw=0.8154 -> no
+[SNAP] Q2 11:57 HOME ball 1&10 at own 4 | score H7-A3 (off +4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.7279 -> no
+    spike: no=1.000 spike=0.000 draw=0.7142 -> no
+    call_pass: run=0.603 pass=0.397 draw=0.1524 -> PASS
+    pre_snap_penalty: none=0.967 off=0.025 def=0.008 draw=0.0194 -> offense -5
+  => false start/delay, offense -2
+    timeout_offense: no=0.981 TO=0.019 draw=0.2952 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.2008 -> no
+[SNAP] Q2 11:45 HOME ball 1&12 at own 2 | score H7-A3 (off +4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.1254 -> no
+    spike: no=1.000 spike=0.000 draw=0.3189 -> no
+    call_pass: run=0.551 pass=0.449 draw=0.0814 -> PASS
+    personnel: 11=0.522 12=0.291 21=0.096 13=0.057 22=0.014 10/01=0.009 heavy=0.011 draw=0.6420 -> 12
+    pass_type: std=0.531 play_action=0.339 screen=0.118 rpo=0.011 draw=0.4151 -> std
+    def_call: P(blitz)=0.207 P(man)=0.442 P(1-high)=0.918 draw=0.1537 -> BLITZ, man, 1-high (draws 0.154/0.243/0.854)
+    pressure: clean=0.702 pressure=0.298 draw=0.1710 -> PRESSURE
+    dropback: throw=0.705 sack=0.155 scramble=0.044 throwaway=0.096 draw=0.0265 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.150 FB=0.000 WR1=0.274 WR2=0.234 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.211 TE2=0.000 TE3=0.131 draw=0.1967 -> WR1
+    air_yards: draw=0.0089 -> -1
+    throw_result: complete=0.650 incomplete=0.341 int=0.008 draw=0.5819 -> COMPLETE
+    yac: draw=0.6356 -> 9
+  => pass complete to WR1 (-1 air + 9 YAC)
+    timeout_offense: no=0.988 TO=0.012 draw=0.1453 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.1160 -> no
+    runoff_secs: draw=0.8034 -> 38.1 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 10:59 HOME ball 2&4 at own 10 | score H7-A3 (off +4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0126 -> no
+    spike: no=1.000 spike=0.000 draw=0.9965 -> no
+    call_pass: run=0.619 pass=0.381 draw=0.0302 -> PASS
+    personnel: 11=0.517 12=0.295 21=0.096 13=0.057 22=0.017 10/01=0.008 heavy=0.011 draw=0.2077 -> 11
+    pass_type: std=0.628 play_action=0.224 screen=0.131 rpo=0.018 draw=0.9939 -> rpo
+    def_call: P(blitz)=0.255 P(man)=0.350 P(1-high)=0.402 draw=0.2914 -> no blitz, zone, 1-high (draws 0.291/0.528/0.098)
+    pressure: clean=0.850 pressure=0.150 draw=0.1333 -> PRESSURE
+    dropback: throw=0.608 sack=0.212 scramble=0.098 throwaway=0.081 draw=0.5724 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.152 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.274 WR2=0.234 WR3=0.000 WR4=0.000 WR5=0.194 TE1=0.000 TE2=0.145 TE3=0.000 draw=0.5641 -> WR2
+    air_yards: draw=0.5948 -> 11
+    throw_result: complete=0.555 incomplete=0.382 int=0.063 draw=0.9951 -> INTERCEPTED
+    int_return: draw=0.5653 -> 6
+  => INTERCEPTED (target WR2, 11 air), return 6
+    timeout_offense: no=0.992 TO=0.008 draw=0.3291 -> no
+    timeout_defense: no=0.986 TO=0.014 draw=0.9366 -> no
+[SNAP] Q2 10:54 AWAY ball 1&10 at opp 15 | score H7-A3 (off -4) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5473 -> no
+    spike: no=1.000 spike=0.000 draw=0.4910 -> no
+    call_pass: run=0.587 pass=0.413 draw=0.7447 -> RUN
+    personnel: 11=0.474 12=0.297 21=0.104 13=0.070 22=0.044 10/01=0.004 heavy=0.007 draw=0.8720 -> 21
+    run_type: rb=0.913 qb_designed=0.033 qb_sneak=0.001 wr_te=0.053 draw=0.0624 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.988 RB2=0.000 RB3=0.000 FB=0.012 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.3578 -> RB1
+    run_yards: draw=0.0470 -> -2 table run[rb,z3,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.7195 -> no
+  => RB1 rb run for -2
+    timeout_offense: no=0.991 TO=0.009 draw=0.9731 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.3775 -> no
+    runoff_secs: draw=0.1362 -> 26.2 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 10:22 AWAY ball 2&12 at opp 17 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2810 -> no
+    spike: no=1.000 spike=0.000 draw=0.2949 -> no
+    call_pass: run=0.264 pass=0.736 draw=0.0532 -> PASS
+    personnel: 11=0.732 12=0.172 21=0.047 13=0.021 22=0.007 10/01=0.014 heavy=0.007 draw=0.6052 -> 11
+    pass_type: std=0.732 play_action=0.080 screen=0.176 rpo=0.012 draw=0.6529 -> std
+    def_call: P(blitz)=0.201 P(man)=0.365 P(1-high)=0.248 draw=0.5230 -> no blitz, zone, 1-high (draws 0.523/0.887/0.194)
+    pressure: clean=0.756 pressure=0.244 draw=0.3524 -> clean
+    dropback: throw=0.925 sack=0.000 scramble=0.058 throwaway=0.017 draw=0.3372 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.160 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.254 WR2=0.000 WR3=0.201 WR4=0.000 WR5=0.180 TE1=0.000 TE2=0.000 TE3=0.205 draw=0.5313 -> WR3
+    air_yards: draw=0.2140 -> 3
+    throw_result: complete=0.816 incomplete=0.169 int=0.015 draw=0.5080 -> COMPLETE
+    yac: draw=0.5111 -> 2
+  => pass complete to WR3 (3 air + 2 YAC) (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.3945 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.5958 -> no
+    runoff_secs: draw=0.8840 -> 36.1 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 09:41 AWAY ball 3&7 at opp 12 | score H7-A3 (off -4) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.1739 -> no
+    spike: no=1.000 spike=0.000 draw=0.6665 -> no
+    call_pass: run=0.066 pass=0.934 draw=0.6945 -> PASS
+    personnel: 11=0.869 12=0.077 21=0.009 13=0.005 22=0.004 10/01=0.023 heavy=0.013 draw=0.1590 -> 11
+    pass_type: std=0.924 play_action=0.008 screen=0.066 rpo=0.002 draw=0.2954 -> std
+    def_call: P(blitz)=0.344 P(man)=0.525 P(1-high)=0.725 draw=0.9927 -> no blitz, man, 1-high (draws 0.993/0.334/0.527)
+    pressure: clean=0.653 pressure=0.347 draw=0.7839 -> clean
+    dropback: throw=0.913 sack=0.000 scramble=0.071 throwaway=0.015 draw=0.9032 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.149 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.236 WR2=0.233 WR3=0.000 WR4=0.156 WR5=0.000 TE1=0.226 TE2=0.000 TE3=0.000 draw=0.5502 -> WR2
+    air_yards: draw=0.6700 -> 12
+    throw_result: complete=0.370 incomplete=0.594 int=0.036 draw=0.0379 -> COMPLETE
+    yac: draw=0.5780 -> 0
+  => pass complete to WR2 (12 air + 0 YAC) | TOUCHDOWN
+[TRY] Q2 09:37 AWAY ball -- at opp 12 | score H7-A9 (off +2) | TO H3 A3 | clock stopped
+    go_for_two: kick=0.962 go2=0.038 draw=0.1082 -> kick
+    xp: miss=0.045 make=0.955 draw=0.4415 -> good
+  => extra point good
+[KICKOFF] Q2 09:37 AWAY ball -- at opp 12 | score H7-A10 (off +3) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.9520 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.5237 -> receiving ball start at own 28
+  => kickoff, returned to own 28
+    timeout_offense: no=0.992 TO=0.008 draw=0.0433 -> no
+    timeout_defense: no=0.986 TO=0.014 draw=0.8361 -> no
+[SNAP] Q2 09:37 HOME ball 1&10 at own 28 | score H7-A10 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8484 -> no
+    spike: no=1.000 spike=0.000 draw=0.9540 -> no
+    call_pass: run=0.488 pass=0.512 draw=0.2762 -> PASS
+    personnel: 11=0.538 12=0.294 21=0.089 13=0.050 22=0.013 10/01=0.007 heavy=0.008 draw=0.2085 -> 11
+    pass_type: std=0.536 play_action=0.321 screen=0.124 rpo=0.019 draw=0.1706 -> std
+    def_call: P(blitz)=0.259 P(man)=0.292 P(1-high)=0.379 draw=0.4710 -> no blitz, zone, 2-high (draws 0.471/0.302/0.701)
+    pressure: clean=0.793 pressure=0.207 draw=0.2799 -> clean
+    dropback: throw=0.946 sack=0.000 scramble=0.043 throwaway=0.011 draw=0.7930 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.151 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.271 WR2=0.231 WR3=0.203 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.144 TE3=0.000 draw=0.0373 -> RB1
+    air_yards: draw=0.8845 -> 5
+    throw_result: complete=0.813 incomplete=0.176 int=0.011 draw=0.9771 -> incomplete
+  => pass incomplete to RB1 (5 air)
+    timeout_offense: no=0.987 TO=0.013 draw=0.1531 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.7901 -> no
+[SNAP] Q2 09:31 HOME ball 2&10 at own 28 | score H7-A10 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0661 -> no
+    spike: no=1.000 spike=0.000 draw=0.5447 -> no
+    call_pass: run=0.240 pass=0.760 draw=0.9227 -> RUN
+    personnel: 11=0.609 12=0.250 21=0.079 13=0.036 22=0.012 10/01=0.006 heavy=0.008 draw=0.8015 -> 12
+    run_type: rb=0.937 qb_designed=0.035 qb_sneak=0.002 wr_te=0.027 draw=0.5540 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.6190 -> RB2
+    run_yards: draw=0.0638 -> -1 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.2585 -> no
+  => RB2 rb run for -1
+    timeout_offense: no=0.991 TO=0.009 draw=0.3114 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.3695 -> no
+    runoff_secs: draw=0.5821 -> 33.5 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 08:51 HOME ball 3&11 at own 27 | score H7-A10 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7856 -> no
+    spike: no=1.000 spike=0.000 draw=0.7311 -> no
+    call_pass: run=0.049 pass=0.951 draw=0.7872 -> PASS
+    aborted_snap: draw=0.6273 -> offense recovers
+  => fumbled snap, 1 yards
+    timeout_offense: no=0.991 TO=0.009 draw=0.3936 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.3543 -> no
+    runoff_secs: draw=0.0664 -> 20.8 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 08:24 HOME ball 4&10 at own 28 | score H7-A10 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3588 -> no
+    spike: no=1.000 spike=0.000 draw=0.3344 -> no
+    fourth_down: go=0.003 punt=0.997 fg=0.000 draw=0.9726 -> punt
+    punt_outcome: recv=0.983 keep=0.008 ret_td=0.006 blocked=0.003 draw=0.1509 -> receiving ball
+  => punt, receiving team at own 22
+    timeout_offense: no=0.992 TO=0.008 draw=0.0636 -> no
+    timeout_defense: no=0.986 TO=0.014 draw=0.9421 -> no
+[SNAP] Q2 08:17 AWAY ball 1&10 at own 22 | score H7-A10 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.7552 -> no
+    spike: no=1.000 spike=0.000 draw=0.1737 -> no
+    call_pass: run=0.507 pass=0.493 draw=0.5777 -> RUN
+    personnel: 11=0.451 12=0.320 21=0.121 13=0.066 22=0.029 10/01=0.004 heavy=0.009 draw=0.8116 -> 21
+    run_type: rb=0.956 qb_designed=0.015 qb_sneak=0.002 wr_te=0.027 draw=0.3246 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.994 RB3=0.000 FB=0.006 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.9259 -> RB2
+    run_yards: draw=0.6989 -> 5 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.0910 -> no
+  => RB2 rb run for 5
+    timeout_offense: no=0.988 TO=0.012 draw=0.6375 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.1475 -> no
+    runoff_secs: draw=0.8420 -> 36.7 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 07:35 AWAY ball 2&5 at own 27 | score H7-A10 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0745 -> no
+    spike: no=1.000 spike=0.000 draw=0.9525 -> no
+    call_pass: run=0.455 pass=0.545 draw=0.7632 -> RUN
+    personnel: 11=0.491 12=0.302 21=0.110 13=0.057 22=0.026 10/01=0.004 heavy=0.009 draw=0.4011 -> 11
+    run_type: rb=0.926 qb_designed=0.027 qb_sneak=0.000 wr_te=0.046 draw=0.6172 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.7418 -> RB1
+    run_yards: draw=0.2773 -> 2 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.5821 -> no
+  => RB1 rb run for 2
+    timeout_offense: no=0.988 TO=0.012 draw=0.5117 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.2744 -> no
+    runoff_secs: draw=0.1909 -> 28.5 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 07:02 AWAY ball 3&3 at own 29 | score H7-A10 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8290 -> no
+    spike: no=1.000 spike=0.000 draw=0.2916 -> no
+    call_pass: run=0.185 pass=0.815 draw=0.2315 -> PASS
+    personnel: 11=0.822 12=0.110 21=0.019 13=0.016 22=0.006 10/01=0.016 heavy=0.011 draw=0.9751 -> 10/01
+    pass_type: std=0.930 play_action=0.019 screen=0.046 rpo=0.005 draw=0.7859 -> std
+    def_call: P(blitz)=0.292 P(man)=0.462 P(1-high)=0.864 draw=0.7618 -> no blitz, man, 1-high (draws 0.762/0.295/0.519)
+    pressure: clean=0.726 pressure=0.274 draw=0.3062 -> clean
+    dropback: throw=0.928 sack=0.000 scramble=0.064 throwaway=0.008 draw=0.0243 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.250 WR2=0.236 WR3=0.199 WR4=0.170 WR5=0.000 TE1=0.000 TE2=0.145 TE3=0.000 draw=0.3733 -> WR2
+    air_yards: draw=0.8200 -> 19
+    throw_result: complete=0.471 incomplete=0.486 int=0.044 draw=0.4242 -> COMPLETE
+    yac: draw=0.5298 -> 1
+  => pass complete to WR2 (19 air + 1 YAC)
+    timeout_offense: no=0.988 TO=0.012 draw=0.6317 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.2394 -> no
+    runoff_secs: draw=0.5747 -> 35.1 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 06:22 AWAY ball 1&10 at own 49 | score H7-A10 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8108 -> no
+    spike: no=1.000 spike=0.000 draw=0.2838 -> no
+    call_pass: run=0.478 pass=0.522 draw=0.0872 -> PASS
+    personnel: 11=0.551 12=0.274 21=0.095 13=0.047 22=0.015 10/01=0.008 heavy=0.010 draw=0.1401 -> 11
+    pass_type: std=0.527 play_action=0.321 screen=0.132 rpo=0.020 draw=0.0496 -> std
+    def_call: P(blitz)=0.281 P(man)=0.305 P(1-high)=0.379 draw=0.4464 -> no blitz, zone, 2-high (draws 0.446/0.555/0.891)
+    pressure: clean=0.790 pressure=0.210 draw=0.7464 -> clean
+    dropback: throw=0.943 sack=0.000 scramble=0.045 throwaway=0.012 draw=0.0156 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.149 FB=0.000 WR1=0.272 WR2=0.232 WR3=0.203 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.144 TE3=0.000 draw=0.5359 -> WR2
+    air_yards: draw=0.7847 -> 17
+    throw_result: complete=0.649 incomplete=0.315 int=0.035 draw=0.6798 -> incomplete
+  => pass incomplete to WR2 (17 air)
+    timeout_offense: no=0.981 TO=0.019 draw=0.7743 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.5339 -> no
+[SNAP] Q2 06:16 AWAY ball 2&10 at own 49 | score H7-A10 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.4856 -> no
+    spike: no=1.000 spike=0.000 draw=0.4504 -> no
+    call_pass: run=0.233 pass=0.767 draw=0.9085 -> RUN
+    personnel: 11=0.621 12=0.232 21=0.083 13=0.034 22=0.014 10/01=0.007 heavy=0.009 draw=0.1470 -> 11
+    run_type: rb=0.890 qb_designed=0.054 qb_sneak=0.001 wr_te=0.055 draw=0.6631 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.8945 -> RB2
+    run_yards: draw=0.5518 -> 4 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.9157 -> no
+  => RB2 rb run for 4
+    timeout_offense: no=0.988 TO=0.012 draw=0.7508 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.7338 -> no
+    runoff_secs: draw=0.5431 -> 33.5 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 05:36 AWAY ball 3&6 at opp 47 | score H7-A10 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0622 -> no
+    spike: no=1.000 spike=0.000 draw=0.8955 -> no
+    call_pass: run=0.044 pass=0.956 draw=0.0711 -> PASS
+    personnel: 11=0.863 12=0.082 21=0.010 13=0.005 22=0.002 10/01=0.022 heavy=0.015 draw=0.1840 -> 11
+    pass_type: std=0.946 play_action=0.013 screen=0.039 rpo=0.001 draw=0.8060 -> std
+    def_call: P(blitz)=0.429 P(man)=0.676 P(1-high)=0.902 draw=0.1815 -> BLITZ, man, 1-high (draws 0.182/0.243/0.634)
+    pressure: clean=0.534 pressure=0.466 draw=0.0292 -> PRESSURE
+    dropback: throw=0.601 sack=0.257 scramble=0.069 throwaway=0.074 draw=0.8947 -> scramble
+    scramble_yards: draw=0.1346 -> 2
+  => QB scrambles for 2
+    timeout_offense: no=0.988 TO=0.012 draw=0.1241 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.8271 -> no
+    runoff_secs: draw=0.4543 -> 32.5 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 04:57 AWAY ball 4&4 at opp 45 | score H7-A10 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5028 -> no
+    spike: no=1.000 spike=0.000 draw=0.1706 -> no
+    fourth_down: go=0.285 punt=0.700 fg=0.015 draw=0.7312 -> punt
+    punt_outcome: recv=0.987 keep=0.009 ret_td=0.003 blocked=0.001 draw=0.8494 -> receiving ball
+  => punt, receiving team at own 25
+    timeout_offense: no=0.992 TO=0.008 draw=0.2422 -> no
+    timeout_defense: no=0.986 TO=0.014 draw=0.5744 -> no
+[SNAP] Q2 04:50 HOME ball 1&10 at own 25 | score H7-A10 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0731 -> no
+    spike: no=1.000 spike=0.000 draw=0.7010 -> no
+    call_pass: run=0.488 pass=0.512 draw=0.9347 -> RUN
+    personnel: 11=0.474 12=0.315 21=0.106 13=0.066 22=0.027 10/01=0.004 heavy=0.008 draw=0.3001 -> 11
+    run_type: rb=0.925 qb_designed=0.027 qb_sneak=0.001 wr_te=0.047 draw=0.8813 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=1.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.7054 -> RB3
+    run_yards: draw=0.3171 -> 2 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.7009 -> no
+  => RB3 rb run for 2
+    timeout_offense: no=0.991 TO=0.009 draw=0.3638 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.8361 -> no
+    runoff_secs: draw=0.8011 -> 35.7 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 04:09 HOME ball 2&8 at own 27 | score H7-A10 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.1148 -> no
+    spike: no=1.000 spike=0.000 draw=0.4330 -> no
+    call_pass: run=0.289 pass=0.711 draw=0.0877 -> PASS
+    personnel: 11=0.643 12=0.234 21=0.064 13=0.034 22=0.008 10/01=0.009 heavy=0.008 draw=0.0218 -> 11
+    pass_type: std=0.715 play_action=0.165 screen=0.109 rpo=0.011 draw=0.9338 -> screen
+    def_call: P(blitz)=0.316 P(man)=0.514 P(1-high)=0.550 draw=0.1637 -> BLITZ, zone, 1-high (draws 0.164/0.621/0.300)
+    pressure: clean=0.779 pressure=0.221 draw=0.0771 -> PRESSURE
+    dropback: throw=0.883 sack=0.008 scramble=0.001 throwaway=0.107 draw=0.2408 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.342 RB3=0.000 FB=0.000 WR1=0.197 WR2=0.164 WR3=0.150 WR4=0.000 WR5=0.000 TE1=0.147 TE2=0.000 TE3=0.000 draw=0.7710 -> WR3
+    air_yards: draw=0.0889 -> -5
+    throw_result: complete=0.811 incomplete=0.172 int=0.018 draw=0.5415 -> COMPLETE
+    yac: draw=0.0110 -> -1
+  => pass complete to WR3 (-5 air + -1 YAC)
+    timeout_offense: no=0.991 TO=0.009 draw=0.0251 -> no
+    timeout_defense: no=0.997 TO=0.003 draw=0.5950 -> no
+    runoff_secs: draw=0.6521 -> 35.3 tempo Q1-Q3 (not Q2 last 2:00), down 1-8
+[SNAP] Q2 03:27 HOME ball 3&14 at own 21 | score H7-A10 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7444 -> no
+    spike: no=1.000 spike=0.000 draw=0.7260 -> no
+    call_pass: run=0.068 pass=0.932 draw=0.7405 -> PASS
+    personnel: 11=0.891 12=0.061 21=0.007 13=0.002 22=0.002 10/01=0.020 heavy=0.017 draw=0.1014 -> 11
+    pass_type: std=0.884 play_action=0.005 screen=0.110 rpo=0.001 draw=0.0438 -> std
+    def_call: P(blitz)=0.240 P(man)=0.215 P(1-high)=0.759 draw=0.4508 -> no blitz, man, 1-high (draws 0.451/0.038/0.268)
+    pressure: clean=0.648 pressure=0.352 draw=0.3481 -> PRESSURE
+    dropback: throw=0.545 sack=0.283 scramble=0.097 throwaway=0.075 draw=0.9391 -> throwaway
+    grounding: draw=0.8829 -> no
+  => pass thrown away
+    timeout_offense: no=0.987 TO=0.013 draw=0.9246 -> no
+    timeout_defense: no=0.994 TO=0.006 draw=0.2427 -> no
+[SNAP] Q2 03:23 HOME ball 4&14 at own 21 | score H7-A10 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8587 -> no
+    spike: no=1.000 spike=0.000 draw=0.2012 -> no
+    fourth_down: go=0.001 punt=0.999 fg=0.000 draw=0.2291 -> punt
+    punt_outcome: recv=0.983 keep=0.008 ret_td=0.006 blocked=0.003 draw=0.1155 -> receiving ball
+  => punt, receiving team at own 23
+    timeout_offense: no=0.992 TO=0.008 draw=0.7684 -> no
+    timeout_defense: no=0.986 TO=0.014 draw=0.4340 -> no
+[SNAP] Q2 03:11 AWAY ball 1&10 at own 23 | score H7-A10 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.6563 -> no
+    spike: no=1.000 spike=0.000 draw=0.1167 -> no
+    call_pass: run=0.496 pass=0.504 draw=0.4487 -> PASS
+    personnel: 11=0.545 12=0.282 21=0.090 13=0.052 22=0.016 10/01=0.007 heavy=0.009 draw=0.5604 -> 12
+    pass_type: std=0.405 play_action=0.504 screen=0.080 rpo=0.012 draw=0.5360 -> play_action
+    def_call: P(blitz)=0.274 P(man)=0.256 P(1-high)=0.377 draw=0.9580 -> no blitz, zone, 2-high (draws 0.958/0.261/0.384)
+    pressure: clean=0.689 pressure=0.311 draw=0.0656 -> PRESSURE
+    dropback: throw=0.578 sack=0.186 scramble=0.103 throwaway=0.133 draw=0.4309 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.178 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.273 WR3=0.000 WR4=0.000 WR5=0.227 TE1=0.000 TE2=0.170 TE3=0.152 draw=0.4987 -> WR5
+    air_yards: draw=0.7251 -> 19
+    throw_result: complete=0.521 incomplete=0.423 int=0.056 draw=0.2979 -> COMPLETE
+    yac: draw=0.7453 -> 5
+  => pass complete to WR5 (19 air + 5 YAC) (out of bounds)
+    timeout_offense: no=0.988 TO=0.012 draw=0.7078 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.5667 -> no
+    runoff_secs: draw=0.1000 -> 22.1 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 02:43 AWAY ball 1&10 at own 47 | score H7-A10 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3511 -> no
+    spike: no=1.000 spike=0.000 draw=0.7315 -> no
+    call_pass: run=0.470 pass=0.530 draw=0.6643 -> RUN
+    personnel: 11=0.486 12=0.296 21=0.113 13=0.061 22=0.031 10/01=0.004 heavy=0.009 draw=0.1754 -> 11
+    run_type: rb=0.907 qb_designed=0.031 qb_sneak=0.001 wr_te=0.061 draw=0.2678 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.2767 -> RB1
+    run_yards: draw=0.6581 -> 5 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.6681 -> no
+    penalty: draw=0.0174 -> off holding -10
+  => RB1 rb run for 5 | PENALTY off holding 10 (play nullified)
+    timeout_offense: no=0.981 TO=0.019 draw=0.5688 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.3880 -> no
+[SNAP] Q2 02:34 AWAY ball 1&20 at own 37 | score H7-A10 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.4321 -> no
+    spike: no=1.000 spike=0.000 draw=0.1879 -> no
+    call_pass: run=0.234 pass=0.766 draw=0.2418 -> PASS
+    personnel: 11=0.746 12=0.158 21=0.051 13=0.016 22=0.005 10/01=0.016 heavy=0.008 draw=0.4738 -> 11
+    pass_type: std=0.712 play_action=0.090 screen=0.190 rpo=0.007 draw=0.1528 -> std
+    def_call: P(blitz)=0.160 P(man)=0.432 P(1-high)=0.902 draw=0.0656 -> BLITZ, man, 1-high (draws 0.066/0.350/0.654)
+    pressure: clean=0.671 pressure=0.329 draw=0.8948 -> clean
+    dropback: throw=0.961 sack=0.000 scramble=0.029 throwaway=0.010 draw=0.9625 -> scramble
+    scramble_yards: draw=0.0948 -> 2
+  => QB scrambles for 2
+    timeout_offense: no=0.988 TO=0.012 draw=0.3215 -> no
+    timeout_defense: no=0.995 TO=0.005 draw=0.7561 -> no
+    runoff_secs: draw=0.9600 -> 39.5 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q2 02:00 AWAY ball 2&18 at own 39 | score H7-A10 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2376 -> no
+    spike: no=1.000 spike=0.000 draw=0.1762 -> no
+    call_pass: run=0.090 pass=0.910 draw=0.9472 -> RUN
+    personnel: 11=0.938 12=0.042 21=0.007 13=0.002 22=0.002 10/01=0.007 heavy=0.002 draw=0.5529 -> 11
+    run_type: rb=0.927 qb_designed=0.058 qb_sneak=0.003 wr_te=0.012 draw=0.1208 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.7196 -> RB1
+    run_yards: draw=0.1581 -> 1 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.3847 -> no
+  => RB1 rb run for 1
+    timeout_offense: no=0.962 TO=0.038 draw=0.8957 -> no
+    timeout_defense: no=0.886 TO=0.114 draw=0.0414 -> TIMEOUT
+[SNAP] Q2 01:54 AWAY ball 3&17 at own 40 | score H7-A10 (off +3) | TO H2 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2882 -> no
+    spike: no=1.000 spike=0.000 draw=0.0976 -> no
+    call_pass: run=0.064 pass=0.936 draw=0.9567 -> RUN
+    personnel: 11=0.958 12=0.021 21=0.002 13=0.000 22=0.002 10/01=0.010 heavy=0.007 draw=0.4318 -> 11
+    run_type: rb=0.942 qb_designed=0.043 qb_sneak=0.004 wr_te=0.010 draw=0.1621 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.0887 -> RB1
+    run_yards: draw=0.0485 -> -1 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.8771 -> no
+  => RB1 rb run for -1
+    timeout_offense: no=0.962 TO=0.038 draw=0.7788 -> no
+    timeout_defense: no=0.886 TO=0.114 draw=0.2140 -> no
+    runoff_secs: draw=0.9162 -> 35.5 tempo Q2 last 2:00, up 1-8
+[SNAP] Q2 01:12 AWAY ball 4&18 at own 39 | score H7-A10 (off +3) | TO H2 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.6494 -> no
+    spike: no=1.000 spike=0.000 draw=0.4175 -> no
+    fourth_down: go=0.002 punt=0.998 fg=0.000 draw=0.7395 -> punt
+    punt_outcome: recv=0.977 keep=0.013 ret_td=0.005 blocked=0.005 draw=0.7648 -> receiving ball
+  => punt, receiving team at own 18
+    timeout_offense: no=0.739 TO=0.261 draw=0.9722 -> no
+    timeout_defense: no=0.969 TO=0.031 draw=0.7774 -> no
+[SNAP] Q2 01:05 HOME ball 1&10 at own 18 | score H7-A10 (off -3) | TO H2 A3 | clock stopped
+    kneel: no=0.999 kneel=0.001 draw=0.7086 -> no
+    spike: no=1.000 spike=0.000 draw=0.1152 -> no
+    call_pass: run=0.178 pass=0.822 draw=0.5830 -> PASS
+    personnel: 11=0.854 12=0.110 21=0.013 13=0.009 22=0.004 10/01=0.008 heavy=0.003 draw=0.6875 -> 11
+    pass_type: std=0.861 play_action=0.056 screen=0.078 rpo=0.005 draw=0.5572 -> std
+    def_call: P(blitz)=0.175 P(man)=0.289 P(1-high)=0.796 draw=0.9500 -> no blitz, man, 1-high (draws 0.950/0.073/0.703)
+    pressure: clean=0.769 pressure=0.231 draw=0.9144 -> clean
+    dropback: throw=0.943 sack=0.000 scramble=0.039 throwaway=0.018 draw=0.4309 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.156 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.261 WR2=0.000 WR3=0.195 WR4=0.174 WR5=0.000 TE1=0.214 TE2=0.000 TE3=0.000 draw=0.6527 -> WR4
+    air_yards: draw=0.1110 -> 3
+    throw_result: complete=0.772 incomplete=0.217 int=0.011 draw=0.1848 -> COMPLETE
+    yac: draw=0.0614 -> 0
+    penalty: draw=0.0366 -> off holding -9
+  => pass complete to WR4 (3 air + 0 YAC) | PENALTY off holding 9 (play nullified)
+    timeout_offense: no=0.990 TO=0.010 draw=0.6422 -> no
+    timeout_defense: no=0.900 TO=0.100 draw=0.3079 -> no
+[SNAP] Q2 01:01 HOME ball 1&19 at own 9 | score H7-A10 (off -3) | TO H2 A3 | clock stopped
+    kneel: no=0.999 kneel=0.001 draw=0.8549 -> no
+    spike: no=1.000 spike=0.000 draw=0.5299 -> no
+    call_pass: run=0.089 pass=0.911 draw=0.5163 -> PASS
+    personnel: 11=0.915 12=0.059 21=0.007 13=0.003 22=0.001 10/01=0.013 heavy=0.002 draw=0.6381 -> 11
+    pass_type: std=0.893 play_action=0.012 screen=0.093 rpo=0.002 draw=0.0122 -> std
+    def_call: P(blitz)=0.094 P(man)=0.245 P(1-high)=0.242 draw=0.1745 -> no blitz, zone, 2-high (draws 0.175/0.743/0.682)
+    pressure: clean=0.780 pressure=0.220 draw=0.7884 -> clean
+    dropback: throw=0.949 sack=0.000 scramble=0.037 throwaway=0.014 draw=0.2391 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.156 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.230 WR3=0.195 WR4=0.000 WR5=0.204 TE1=0.214 TE2=0.000 TE3=0.000 draw=0.4658 -> WR3
+    air_yards: draw=0.2502 -> 5
+    throw_result: complete=0.786 incomplete=0.195 int=0.019 draw=0.8521 -> incomplete
+  => pass incomplete to WR3 (5 air)
+    timeout_offense: no=0.868 TO=0.132 draw=0.1198 -> TIMEOUT
+    timeout_defense: no=0.958 TO=0.042 draw=0.1732 -> no
+[SNAP] Q2 00:57 HOME ball 2&19 at own 9 | score H7-A10 (off -3) | TO H1 A3 | clock stopped
+    kneel: no=0.983 kneel=0.017 draw=0.4711 -> no
+    spike: no=1.000 spike=0.000 draw=0.9184 -> no
+    call_pass: run=0.047 pass=0.953 draw=0.7346 -> PASS
+    personnel: 11=0.952 12=0.030 21=0.002 13=0.001 22=0.000 10/01=0.012 heavy=0.002 draw=0.8923 -> 11
+    pass_type: std=0.944 play_action=0.004 screen=0.051 rpo=0.001 draw=0.0409 -> std
+    def_call: P(blitz)=0.064 P(man)=0.217 P(1-high)=0.176 draw=0.3969 -> no blitz, zone, 1-high (draws 0.397/0.450/0.060)
+    pressure: clean=0.736 pressure=0.264 draw=0.9475 -> clean
+    dropback: throw=0.932 sack=0.000 scramble=0.041 throwaway=0.027 draw=0.9028 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.143 FB=0.000 WR1=0.265 WR2=0.000 WR3=0.198 WR4=0.176 WR5=0.000 TE1=0.217 TE2=0.000 TE3=0.000 draw=0.1177 -> RB3
+    air_yards: draw=0.5908 -> 2
+    throw_result: complete=0.846 incomplete=0.142 int=0.013 draw=0.0661 -> COMPLETE
+    yac: draw=0.3440 -> 2
+  => pass complete to RB3 (2 air + 2 YAC)
+    timeout_offense: no=0.821 TO=0.179 draw=0.3579 -> no
+    timeout_defense: no=0.917 TO=0.083 draw=0.1277 -> no
+    runoff_secs: draw=0.6802 -> 16.1 tempo Q2 last 2:00, down 1-8
+[SNAP] Q2 00:37 HOME ball 3&15 at own 13 | score H7-A10 (off -3) | TO H1 A3 | clock running
+    kneel: no=0.879 kneel=0.121 draw=0.9771 -> no
+    spike: no=0.994 spike=0.006 draw=0.4823 -> no
+    call_pass: run=0.021 pass=0.979 draw=0.0455 -> PASS
+    personnel: 11=0.966 12=0.015 21=0.001 13=0.000 22=0.000 10/01=0.014 heavy=0.004 draw=0.2156 -> 11
+    pass_type: std=0.956 play_action=0.000 screen=0.043 rpo=0.000 draw=0.6422 -> std
+    def_call: P(blitz)=0.121 P(man)=0.181 P(1-high)=0.672 draw=0.7487 -> no blitz, man, 2-high (draws 0.749/0.079/0.835)
+    pressure: clean=0.636 pressure=0.364 draw=0.4684 -> clean
+    dropback: throw=0.927 sack=0.000 scramble=0.050 throwaway=0.023 draw=0.2779 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.152 FB=0.000 WR1=0.000 WR2=0.247 WR3=0.210 WR4=0.187 WR5=0.000 TE1=0.000 TE2=0.204 TE3=0.000 draw=0.1052 -> RB3
+    air_yards: draw=0.9743 -> 14
+    throw_result: complete=0.581 incomplete=0.386 int=0.033 draw=0.9781 -> INTERCEPTED
+    int_return: draw=0.8797 -> 21
+  => INTERCEPTED (target RB3, 14 air), return 21
+    timeout_offense: no=0.699 TO=0.301 draw=0.3148 -> no
+    timeout_defense: no=0.920 TO=0.080 draw=0.1681 -> no
+[SNAP] Q2 00:31 AWAY ball 1&6 at opp 6 | score H7-A10 (off +3) | TO H1 A3 | clock stopped
+    kneel: no=0.995 kneel=0.005 draw=0.4135 -> no
+    spike: no=1.000 spike=0.000 draw=0.5593 -> no
+    call_pass: run=0.597 pass=0.403 draw=0.8261 -> RUN
+    personnel: 11=0.618 12=0.202 21=0.054 13=0.072 22=0.042 10/01=0.004 heavy=0.007 draw=0.6415 -> 12
+    run_type: rb=0.940 qb_designed=0.039 qb_sneak=0.008 wr_te=0.012 draw=0.4887 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.2671 -> RB2
+    run_yards: draw=0.2664 -> 1 table run[rb,z2,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.0795 -> no
+  => RB2 rb run for 1
+    timeout_offense: no=0.750 TO=0.250 draw=0.8998 -> no
+    timeout_defense: no=0.952 TO=0.048 draw=0.5936 -> no
+    runoff_secs: draw=0.5565 -> 1.0 end-of-half table
+[SNAP] Q2 00:25 AWAY ball 2&5 at opp 5 | score H7-A10 (off +3) | TO H1 A3 | clock running
+    kneel: no=0.995 kneel=0.005 draw=0.8622 -> no
+    spike: no=0.976 spike=0.024 draw=0.0678 -> no
+    call_pass: run=0.351 pass=0.649 draw=0.2183 -> PASS
+    personnel: 11=0.669 12=0.205 21=0.029 13=0.047 22=0.013 10/01=0.011 heavy=0.026 draw=0.7839 -> 12
+    pass_type: std=0.693 play_action=0.269 screen=0.027 rpo=0.010 draw=0.2520 -> std
+    def_call: P(blitz)=0.275 P(man)=0.584 P(1-high)=0.838 draw=0.7050 -> no blitz, man, 2-high (draws 0.705/0.085/0.974)
+    pressure: clean=0.736 pressure=0.264 draw=0.2335 -> PRESSURE
+    dropback: throw=0.497 sack=0.217 scramble=0.045 throwaway=0.241 draw=0.1031 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.156 RB3=0.000 FB=0.000 WR1=0.251 WR2=0.221 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.182 TE3=0.190 draw=0.3539 -> WR1
+    air_yards: draw=0.7680 -> 4
+    throw_result: complete=0.498 incomplete=0.470 int=0.032 draw=0.0276 -> COMPLETE
+    yac: draw=0.5101 -> 2
+  => pass complete to WR1 (4 air + 2 YAC) | TOUCHDOWN (out of bounds)
+[TRY] Q2 00:17 AWAY ball -- at opp 5 | score H7-A16 (off +9) | TO H1 A3 | clock stopped
+    go_for_two: kick=0.966 go2=0.034 draw=0.1039 -> kick
+    xp: miss=0.045 make=0.955 draw=0.8506 -> good
+  => extra point good
+[KICKOFF] Q2 00:17 AWAY ball -- at opp 5 | score H7-A17 (off +10) | TO H1 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.4567 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.3533 -> receiving ball start at own 29
+  => kickoff, returned to own 29
+    timeout_offense: no=0.829 TO=0.171 draw=0.2947 -> no
+    timeout_defense: no=0.792 TO=0.208 draw=0.1182 -> TIMEOUT
+[SNAP] Q2 00:12 HOME ball 1&10 at own 29 | score H7-A17 (off -10) | TO H1 A2 | clock stopped
+    kneel: no=0.781 kneel=0.219 draw=0.5775 -> no
+    spike: no=1.000 spike=0.000 draw=0.1695 -> no
+    call_pass: run=0.090 pass=0.910 draw=0.2120 -> PASS
+    personnel: 11=0.865 12=0.104 21=0.010 13=0.007 22=0.003 10/01=0.008 heavy=0.003 draw=0.0789 -> 11
+    pass_type: std=0.895 play_action=0.045 screen=0.056 rpo=0.003 draw=0.6895 -> std
+    def_call: P(blitz)=0.150 P(man)=0.261 P(1-high)=0.268 draw=0.4104 -> no blitz, zone, 2-high (draws 0.410/0.832/0.994)
+    pressure: clean=0.764 pressure=0.236 draw=0.8598 -> clean
+    dropback: throw=0.936 sack=0.000 scramble=0.037 throwaway=0.026 draw=0.5684 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.153 RB3=0.000 FB=0.000 WR1=0.246 WR2=0.216 WR3=0.184 WR4=0.000 WR5=0.000 TE1=0.202 TE2=0.000 TE3=0.000 draw=0.1080 -> RB2
+    air_yards: draw=0.0114 -> -7
+    throw_result: complete=0.748 incomplete=0.236 int=0.016 draw=0.5361 -> COMPLETE
+    yac: draw=0.3170 -> 5
+  => pass complete to RB2 (-7 air + 5 YAC)
+    timeout_offense: no=0.786 TO=0.214 draw=0.2249 -> no
+    timeout_defense: no=0.966 TO=0.034 draw=0.9738 -> no
+    runoff_secs: draw=0.5110 -> 1.0 end-of-half table
+[SNAP] Q2 00:06 HOME ball 2&12 at own 27 | score H7-A17 (off -10) | TO H1 A2 | clock running
+    kneel: no=0.781 kneel=0.219 draw=0.6688 -> no
+    spike: no=0.976 spike=0.024 draw=0.9883 -> no
+    call_pass: run=0.046 pass=0.954 draw=0.5665 -> PASS
+    personnel: 11=0.925 12=0.055 21=0.005 13=0.002 22=0.001 10/01=0.011 heavy=0.002 draw=0.2475 -> 11
+    pass_type: std=0.947 play_action=0.011 screen=0.041 rpo=0.001 draw=0.4674 -> std
+    def_call: P(blitz)=0.137 P(man)=0.251 P(1-high)=0.206 draw=0.3489 -> no blitz, zone, 2-high (draws 0.349/0.834/0.432)
+    pressure: clean=0.731 pressure=0.269 draw=0.5782 -> clean
+    dropback: throw=0.933 sack=0.000 scramble=0.040 throwaway=0.026 draw=0.8247 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.148 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.247 WR2=0.217 WR3=0.185 WR4=0.000 WR5=0.000 TE1=0.203 TE2=0.000 TE3=0.000 draw=0.8329 -> TE1
+    air_yards: draw=0.8899 -> 17
+    throw_result: complete=0.630 incomplete=0.325 int=0.044 draw=0.4327 -> COMPLETE
+    yac: draw=0.2880 -> 0
+  => pass complete to TE1 (17 air + 0 YAC)
+    timeout_offense: no=0.648 TO=0.352 draw=0.6793 -> no
+    timeout_defense: no=0.966 TO=0.034 draw=0.1109 -> no
+    runoff_secs: draw=0.0125 -> 0.0 end-of-half table
+[SNAP] Q2 00:02 HOME ball 1&10 at own 44 | score H7-A17 (off -10) | TO H1 A2 | clock running
+    kneel: no=0.781 kneel=0.219 draw=0.8875 -> no
+    spike: no=1.000 spike=0.000 draw=0.6254 -> no
+    hail_mary: P(td)=0.059 P(int)=0.235 draw=0.7237 -> incomplete
+  => Hail Mary incomplete
+[KICKOFF] Q3 15:00 HOME ball -- at own 44 | score H7-A17 (off -10) | TO H3 A3 | clock stopped
+    onside_attempt: regular=0.997 onside=0.003 draw=0.0600 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.3586 -> receiving ball start at own 32
+  => kickoff, returned to own 32
+    timeout_offense: no=0.993 TO=0.007 draw=0.1688 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.8623 -> no
+[SNAP] Q3 15:00 AWAY ball 1&10 at own 32 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0450 -> no
+    spike: no=1.000 spike=0.000 draw=0.7980 -> no
+    call_pass: run=0.531 pass=0.469 draw=0.1065 -> PASS
+    personnel: 11=0.485 12=0.318 21=0.121 13=0.045 22=0.015 10/01=0.007 heavy=0.010 draw=0.4457 -> 11
+    pass_type: std=0.522 play_action=0.330 screen=0.126 rpo=0.022 draw=0.9872 -> rpo
+    def_call: P(blitz)=0.273 P(man)=0.320 P(1-high)=0.862 draw=0.9703 -> no blitz, man, 1-high (draws 0.970/0.243/0.158)
+    pressure: clean=0.837 pressure=0.163 draw=0.9175 -> clean
+    dropback: throw=0.933 sack=0.000 scramble=0.056 throwaway=0.010 draw=0.1366 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.146 RB3=0.000 FB=0.000 WR1=0.254 WR2=0.216 WR3=0.190 WR4=0.000 WR5=0.000 TE1=0.195 TE2=0.000 TE3=0.000 draw=0.1880 -> WR1
+    air_yards: draw=0.6374 -> 7
+    throw_result: complete=0.728 incomplete=0.259 int=0.013 draw=0.5688 -> COMPLETE
+    yac: draw=0.4926 -> 2
+  => pass complete to WR1 (7 air + 2 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.0994 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.8939 -> no
+    runoff_secs: draw=0.1797 -> 28.1 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 14:26 AWAY ball 2&1 at own 41 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7631 -> no
+    spike: no=1.000 spike=0.000 draw=0.6027 -> no
+    call_pass: run=0.727 pass=0.273 draw=0.7948 -> RUN
+    personnel: 11=0.413 12=0.327 21=0.157 13=0.054 22=0.033 10/01=0.002 heavy=0.015 draw=0.3264 -> 11
+    run_type: rb=0.920 qb_designed=0.018 qb_sneak=0.044 wr_te=0.019 draw=0.0108 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.9406 -> RB1
+    run_yards: draw=0.4883 -> 3 table run[rb,z5,s1]
+    fumble: no=0.993 fumble=0.007 draw=0.2631 -> no
+    penalty: draw=0.0272 -> off holding -10
+  => RB1 rb run for 3 | PENALTY off holding 10 (play nullified)
+    timeout_offense: no=0.978 TO=0.022 draw=0.9056 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.2118 -> no
+[SNAP] Q3 14:04 AWAY ball 2&11 at own 31 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.3434 -> no
+    spike: no=1.000 spike=0.000 draw=0.6219 -> no
+    call_pass: run=0.253 pass=0.747 draw=0.4094 -> PASS
+    personnel: 11=0.648 12=0.226 21=0.077 13=0.022 22=0.006 10/01=0.011 heavy=0.009 draw=0.0078 -> 11
+    pass_type: std=0.744 play_action=0.124 screen=0.122 rpo=0.010 draw=0.4062 -> std
+    def_call: P(blitz)=0.276 P(man)=0.519 P(1-high)=0.565 draw=0.1035 -> BLITZ, zone, 1-high (draws 0.104/0.629/0.051)
+    pressure: clean=0.670 pressure=0.330 draw=0.8166 -> clean
+    dropback: throw=0.962 sack=0.000 scramble=0.028 throwaway=0.010 draw=0.9354 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.150 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.270 WR2=0.000 WR3=0.202 WR4=0.170 WR5=0.000 TE1=0.208 TE2=0.000 TE3=0.000 draw=0.2266 -> WR1
+    air_yards: draw=0.4610 -> 7
+    throw_result: complete=0.776 incomplete=0.209 int=0.015 draw=0.8576 -> incomplete
+  => pass incomplete to WR1 (7 air)
+    timeout_offense: no=0.978 TO=0.022 draw=0.8170 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.3004 -> no
+[SNAP] Q3 13:58 AWAY ball 3&11 at own 31 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.4488 -> no
+    spike: no=1.000 spike=0.000 draw=0.6196 -> no
+    call_pass: run=0.057 pass=0.943 draw=0.7366 -> PASS
+    personnel: 11=0.860 12=0.083 21=0.012 13=0.002 22=0.002 10/01=0.021 heavy=0.020 draw=0.8034 -> 11
+    pass_type: std=0.911 play_action=0.008 screen=0.081 rpo=0.001 draw=0.5539 -> std
+    def_call: P(blitz)=0.350 P(man)=0.321 P(1-high)=0.312 draw=0.7071 -> no blitz, zone, 1-high (draws 0.707/0.921/0.020)
+    pressure: clean=0.675 pressure=0.325 draw=0.0341 -> PRESSURE
+    dropback: throw=0.562 sack=0.275 scramble=0.099 throwaway=0.064 draw=0.2018 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.123 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.261 WR2=0.246 WR3=0.000 WR4=0.177 WR5=0.000 TE1=0.193 TE2=0.000 TE3=0.000 draw=0.0828 -> RB1
+    air_yards: draw=0.4766 -> 1
+    throw_result: complete=0.820 incomplete=0.174 int=0.007 draw=0.2198 -> COMPLETE
+    yac: draw=0.8902 -> 11
+  => pass complete to RB1 (1 air + 11 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.1465 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.3444 -> no
+    runoff_secs: draw=0.9715 -> 43.1 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 13:11 AWAY ball 1&10 at own 43 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9106 -> no
+    spike: no=1.000 spike=0.000 draw=0.8155 -> no
+    call_pass: run=0.524 pass=0.476 draw=0.7096 -> RUN
+    personnel: 11=0.418 12=0.335 21=0.147 13=0.057 22=0.030 10/01=0.004 heavy=0.009 draw=0.6120 -> 12
+    run_type: rb=0.950 qb_designed=0.021 qb_sneak=0.002 wr_te=0.028 draw=0.9111 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.7265 -> RB1
+    run_yards: draw=0.2966 -> 2 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.8828 -> no
+  => RB1 rb run for 2 (out of bounds)
+    timeout_offense: no=0.987 TO=0.013 draw=0.7012 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.2933 -> no
+    runoff_secs: draw=0.7722 -> 35.1 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 12:31 AWAY ball 2&8 at own 45 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2695 -> no
+    spike: no=1.000 spike=0.000 draw=0.9241 -> no
+    call_pass: run=0.326 pass=0.674 draw=0.6212 -> PASS
+    personnel: 11=0.588 12=0.260 21=0.092 13=0.032 22=0.009 10/01=0.010 heavy=0.009 draw=0.2061 -> 11
+    pass_type: std=0.687 play_action=0.180 screen=0.119 rpo=0.014 draw=0.4792 -> std
+    def_call: P(blitz)=0.347 P(man)=0.348 P(1-high)=0.840 draw=0.7726 -> no blitz, man, 1-high (draws 0.773/0.012/0.121)
+    pressure: clean=0.780 pressure=0.220 draw=0.4344 -> clean
+    dropback: throw=0.942 sack=0.000 scramble=0.046 throwaway=0.012 draw=0.8895 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.167 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.257 WR3=0.226 WR4=0.190 WR5=0.000 TE1=0.000 TE2=0.160 TE3=0.000 draw=0.6173 -> WR3
+    air_yards: draw=0.4224 -> 6
+    throw_result: complete=0.731 incomplete=0.260 int=0.009 draw=0.0592 -> COMPLETE
+    yac: draw=0.9028 -> 7
+  => pass complete to WR3 (6 air + 7 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.8377 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.4117 -> no
+    runoff_secs: draw=0.0985 -> 23.9 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 12:02 AWAY ball 1&10 at opp 42 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8494 -> no
+    spike: no=1.000 spike=0.000 draw=0.4825 -> no
+    call_pass: run=0.549 pass=0.451 draw=0.3834 -> PASS
+    personnel: 11=0.494 12=0.303 21=0.118 13=0.050 22=0.017 10/01=0.008 heavy=0.010 draw=0.3141 -> 11
+    pass_type: std=0.515 play_action=0.318 screen=0.142 rpo=0.026 draw=0.7283 -> play_action
+    def_call: P(blitz)=0.294 P(man)=0.537 P(1-high)=0.629 draw=0.1083 -> BLITZ, zone, 1-high (draws 0.108/0.684/0.281)
+    pressure: clean=0.579 pressure=0.421 draw=0.0804 -> PRESSURE
+    dropback: throw=0.629 sack=0.156 scramble=0.073 throwaway=0.142 draw=0.6184 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.146 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.263 WR2=0.224 WR3=0.000 WR4=0.165 WR5=0.000 TE1=0.202 TE2=0.000 TE3=0.000 draw=0.5349 -> WR2
+    air_yards: draw=0.5229 -> 15
+    throw_result: complete=0.586 incomplete=0.379 int=0.035 draw=0.4351 -> COMPLETE
+    yac: draw=0.6478 -> 3
+  => pass complete to WR2 (15 air + 3 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.9125 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.3910 -> no
+    runoff_secs: draw=0.8244 -> 38.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 11:18 AWAY ball 1&10 at opp 24 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7002 -> no
+    spike: no=1.000 spike=0.000 draw=0.6181 -> no
+    call_pass: run=0.628 pass=0.372 draw=0.4090 -> RUN
+    personnel: 11=0.398 12=0.318 21=0.145 13=0.081 22=0.043 10/01=0.005 heavy=0.010 draw=0.8629 -> 13
+    run_type: rb=0.948 qb_designed=0.020 qb_sneak=0.001 wr_te=0.030 draw=0.6005 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.2307 -> RB2
+    run_yards: draw=0.6689 -> 5 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.2915 -> no
+  => RB2 rb run for 5
+    timeout_offense: no=0.987 TO=0.013 draw=0.3475 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.4064 -> no
+    runoff_secs: draw=0.0531 -> 19.7 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 10:53 AWAY ball 2&5 at opp 19 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2846 -> no
+    spike: no=1.000 spike=0.000 draw=0.5216 -> no
+    call_pass: run=0.569 pass=0.431 draw=0.2744 -> PASS
+    personnel: 11=0.544 12=0.275 21=0.098 13=0.044 22=0.023 10/01=0.008 heavy=0.009 draw=0.6291 -> 12
+    pass_type: std=0.494 play_action=0.367 screen=0.118 rpo=0.021 draw=0.3725 -> std
+    def_call: P(blitz)=0.305 P(man)=0.615 P(1-high)=0.923 draw=0.2059 -> BLITZ, man, 1-high (draws 0.206/0.405/0.163)
+    pressure: clean=0.682 pressure=0.318 draw=0.6999 -> clean
+    dropback: throw=0.948 sack=0.000 scramble=0.034 throwaway=0.017 draw=0.1798 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.178 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.223 WR4=0.186 WR5=0.000 TE1=0.000 TE2=0.185 TE3=0.228 draw=0.0728 -> RB1
+    air_yards: draw=0.0496 -> -6
+    throw_result: complete=0.711 incomplete=0.280 int=0.009 draw=0.8352 -> incomplete
+  => pass incomplete to RB1 (-6 air)
+    timeout_offense: no=0.978 TO=0.022 draw=0.4186 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.3748 -> no
+[SNAP] Q3 10:49 AWAY ball 3&5 at opp 19 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.4111 -> no
+    spike: no=1.000 spike=0.000 draw=0.4865 -> no
+    call_pass: run=0.083 pass=0.917 draw=0.8626 -> PASS
+    personnel: 11=0.841 12=0.099 21=0.014 13=0.007 22=0.005 10/01=0.020 heavy=0.015 draw=0.4633 -> 11
+    pass_type: std=0.938 play_action=0.014 screen=0.046 rpo=0.003 draw=0.2233 -> std
+    def_call: P(blitz)=0.333 P(man)=0.604 P(1-high)=0.788 draw=0.5506 -> no blitz, man, 1-high (draws 0.551/0.436/0.594)
+    pressure: clean=0.694 pressure=0.306 draw=0.0587 -> PRESSURE
+    dropback: throw=0.561 sack=0.226 scramble=0.118 throwaway=0.096 draw=0.3123 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.144 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.229 WR2=0.226 WR3=0.181 WR4=0.000 WR5=0.000 TE1=0.219 TE2=0.000 TE3=0.000 draw=0.5045 -> WR2
+    air_yards: draw=0.6062 -> 11
+    throw_result: complete=0.441 incomplete=0.515 int=0.044 draw=0.8591 -> incomplete
+  => pass incomplete to WR2 (11 air)
+    timeout_offense: no=0.978 TO=0.022 draw=0.2898 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.6050 -> no
+[SNAP] Q3 10:45 AWAY ball 4&5 at opp 19 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5028 -> no
+    spike: no=1.000 spike=0.000 draw=0.2890 -> no
+    fourth_down: go=0.018 punt=0.001 fg=0.981 draw=0.0150 -> go
+    call_pass: run=0.046 pass=0.954 draw=0.5732 -> PASS
+    personnel: 11=0.806 12=0.126 21=0.013 13=0.010 22=0.006 10/01=0.020 heavy=0.019 draw=0.1009 -> 11
+    pass_type: std=0.948 play_action=0.017 screen=0.035 rpo=0.000 draw=0.7462 -> std
+    def_call: P(blitz)=0.324 P(man)=0.745 P(1-high)=0.884 draw=0.2820 -> BLITZ, man, 1-high (draws 0.282/0.288/0.481)
+    pressure: clean=0.574 pressure=0.426 draw=0.2337 -> PRESSURE
+    dropback: throw=0.699 sack=0.175 scramble=0.037 throwaway=0.089 draw=0.3711 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.157 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.245 WR3=0.197 WR4=0.164 WR5=0.000 TE1=0.237 TE2=0.000 TE3=0.000 draw=0.9371 -> TE1
+    air_yards: draw=0.0627 -> 1
+    throw_result: complete=0.729 incomplete=0.260 int=0.011 draw=0.4327 -> COMPLETE
+    yac: draw=0.4803 -> 2
+  => pass complete to TE1 (1 air + 2 YAC)
+  => turnover on downs
+    timeout_offense: no=0.993 TO=0.007 draw=0.1665 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.2119 -> no
+[SNAP] Q3 10:37 HOME ball 1&10 at own 16 | score H7-A17 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.6459 -> no
+    spike: no=1.000 spike=0.000 draw=0.5378 -> no
+    call_pass: run=0.545 pass=0.455 draw=0.9508 -> RUN
+    personnel: 11=0.445 12=0.353 21=0.110 13=0.063 22=0.021 10/01=0.003 heavy=0.006 draw=0.2897 -> 11
+    run_type: rb=0.943 qb_designed=0.025 qb_sneak=0.002 wr_te=0.030 draw=0.9036 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.2682 -> RB1
+    run_yards: draw=0.7728 -> 6 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.9189 -> no
+  => RB1 rb run for 6
+    timeout_offense: no=0.995 TO=0.005 draw=0.3375 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7771 -> no
+    runoff_secs: draw=0.8715 -> 37.5 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 09:53 HOME ball 2&4 at own 22 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.6212 -> no
+    spike: no=1.000 spike=0.000 draw=0.7482 -> no
+    call_pass: run=0.573 pass=0.427 draw=0.9257 -> RUN
+    personnel: 11=0.479 12=0.335 21=0.101 13=0.055 22=0.022 10/01=0.003 heavy=0.006 draw=0.9533 -> 13
+    run_type: rb=0.975 qb_designed=0.012 qb_sneak=0.000 wr_te=0.013 draw=0.1212 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.6398 -> RB2
+    run_yards: draw=0.7814 -> 7 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.0676 -> no
+  => RB2 rb run for 7
+    timeout_offense: no=0.995 TO=0.005 draw=0.9665 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.5479 -> no
+    runoff_secs: draw=0.3492 -> 30.5 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 09:17 HOME ball 1&10 at own 29 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0936 -> no
+    spike: no=1.000 spike=0.000 draw=0.9117 -> no
+    call_pass: run=0.497 pass=0.503 draw=0.2354 -> PASS
+    personnel: 11=0.544 12=0.307 21=0.085 13=0.042 22=0.010 10/01=0.006 heavy=0.006 draw=0.1764 -> 11
+    pass_type: std=0.554 play_action=0.323 screen=0.103 rpo=0.020 draw=0.4319 -> std
+    def_call: P(blitz)=0.266 P(man)=0.308 P(1-high)=0.373 draw=0.8295 -> no blitz, zone, 1-high (draws 0.829/0.356/0.176)
+    pressure: clean=0.784 pressure=0.216 draw=0.7146 -> clean
+    dropback: throw=0.947 sack=0.000 scramble=0.043 throwaway=0.010 draw=0.6370 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.156 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.280 WR2=0.239 WR3=0.000 WR4=0.176 WR5=0.000 TE1=0.000 TE2=0.149 TE3=0.000 draw=0.8293 -> WR4
+    air_yards: draw=0.5745 -> 9
+    throw_result: complete=0.735 incomplete=0.239 int=0.026 draw=0.4008 -> COMPLETE
+    yac: draw=0.9936 -> 40
+  => pass complete to WR4 (9 air + 40 YAC) (out of bounds)
+    timeout_offense: no=0.995 TO=0.005 draw=0.2706 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.5845 -> no
+    runoff_secs: draw=0.5438 -> 30.7 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 08:38 HOME ball 1&10 at opp 22 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3944 -> no
+    spike: no=1.000 spike=0.000 draw=0.1390 -> no
+    call_pass: run=0.600 pass=0.400 draw=0.1361 -> PASS
+    personnel: 11=0.533 12=0.289 21=0.087 13=0.059 22=0.015 10/01=0.009 heavy=0.007 draw=0.6464 -> 12
+    pass_type: std=0.447 play_action=0.433 screen=0.100 rpo=0.021 draw=0.9509 -> screen
+    def_call: P(blitz)=0.297 P(man)=0.306 P(1-high)=0.339 draw=0.3299 -> no blitz, zone, 1-high (draws 0.330/0.916/0.308)
+    pressure: clean=0.872 pressure=0.128 draw=0.3506 -> clean
+    dropback: throw=0.986 sack=0.000 scramble=0.001 throwaway=0.013 draw=0.2490 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.435 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.152 WR5=0.156 TE1=0.168 TE2=0.090 TE3=0.000 draw=0.2991 -> RB1
+    air_yards: draw=0.6879 -> -3
+    throw_result: complete=0.911 incomplete=0.084 int=0.005 draw=0.2428 -> COMPLETE
+    yac: draw=0.7607 -> 16
+  => pass complete to RB1 (-3 air + 16 YAC)
+    timeout_offense: no=0.995 TO=0.005 draw=0.2236 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9671 -> no
+    runoff_secs: draw=0.4464 -> 32.1 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 08:00 HOME ball 1&9 at opp 9 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8620 -> no
+    spike: no=1.000 spike=0.000 draw=0.9417 -> no
+    call_pass: run=0.614 pass=0.386 draw=0.6033 -> RUN
+    personnel: 11=0.533 12=0.282 21=0.100 13=0.052 22=0.027 10/01=0.003 heavy=0.003 draw=0.6009 -> 12
+    run_type: rb=0.910 qb_designed=0.069 qb_sneak=0.002 wr_te=0.019 draw=0.0934 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.1694 -> RB1
+    run_yards: draw=0.1483 -> 0 table run[rb,z2,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.5567 -> no
+  => RB1 rb run for 0
+    timeout_offense: no=0.995 TO=0.005 draw=0.2125 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7483 -> no
+    runoff_secs: draw=0.1913 -> 27.5 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 07:27 HOME ball 2&9 at opp 9 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9931 -> no
+    spike: no=1.000 spike=0.000 draw=0.0299 -> no
+    call_pass: run=0.239 pass=0.761 draw=0.9374 -> RUN
+    personnel: 11=0.622 12=0.242 21=0.064 13=0.036 22=0.019 10/01=0.006 heavy=0.011 draw=0.3201 -> 11
+    run_type: rb=0.820 qb_designed=0.146 qb_sneak=0.001 wr_te=0.033 draw=0.4777 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.2692 -> RB2
+    run_yards: draw=0.6158 -> 4 table run[rb,z2,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.5472 -> no
+  => RB2 rb run for 4
+    timeout_offense: no=0.995 TO=0.005 draw=0.1694 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.6047 -> no
+    runoff_secs: draw=0.1941 -> 27.5 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 06:53 HOME ball 3&5 at opp 5 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9208 -> no
+    spike: no=1.000 spike=0.000 draw=0.9716 -> no
+    call_pass: run=0.044 pass=0.956 draw=0.7867 -> PASS
+    personnel: 11=0.830 12=0.118 21=0.009 13=0.008 22=0.003 10/01=0.017 heavy=0.016 draw=0.3194 -> 11
+    pass_type: std=0.961 play_action=0.024 screen=0.012 rpo=0.003 draw=0.7542 -> std
+    def_call: P(blitz)=0.400 P(man)=0.763 P(1-high)=0.831 draw=0.6320 -> no blitz, man, 1-high (draws 0.632/0.649/0.594)
+    pressure: clean=0.638 pressure=0.362 draw=0.9870 -> clean
+    dropback: throw=0.932 sack=0.000 scramble=0.049 throwaway=0.019 draw=0.8701 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.156 FB=0.000 WR1=0.000 WR2=0.246 WR3=0.197 WR4=0.164 WR5=0.000 TE1=0.238 TE2=0.000 TE3=0.000 draw=0.9565 -> TE1
+    air_yards: draw=0.6002 -> 4
+    throw_result: complete=0.619 incomplete=0.342 int=0.039 draw=0.3620 -> COMPLETE
+    yac: draw=0.0682 -> 0
+  => pass complete to TE1 (4 air + 0 YAC)
+    timeout_offense: no=0.995 TO=0.005 draw=0.9089 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.5198 -> no
+    runoff_secs: draw=0.5054 -> 33.1 tempo Q1-Q3 (not Q2 last 2:00), down 9-16
+[SNAP] Q3 06:15 HOME ball 4&1 at opp 1 | score H7-A17 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2474 -> no
+    spike: no=1.000 spike=0.000 draw=0.7935 -> no
+    fourth_down: go=0.970 punt=0.000 fg=0.030 draw=0.3820 -> go
+    call_pass: run=0.601 pass=0.399 draw=0.1697 -> PASS
+    personnel: 11=0.380 12=0.397 21=0.030 13=0.103 22=0.053 10/01=0.009 heavy=0.029 draw=0.9307 -> 22
+    pass_type: std=0.251 play_action=0.736 screen=0.004 rpo=0.009 draw=0.0652 -> std
+    def_call: P(blitz)=0.602 P(man)=0.835 P(1-high)=0.961 draw=0.3514 -> BLITZ, man, 1-high (draws 0.351/0.760/0.830)
+    pressure: clean=0.559 pressure=0.441 draw=0.2622 -> PRESSURE
+    dropback: throw=0.713 sack=0.181 scramble=0.084 throwaway=0.021 draw=0.3647 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.099 RB2=0.116 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.351 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.266 TE2=0.169 TE3=0.000 draw=0.4523 -> WR2
+    air_yards: draw=0.2309 -> 2
+    throw_result: complete=0.411 incomplete=0.540 int=0.049 draw=0.6348 -> incomplete
+  => pass incomplete to WR2 (2 air)
+  => turnover on downs
+    timeout_offense: no=0.993 TO=0.007 draw=0.5075 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.8608 -> no
+[SNAP] Q3 06:12 AWAY ball 1&10 at own 1 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.6803 -> no
+    spike: no=1.000 spike=0.000 draw=0.3775 -> no
+    call_pass: run=0.663 pass=0.337 draw=0.8640 -> RUN
+    personnel: 11=0.366 12=0.351 21=0.133 13=0.096 22=0.041 10/01=0.003 heavy=0.009 draw=0.4578 -> 12
+    run_type: rb=0.965 qb_designed=0.015 qb_sneak=0.005 wr_te=0.016 draw=0.6142 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.2445 -> RB1
+    run_yards: draw=0.2623 -> 1 table run[rb,z6,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.2950 -> no
+  => RB1 rb run for 1
+    timeout_offense: no=0.987 TO=0.013 draw=0.4940 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.7847 -> no
+    runoff_secs: draw=0.5120 -> 33.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 05:33 AWAY ball 2&9 at own 2 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0475 -> no
+    spike: no=1.000 spike=0.000 draw=0.7146 -> no
+    call_pass: run=0.420 pass=0.580 draw=0.7411 -> RUN
+    personnel: 11=0.491 12=0.303 21=0.105 13=0.063 22=0.023 10/01=0.005 heavy=0.010 draw=0.0023 -> 11
+    run_type: rb=0.941 qb_designed=0.031 qb_sneak=0.002 wr_te=0.026 draw=0.7308 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.0004 -> RB1
+    run_yards: draw=0.6529 -> 4 table run[rb,z6,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.4331 -> no
+  => RB1 rb run for 4
+    timeout_offense: no=0.987 TO=0.013 draw=0.9688 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.5887 -> no
+    runoff_secs: draw=0.9131 -> 38.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 04:49 AWAY ball 3&5 at own 6 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.7904 -> no
+    spike: no=1.000 spike=0.000 draw=0.3875 -> no
+    call_pass: run=0.093 pass=0.907 draw=0.1630 -> PASS
+    personnel: 11=0.811 12=0.123 21=0.015 13=0.011 22=0.004 10/01=0.019 heavy=0.017 draw=0.2963 -> 11
+    pass_type: std=0.952 play_action=0.013 screen=0.033 rpo=0.002 draw=0.2678 -> std
+    def_call: P(blitz)=0.348 P(man)=0.510 P(1-high)=0.820 draw=0.6632 -> no blitz, man, 1-high (draws 0.663/0.145/0.423)
+    pressure: clean=0.711 pressure=0.289 draw=0.0352 -> PRESSURE
+    dropback: throw=0.615 sack=0.227 scramble=0.086 throwaway=0.071 draw=0.6672 -> sack
+    sack_yards: draw=0.2012 -> -7
+    strip_sack: no=0.881 fumble=0.119 draw=0.3553 -> no
+    penalty: draw=0.0004 -> def holding +5
+  => QB sacked for -7 | PENALTY def holding 5 (play nullified)
+    timeout_offense: no=0.978 TO=0.022 draw=0.9972 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.7099 -> no
+[SNAP] Q3 04:44 AWAY ball 1&10 at own 11 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8638 -> no
+    spike: no=1.000 spike=0.000 draw=0.0229 -> no
+    call_pass: run=0.608 pass=0.392 draw=0.3679 -> PASS
+    personnel: 11=0.465 12=0.323 21=0.110 13=0.065 22=0.020 10/01=0.006 heavy=0.010 draw=0.6913 -> 12
+    pass_type: std=0.402 play_action=0.496 screen=0.087 rpo=0.014 draw=0.7332 -> play_action
+    def_call: P(blitz)=0.273 P(man)=0.274 P(1-high)=0.408 draw=0.9802 -> no blitz, zone, 1-high (draws 0.980/0.277/0.317)
+    pressure: clean=0.710 pressure=0.290 draw=0.8086 -> clean
+    dropback: throw=0.930 sack=0.000 scramble=0.052 throwaway=0.018 draw=0.7835 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.158 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.285 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.202 TE1=0.219 TE2=0.000 TE3=0.136 draw=0.6739 -> TE1
+    air_yards: draw=0.4736 -> 4
+    throw_result: complete=0.872 incomplete=0.121 int=0.007 draw=0.9831 -> incomplete
+  => pass incomplete to TE1 (4 air)
+    timeout_offense: no=0.978 TO=0.022 draw=0.3428 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.9252 -> no
+[SNAP] Q3 04:38 AWAY ball 2&10 at own 11 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.9164 -> no
+    spike: no=1.000 spike=0.000 draw=0.1298 -> no
+    call_pass: run=0.340 pass=0.660 draw=0.8115 -> RUN
+    personnel: 11=0.537 12=0.281 21=0.099 13=0.048 22=0.019 10/01=0.005 heavy=0.010 draw=0.1402 -> 11
+    run_type: rb=0.936 qb_designed=0.035 qb_sneak=0.002 wr_te=0.027 draw=0.7423 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.3760 -> RB1
+    run_yards: draw=0.5822 -> 4 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.9578 -> no
+  => RB1 rb run for 4
+    timeout_offense: no=0.987 TO=0.013 draw=0.6802 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.6174 -> no
+    runoff_secs: draw=0.7707 -> 36.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 03:56 AWAY ball 3&6 at own 15 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9475 -> no
+    spike: no=1.000 spike=0.000 draw=0.9552 -> no
+    call_pass: run=0.066 pass=0.934 draw=0.6562 -> PASS
+    pre_snap_penalty: none=0.967 off=0.025 def=0.008 draw=0.0240 -> offense -5
+  => false start/delay, offense -5
+    timeout_offense: no=0.978 TO=0.022 draw=0.1994 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.9335 -> no
+[SNAP] Q3 03:36 AWAY ball 3&11 at own 10 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5350 -> no
+    spike: no=1.000 spike=0.000 draw=0.5419 -> no
+    call_pass: run=0.079 pass=0.921 draw=0.9170 -> PASS
+    personnel: 11=0.853 12=0.088 21=0.011 13=0.004 22=0.003 10/01=0.020 heavy=0.022 draw=0.5857 -> 11
+    pass_type: std=0.909 play_action=0.007 screen=0.084 rpo=0.001 draw=0.8448 -> std
+    def_call: P(blitz)=0.329 P(man)=0.515 P(1-high)=0.513 draw=0.0022 -> BLITZ, zone, 2-high (draws 0.002/0.780/0.913)
+    pressure: clean=0.540 pressure=0.460 draw=0.6946 -> clean
+    dropback: throw=0.959 sack=0.000 scramble=0.032 throwaway=0.009 draw=0.7180 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.127 RB3=0.000 FB=0.000 WR1=0.255 WR2=0.241 WR3=0.000 WR4=0.000 WR5=0.189 TE1=0.189 TE2=0.000 TE3=0.000 draw=0.4011 -> WR2
+    air_yards: draw=0.3771 -> 11
+    throw_result: complete=0.697 incomplete=0.277 int=0.027 draw=0.5611 -> COMPLETE
+    yac: draw=0.4768 -> 1
+  => pass complete to WR2 (11 air + 1 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.8914 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.3043 -> no
+    runoff_secs: draw=0.7338 -> 37.1 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 02:52 AWAY ball 1&10 at own 22 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9880 -> no
+    spike: no=1.000 spike=0.000 draw=0.3064 -> no
+    call_pass: run=0.566 pass=0.434 draw=0.9924 -> RUN
+    personnel: 11=0.406 12=0.337 21=0.135 13=0.073 22=0.037 10/01=0.003 heavy=0.009 draw=0.9991 -> heavy
+    run_type: rb=0.951 qb_designed=0.021 qb_sneak=0.001 wr_te=0.027 draw=0.4636 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.995 RB2=0.000 RB3=0.000 FB=0.005 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.0833 -> RB1
+    run_yards: draw=0.7609 -> 6 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.6976 -> no
+  => RB1 rb run for 6
+    timeout_offense: no=0.987 TO=0.013 draw=0.7789 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.8062 -> no
+    runoff_secs: draw=0.2788 -> 30.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 02:16 AWAY ball 2&4 at own 28 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0439 -> no
+    spike: no=1.000 spike=0.000 draw=0.7489 -> no
+    call_pass: run=0.604 pass=0.396 draw=0.4615 -> RUN
+    personnel: 11=0.433 12=0.323 21=0.126 13=0.066 22=0.039 10/01=0.003 heavy=0.010 draw=0.0202 -> 11
+    run_type: rb=0.952 qb_designed=0.019 qb_sneak=0.000 wr_te=0.028 draw=0.4432 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.9035 -> RB1
+    run_yards: draw=0.5689 -> 4 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.1676 -> no
+  => RB1 rb run for 4
+    timeout_offense: no=0.987 TO=0.013 draw=0.9211 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.7448 -> no
+    runoff_secs: draw=0.8268 -> 36.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 01:34 AWAY ball 1&10 at own 32 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8843 -> no
+    spike: no=1.000 spike=0.000 draw=0.4694 -> no
+    call_pass: run=0.545 pass=0.455 draw=0.8779 -> RUN
+    personnel: 11=0.416 12=0.331 21=0.135 13=0.069 22=0.037 10/01=0.003 heavy=0.009 draw=0.1407 -> 11
+    run_type: rb=0.936 qb_designed=0.024 qb_sneak=0.001 wr_te=0.039 draw=0.9655 -> wr_te
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.284 WR3=0.290 WR4=0.387 WR5=0.000 TE1=0.000 TE2=0.038 TE3=0.000 draw=0.6693 -> WR4
+    run_yards: draw=0.8686 -> 13 table run[wr_te,z5,s0]
+    fumble: no=0.985 fumble=0.015 draw=0.8754 -> no
+  => WR4 wr te run for 13
+    timeout_offense: no=0.987 TO=0.013 draw=0.7179 -> no
+    timeout_defense: no=0.990 TO=0.010 draw=0.9395 -> no
+    runoff_secs: draw=0.3891 -> 31.5 tempo Q1-Q3 (not Q2 last 2:00), up 9-16
+[SNAP] Q3 00:59 AWAY ball 1&10 at own 45 | score H7-A17 (off +10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8010 -> no
+    spike: no=1.000 spike=0.000 draw=0.5706 -> no
+    call_pass: run=0.541 pass=0.459 draw=0.1520 -> PASS
+    personnel: 11=0.499 12=0.300 21=0.111 13=0.054 22=0.020 10/01=0.007 heavy=0.010 draw=0.1096 -> 11
+    pass_type: std=0.479 play_action=0.368 screen=0.128 rpo=0.024 draw=0.6411 -> play_action
+    def_call: P(blitz)=0.314 P(man)=0.523 P(1-high)=0.938 draw=0.0856 -> BLITZ, man, 1-high (draws 0.086/0.164/0.449)
+    pressure: clean=0.552 pressure=0.448 draw=0.4116 -> PRESSURE
+    dropback: throw=0.621 sack=0.153 scramble=0.075 throwaway=0.150 draw=0.1900 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.162 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.292 WR2=0.000 WR3=0.000 WR4=0.184 WR5=0.207 TE1=0.000 TE2=0.155 TE3=0.000 draw=0.6139 -> WR4
+    air_yards: draw=0.2764 -> 7
+    throw_result: complete=0.624 incomplete=0.361 int=0.016 draw=0.8637 -> incomplete
+  => pass incomplete to WR4 (7 air)
+    timeout_offense: no=0.978 TO=0.022 draw=0.8519 -> no
+    timeout_defense: no=0.987 TO=0.013 draw=0.5269 -> no
+[SNAP] Q3 00:57 AWAY ball 2&10 at own 45 | score H7-A17 (off +10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.1391 -> no
+    spike: no=1.000 spike=0.000 draw=0.1162 -> no
+    call_pass: run=0.281 pass=0.719 draw=0.5481 -> PASS
+    personnel: 11=0.639 12=0.226 21=0.076 13=0.030 22=0.009 10/01=0.011 heavy=0.009 draw=0.9936 -> heavy
+    pass_type: std=0.448 play_action=0.415 screen=0.128 rpo=0.009 draw=0.1297 -> std
+    def_call: P(blitz)=0.379 P(man)=0.252 P(1-high)=0.356 draw=0.4866 -> no blitz, zone, 2-high (draws 0.487/0.297/0.642)
+    pressure: clean=0.768 pressure=0.232 draw=0.2318 -> PRESSURE
+    dropback: throw=0.602 sack=0.225 scramble=0.084 throwaway=0.089 draw=0.6367 -> sack
+    sack_yards: draw=0.1525 -> -10
+    strip_sack: no=0.881 fumble=0.119 draw=0.0198 -> STRIP SACK, LOST
+  => QB sacked for -10 | FUMBLE LOST
+    fumble_return: draw=0.7896 -> RETURNED FOR TD
+[TRY] Q3 00:48 HOME ball -- at own 45 | score H13-A17 (off -4) | TO H3 A3 | clock stopped
+    go_for_two: kick=0.975 go2=0.025 draw=0.7732 -> kick
+    xp: miss=0.045 make=0.955 draw=0.6854 -> good
+  => extra point good
+[KICKOFF] Q3 00:48 HOME ball -- at own 45 | score H14-A17 (off -3) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.0388 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.1305 -> receiving ball start at own 28
+  => kickoff, returned to own 28
+    timeout_offense: no=0.993 TO=0.007 draw=0.3619 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.7828 -> no
+[SNAP] Q3 00:42 AWAY ball 1&10 at own 28 | score H14-A17 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.1086 -> no
+    spike: no=1.000 spike=0.000 draw=0.9076 -> no
+    call_pass: run=0.508 pass=0.492 draw=0.0657 -> PASS
+    personnel: 11=0.527 12=0.300 21=0.091 13=0.053 22=0.016 10/01=0.006 heavy=0.008 draw=0.1569 -> 11
+    pass_type: std=0.532 play_action=0.336 screen=0.113 rpo=0.020 draw=0.3552 -> std
+    def_call: P(blitz)=0.285 P(man)=0.305 P(1-high)=0.846 draw=0.8409 -> no blitz, man, 1-high (draws 0.841/0.006/0.305)
+    pressure: clean=0.779 pressure=0.221 draw=0.9765 -> clean
+    dropback: throw=0.946 sack=0.000 scramble=0.042 throwaway=0.012 draw=0.5935 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.146 RB3=0.000 FB=0.000 WR1=0.254 WR2=0.216 WR3=0.190 WR4=0.000 WR5=0.000 TE1=0.195 TE2=0.000 TE3=0.000 draw=0.4516 -> WR2
+    air_yards: draw=0.2373 -> 5
+    throw_result: complete=0.749 incomplete=0.240 int=0.012 draw=0.3013 -> COMPLETE
+    yac: draw=0.8629 -> 7
+  => pass complete to WR2 (5 air + 7 YAC) (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.7300 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.8178 -> no
+    runoff_secs: draw=0.5625 -> 31.7 tempo Q1-Q3 (not Q2 last 2:00), up 1-8
+[SNAP] Q3 00:05 AWAY ball 1&10 at own 40 | score H14-A17 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3869 -> no
+    spike: no=1.000 spike=0.000 draw=0.7275 -> no
+    call_pass: run=0.493 pass=0.507 draw=0.0066 -> PASS
+    personnel: 11=0.537 12=0.292 21=0.090 13=0.051 22=0.016 10/01=0.006 heavy=0.008 draw=0.7157 -> 12
+    pass_type: std=0.364 play_action=0.553 screen=0.069 rpo=0.014 draw=0.9987 -> rpo
+    def_call: P(blitz)=0.321 P(man)=0.272 P(1-high)=0.389 draw=0.5265 -> no blitz, zone, 2-high (draws 0.526/0.918/0.619)
+    pressure: clean=0.822 pressure=0.178 draw=0.6601 -> clean
+    dropback: throw=0.932 sack=0.000 scramble=0.058 throwaway=0.010 draw=0.0550 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.154 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.278 WR2=0.000 WR3=0.208 WR4=0.000 WR5=0.000 TE1=0.213 TE2=0.147 TE3=0.000 draw=0.1180 -> RB1
+    air_yards: draw=0.8928 -> 5
+    throw_result: complete=0.817 incomplete=0.171 int=0.013 draw=0.3794 -> COMPLETE
+    yac: draw=0.0952 -> 0
+  => pass complete to RB1 (5 air + 0 YAC)
+    timeout_offense: no=0.987 TO=0.013 draw=0.5259 -> no
+    timeout_defense: no=0.999 TO=0.001 draw=0.4961 -> no
+[SNAP] Q4 15:00 AWAY ball 2&5 at own 45 | score H14-A17 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8425 -> no
+    spike: no=1.000 spike=0.000 draw=0.6018 -> no
+    call_pass: run=0.458 pass=0.542 draw=0.9311 -> RUN
+    personnel: 11=0.493 12=0.304 21=0.104 13=0.060 22=0.028 10/01=0.004 heavy=0.008 draw=0.6019 -> 12
+    run_type: rb=0.950 qb_designed=0.024 qb_sneak=0.001 wr_te=0.025 draw=0.1046 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.8880 -> RB1
+    run_yards: draw=0.4308 -> 3 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.1946 -> no
+  => RB1 rb run for 3
+    timeout_offense: no=0.991 TO=0.009 draw=0.8148 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9644 -> no
+    runoff_secs: draw=0.0046 -> 0.0 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 14:55 AWAY ball 3&2 at own 48 | score H14-A17 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9672 -> no
+    spike: no=1.000 spike=0.000 draw=0.8725 -> no
+    call_pass: run=0.368 pass=0.632 draw=0.9839 -> RUN
+    personnel: 11=0.691 12=0.186 21=0.037 13=0.045 22=0.024 10/01=0.005 heavy=0.011 draw=0.9263 -> 13
+    run_type: rb=0.910 qb_designed=0.056 qb_sneak=0.024 wr_te=0.010 draw=0.8163 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.9324 -> RB1
+    run_yards: draw=0.1172 -> 0 table run[rb,z5,s1]
+    fumble: no=0.993 fumble=0.007 draw=0.9689 -> no
+  => RB1 rb run for 0
+    timeout_offense: no=0.991 TO=0.009 draw=0.3060 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.1530 -> no
+    runoff_secs: draw=0.0163 -> 15.4 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 14:35 AWAY ball 4&2 at own 48 | score H14-A17 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0670 -> no
+    spike: no=1.000 spike=0.000 draw=0.3629 -> no
+    fourth_down: go=0.332 punt=0.667 fg=0.000 draw=0.2999 -> go
+    call_pass: run=0.166 pass=0.834 draw=0.2255 -> PASS
+    personnel: 11=0.779 12=0.115 21=0.033 13=0.046 22=0.007 10/01=0.011 heavy=0.009 draw=0.5113 -> 11
+    pass_type: std=0.875 play_action=0.091 screen=0.030 rpo=0.004 draw=0.7773 -> std
+    def_call: P(blitz)=0.332 P(man)=0.817 P(1-high)=0.946 draw=0.0861 -> BLITZ, man, 1-high (draws 0.086/0.332/0.944)
+    pressure: clean=0.663 pressure=0.337 draw=0.8751 -> clean
+    dropback: throw=0.964 sack=0.000 scramble=0.026 throwaway=0.010 draw=0.6945 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.123 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.261 WR2=0.246 WR3=0.000 WR4=0.177 WR5=0.000 TE1=0.193 TE2=0.000 TE3=0.000 draw=0.1082 -> RB1
+    air_yards: draw=0.7457 -> 4
+    throw_result: complete=0.785 incomplete=0.207 int=0.008 draw=0.3205 -> COMPLETE
+    yac: draw=0.3939 -> 3
+  => pass complete to RB1 (4 air + 3 YAC)
+    timeout_offense: no=0.991 TO=0.009 draw=0.4277 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.3016 -> no
+    runoff_secs: draw=0.2979 -> 32.1 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 13:58 AWAY ball 1&10 at opp 45 | score H14-A17 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.1746 -> no
+    spike: no=1.000 spike=0.000 draw=0.7331 -> no
+    call_pass: run=0.573 pass=0.427 draw=0.4080 -> PASS
+    personnel: 11=0.539 12=0.284 21=0.090 13=0.054 22=0.017 10/01=0.007 heavy=0.008 draw=0.2642 -> 11
+    pass_type: std=0.519 play_action=0.335 screen=0.123 rpo=0.023 draw=0.9374 -> screen
+    def_call: P(blitz)=0.311 P(man)=0.318 P(1-high)=0.381 draw=0.5804 -> no blitz, zone, 2-high (draws 0.580/0.995/0.584)
+    pressure: clean=0.867 pressure=0.133 draw=0.8128 -> clean
+    dropback: throw=0.987 sack=0.000 scramble=0.001 throwaway=0.012 draw=0.8226 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.415 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.215 WR2=0.000 WR3=0.163 WR4=0.000 WR5=0.149 TE1=0.000 TE2=0.000 TE3=0.058 draw=0.9455 -> TE3
+    air_yards: draw=0.8654 -> -1
+    throw_result: complete=0.931 incomplete=0.066 int=0.003 draw=0.7900 -> COMPLETE
+    yac: draw=0.8731 -> 17
+  => pass complete to TE3 (-1 air + 17 YAC) (out of bounds)
+    timeout_offense: no=0.991 TO=0.009 draw=0.7668 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7676 -> no
+    runoff_secs: draw=0.7569 -> 35.1 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 13:19 AWAY ball 1&10 at opp 29 | score H14-A17 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2545 -> no
+    spike: no=1.000 spike=0.000 draw=0.5492 -> no
+    call_pass: run=0.632 pass=0.368 draw=0.3275 -> PASS
+    personnel: 11=0.526 12=0.280 21=0.091 13=0.066 22=0.021 10/01=0.008 heavy=0.009 draw=0.0317 -> 11
+    pass_type: std=0.537 play_action=0.290 screen=0.146 rpo=0.027 draw=0.6781 -> play_action
+    def_call: P(blitz)=0.308 P(man)=0.333 P(1-high)=0.832 draw=0.6625 -> no blitz, man, 1-high (draws 0.662/0.275/0.241)
+    pressure: clean=0.673 pressure=0.327 draw=0.9528 -> clean
+    dropback: throw=0.914 sack=0.000 scramble=0.062 throwaway=0.024 draw=0.8261 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.159 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.287 WR2=0.000 WR3=0.215 WR4=0.000 WR5=0.203 TE1=0.000 TE2=0.000 TE3=0.137 draw=0.3847 -> WR1
+    air_yards: draw=0.8534 -> 28
+    throw_result: complete=0.393 incomplete=0.561 int=0.047 draw=0.0882 -> COMPLETE
+    yac: draw=0.3007 -> 1
+  => pass complete to WR1 (28 air + 1 YAC) | TOUCHDOWN
+[TRY] Q4 13:14 AWAY ball -- at opp 29 | score H14-A23 (off +9) | TO H3 A3 | clock stopped
+    go_for_two: kick=0.966 go2=0.034 draw=0.9910 -> kick
+    xp: miss=0.045 make=0.955 draw=0.6856 -> good
+  => extra point good
+[KICKOFF] Q4 13:14 AWAY ball -- at opp 29 | score H14-A24 (off +10) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.7302 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.6258 -> receiving ball start at own 35
+  => kickoff, touchback to own 35
+    timeout_offense: no=0.993 TO=0.007 draw=0.9335 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.5314 -> no
+[SNAP] Q4 13:09 HOME ball 1&10 at own 35 | score H14-A24 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.6281 -> no
+    spike: no=1.000 spike=0.000 draw=0.5645 -> no
+    call_pass: run=0.243 pass=0.757 draw=0.1370 -> PASS
+    personnel: 11=0.622 12=0.260 21=0.063 13=0.033 22=0.010 10/01=0.006 heavy=0.005 draw=0.3342 -> 11
+    pass_type: std=0.617 play_action=0.277 screen=0.092 rpo=0.014 draw=0.9573 -> screen
+    def_call: P(blitz)=0.261 P(man)=0.493 P(1-high)=0.919 draw=0.0500 -> BLITZ, man, 1-high (draws 0.050/0.217/0.431)
+    pressure: clean=0.766 pressure=0.234 draw=0.6499 -> clean
+    dropback: throw=0.989 sack=0.000 scramble=0.000 throwaway=0.011 draw=0.4240 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.383 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.198 WR2=0.000 WR3=0.000 WR4=0.134 WR5=0.137 TE1=0.148 TE2=0.000 TE3=0.000 draw=0.3657 -> RB1
+    air_yards: draw=0.6289 -> -4
+    throw_result: complete=0.875 incomplete=0.120 int=0.005 draw=0.6738 -> COMPLETE
+    yac: draw=0.7133 -> 14
+    penalty: draw=0.0265 -> personal foul +15
+  => pass complete to RB1 (-4 air + 14 YAC) | PENALTY personal foul 15
+    timeout_offense: no=0.995 TO=0.005 draw=0.5999 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.9836 -> no
+    runoff_secs: draw=0.7233 -> 34.1 tempo Q4 15:00-5:01, down 9-16
+[SNAP] Q4 12:31 HOME ball 1&10 at opp 40 | score H14-A24 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3203 -> no
+    spike: no=1.000 spike=0.000 draw=0.5734 -> no
+    call_pass: run=0.261 pass=0.739 draw=0.5944 -> PASS
+    personnel: 11=0.628 12=0.249 21=0.063 13=0.036 22=0.011 10/01=0.007 heavy=0.006 draw=0.5352 -> 11
+    pass_type: std=0.624 play_action=0.255 screen=0.105 rpo=0.017 draw=0.3751 -> std
+    def_call: P(blitz)=0.273 P(man)=0.309 P(1-high)=0.338 draw=0.7152 -> no blitz, zone, 2-high (draws 0.715/0.782/0.691)
+    pressure: clean=0.764 pressure=0.236 draw=0.7966 -> clean
+    dropback: throw=0.943 sack=0.000 scramble=0.044 throwaway=0.012 draw=0.6235 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.146 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.263 WR2=0.224 WR3=0.000 WR4=0.165 WR5=0.000 TE1=0.202 TE2=0.000 TE3=0.000 draw=0.2781 -> WR1
+    air_yards: draw=0.4291 -> 7
+    throw_result: complete=0.770 incomplete=0.209 int=0.021 draw=0.5304 -> COMPLETE
+    yac: draw=0.2054 -> 0
+  => pass complete to WR1 (7 air + 0 YAC)
+    timeout_offense: no=0.995 TO=0.005 draw=0.2340 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.4958 -> no
+    runoff_secs: draw=0.8339 -> 36.5 tempo Q4 15:00-5:01, down 9-16
+[SNAP] Q4 11:49 HOME ball 2&3 at opp 33 | score H14-A24 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3813 -> no
+    spike: no=1.000 spike=0.000 draw=0.3418 -> no
+    call_pass: run=0.462 pass=0.538 draw=0.1658 -> PASS
+    personnel: 11=0.642 12=0.233 21=0.061 13=0.036 22=0.011 10/01=0.010 heavy=0.006 draw=0.5678 -> 11
+    pass_type: std=0.711 play_action=0.181 screen=0.083 rpo=0.025 draw=0.4593 -> std
+    def_call: P(blitz)=0.310 P(man)=0.585 P(1-high)=0.561 draw=0.1450 -> BLITZ, zone, 2-high (draws 0.145/0.771/0.782)
+    pressure: clean=0.651 pressure=0.349 draw=0.3459 -> PRESSURE
+    dropback: throw=0.636 sack=0.224 scramble=0.050 throwaway=0.090 draw=0.6028 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.153 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.275 WR2=0.235 WR3=0.206 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.131 draw=0.6287 -> WR2
+    air_yards: draw=0.4936 -> 8
+    throw_result: complete=0.631 incomplete=0.333 int=0.036 draw=0.5841 -> COMPLETE
+    yac: draw=0.1963 -> 0
+  => pass complete to WR2 (8 air + 0 YAC) (out of bounds)
+    timeout_offense: no=0.995 TO=0.005 draw=0.4262 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.8846 -> no
+    runoff_secs: draw=0.7374 -> 32.1 tempo Q4 15:00-5:01, down 9-16
+[SNAP] Q4 11:08 HOME ball 1&10 at opp 25 | score H14-A24 (off -10) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9480 -> no
+    spike: no=1.000 spike=0.000 draw=0.2161 -> no
+    call_pass: run=0.309 pass=0.691 draw=0.6670 -> PASS
+    personnel: 11=0.625 12=0.243 21=0.061 13=0.044 22=0.014 10/01=0.008 heavy=0.006 draw=0.9602 -> 13
+    pass_type: std=0.450 play_action=0.471 screen=0.071 rpo=0.008 draw=0.7314 -> play_action
+    def_call: P(blitz)=0.272 P(man)=0.210 P(1-high)=0.801 draw=0.7133 -> no blitz, man, 1-high (draws 0.713/0.013/0.453)
+    pressure: clean=0.651 pressure=0.349 draw=0.0966 -> PRESSURE
+    dropback: throw=0.559 sack=0.160 scramble=0.105 throwaway=0.176 draw=0.9856 -> throwaway
+    grounding: draw=0.1435 -> no
+  => pass thrown away
+    timeout_offense: no=0.990 TO=0.010 draw=0.2314 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.1773 -> no
+[SNAP] Q4 11:03 HOME ball 2&10 at opp 25 | score H14-A24 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.1145 -> no
+    spike: no=1.000 spike=0.000 draw=0.3440 -> no
+    call_pass: run=0.191 pass=0.809 draw=0.6203 -> PASS
+    personnel: 11=0.746 12=0.170 21=0.039 13=0.023 22=0.006 10/01=0.011 heavy=0.005 draw=0.4258 -> 11
+    pass_type: std=0.812 play_action=0.076 screen=0.104 rpo=0.008 draw=0.8635 -> play_action
+    def_call: P(blitz)=0.286 P(man)=0.328 P(1-high)=0.263 draw=0.6587 -> no blitz, zone, 2-high (draws 0.659/0.942/0.370)
+    pressure: clean=0.626 pressure=0.374 draw=0.4689 -> clean
+    dropback: throw=0.914 sack=0.000 scramble=0.063 throwaway=0.022 draw=0.7872 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.151 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.271 WR2=0.231 WR3=0.203 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.144 TE3=0.000 draw=0.8745 -> TE2
+    air_yards: draw=0.8111 -> 13
+    throw_result: complete=0.718 incomplete=0.257 int=0.024 draw=0.7972 -> incomplete
+  => pass incomplete to TE2 (13 air)
+    timeout_offense: no=0.990 TO=0.010 draw=0.6153 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.4663 -> no
+[SNAP] Q4 10:59 HOME ball 3&10 at opp 25 | score H14-A24 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5289 -> no
+    spike: no=1.000 spike=0.000 draw=0.2226 -> no
+    call_pass: run=0.034 pass=0.966 draw=0.4435 -> PASS
+    pre_snap_penalty: none=0.967 off=0.025 def=0.008 draw=0.0081 -> offense -5
+  => false start/delay, offense -5
+    timeout_offense: no=0.990 TO=0.010 draw=0.9139 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.5320 -> no
+[SNAP] Q4 10:59 HOME ball 3&15 at opp 30 | score H14-A24 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.4170 -> no
+    spike: no=1.000 spike=0.000 draw=0.9056 -> no
+    call_pass: run=0.051 pass=0.949 draw=0.6542 -> PASS
+    personnel: 11=0.917 12=0.045 21=0.005 13=0.001 22=0.002 10/01=0.020 heavy=0.011 draw=0.6366 -> 11
+    pass_type: std=0.892 play_action=0.003 screen=0.104 rpo=0.000 draw=0.4321 -> std
+    def_call: P(blitz)=0.225 P(man)=0.215 P(1-high)=0.722 draw=0.9751 -> no blitz, man, 1-high (draws 0.975/0.127/0.476)
+    pressure: clean=0.622 pressure=0.378 draw=0.6910 -> clean
+    dropback: throw=0.925 sack=0.000 scramble=0.061 throwaway=0.013 draw=0.0355 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.000 FB=0.064 WR1=0.278 WR2=0.263 WR3=0.000 WR4=0.188 WR5=0.000 TE1=0.207 TE2=0.000 TE3=0.000 draw=0.2818 -> WR1
+    air_yards: draw=0.3198 -> 10
+    throw_result: complete=0.640 incomplete=0.332 int=0.027 draw=0.9241 -> incomplete
+    penalty: draw=0.0202 -> personal foul +15
+  => pass incomplete to WR1 (10 air) | PENALTY personal foul 15
+    timeout_offense: no=0.990 TO=0.010 draw=0.8841 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.0800 -> no
+[SNAP] Q4 10:55 HOME ball 1&10 at opp 15 | score H14-A24 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5920 -> no
+    spike: no=1.000 spike=0.000 draw=0.0835 -> no
+    call_pass: run=0.317 pass=0.683 draw=0.3826 -> PASS
+    personnel: 11=0.651 12=0.231 21=0.054 13=0.036 22=0.017 10/01=0.006 heavy=0.005 draw=0.3516 -> 11
+    pass_type: std=0.650 play_action=0.190 screen=0.139 rpo=0.020 draw=0.9926 -> rpo
+    def_call: P(blitz)=0.205 P(man)=0.582 P(1-high)=0.892 draw=0.1051 -> BLITZ, man, 1-high (draws 0.105/0.112/0.468)
+    pressure: clean=0.688 pressure=0.312 draw=0.9251 -> clean
+    dropback: throw=0.941 sack=0.000 scramble=0.043 throwaway=0.016 draw=0.7608 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.135 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.252 WR3=0.202 WR4=0.168 WR5=0.000 TE1=0.243 TE2=0.000 TE3=0.000 draw=0.2038 -> WR2
+    air_yards: draw=0.8926 -> 24
+    throw_result: complete=0.243 incomplete=0.703 int=0.054 draw=0.4020 -> incomplete
+    penalty: draw=0.5897 -> DPI +14
+  => pass incomplete to WR2 (24 air) | PENALTY DPI 14 (play nullified)
+    timeout_offense: no=0.990 TO=0.010 draw=0.7698 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.3726 -> no
+[SNAP] Q4 10:48 HOME ball 1&1 at opp 1 | score H14-A24 (off -10) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0241 -> no
+    spike: no=1.000 spike=0.000 draw=0.2268 -> no
+    call_pass: run=0.648 pass=0.352 draw=0.4672 -> RUN
+    personnel: 11=0.476 12=0.299 21=0.044 13=0.067 22=0.034 10/01=0.001 heavy=0.078 draw=0.6253 -> 12
+    run_type: rb=0.698 qb_designed=0.050 qb_sneak=0.246 wr_te=0.006 draw=0.4561 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.9568 -> RB2
+    run_yards: draw=0.9181 -> 2 table run[rb,z0,s1]
+    fumble: no=0.993 fumble=0.007 draw=0.9947 -> no
+  => RB2 rb run for 2 | TOUCHDOWN
+[TRY] Q4 10:43 HOME ball -- at opp 1 | score H20-A24 (off -4) | TO H3 A3 | clock stopped
+    go_for_two: kick=0.949 go2=0.051 draw=0.3473 -> kick
+    xp: miss=0.045 make=0.955 draw=0.0373 -> good
+  => extra point good
+[KICKOFF] Q4 10:43 HOME ball -- at opp 1 | score H21-A24 (off -3) | TO H3 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.8895 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.7939 -> receiving ball start at own 32
+  => kickoff, returned to own 32
+    timeout_offense: no=0.993 TO=0.007 draw=0.0814 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.8719 -> no
+[SNAP] Q4 10:38 AWAY ball 1&10 at own 32 | score H21-A24 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.5158 -> no
+    spike: no=1.000 spike=0.000 draw=0.3283 -> no
+    call_pass: run=0.564 pass=0.436 draw=0.1592 -> PASS
+    personnel: 11=0.539 12=0.290 21=0.087 13=0.054 22=0.017 10/01=0.006 heavy=0.008 draw=0.5485 -> 12
+    pass_type: std=0.366 play_action=0.554 screen=0.067 rpo=0.013 draw=0.2569 -> std
+    def_call: P(blitz)=0.318 P(man)=0.268 P(1-high)=0.845 draw=0.6611 -> no blitz, man, 1-high (draws 0.661/0.004/0.145)
+    pressure: clean=0.772 pressure=0.228 draw=0.5787 -> clean
+    dropback: throw=0.944 sack=0.000 scramble=0.043 throwaway=0.013 draw=0.3298 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.153 FB=0.000 WR1=0.278 WR2=0.000 WR3=0.208 WR4=0.000 WR5=0.000 TE1=0.214 TE2=0.147 TE3=0.000 draw=0.6086 -> WR3
+    air_yards: draw=0.7809 -> 17
+    throw_result: complete=0.566 incomplete=0.405 int=0.029 draw=0.6308 -> incomplete
+  => pass incomplete to WR3 (17 air)
+    timeout_offense: no=0.987 TO=0.013 draw=0.4002 -> no
+    timeout_defense: no=0.999 TO=0.001 draw=0.6187 -> no
+[SNAP] Q4 10:33 AWAY ball 2&10 at own 32 | score H21-A24 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0024 -> no
+    spike: no=1.000 spike=0.000 draw=0.9184 -> no
+    call_pass: run=0.249 pass=0.751 draw=0.1496 -> PASS
+    personnel: 11=0.675 12=0.214 21=0.058 13=0.029 22=0.008 10/01=0.009 heavy=0.007 draw=0.0449 -> 11
+    pass_type: std=0.736 play_action=0.148 screen=0.106 rpo=0.010 draw=0.3393 -> std
+    def_call: P(blitz)=0.322 P(man)=0.512 P(1-high)=0.541 draw=0.2180 -> BLITZ, zone, 2-high (draws 0.218/0.973/0.552)
+    pressure: clean=0.635 pressure=0.365 draw=0.0177 -> PRESSURE
+    dropback: throw=0.647 sack=0.212 scramble=0.053 throwaway=0.089 draw=0.8524 -> sack
+    sack_yards: draw=0.8105 -> -3
+    strip_sack: no=0.881 fumble=0.119 draw=0.8365 -> no
+  => QB sacked for -3
+    timeout_offense: no=0.991 TO=0.009 draw=0.5441 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.1832 -> no
+    runoff_secs: draw=0.6992 -> 38.2 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 09:48 AWAY ball 3&13 at own 29 | score H21-A24 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2971 -> no
+    spike: no=1.000 spike=0.000 draw=0.1493 -> no
+    call_pass: run=0.063 pass=0.937 draw=0.0360 -> PASS
+    personnel: 11=0.889 12=0.065 21=0.008 13=0.002 22=0.002 10/01=0.017 heavy=0.016 draw=0.1151 -> 11
+    pass_type: std=0.899 play_action=0.007 screen=0.093 rpo=0.001 draw=0.0159 -> std
+    def_call: P(blitz)=0.312 P(man)=0.439 P(1-high)=0.892 draw=0.2978 -> BLITZ, man, 2-high (draws 0.298/0.024/0.924)
+    pressure: clean=0.492 pressure=0.508 draw=0.7071 -> clean
+    dropback: throw=0.952 sack=0.000 scramble=0.038 throwaway=0.011 draw=0.5895 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.136 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.258 WR3=0.218 WR4=0.185 WR5=0.000 TE1=0.203 TE2=0.000 TE3=0.000 draw=0.0648 -> RB2
+    air_yards: draw=0.6763 -> 3
+    throw_result: complete=0.785 incomplete=0.207 int=0.008 draw=0.4118 -> COMPLETE
+    yac: draw=0.6492 -> 6
+  => pass complete to RB2 (3 air + 6 YAC)
+    timeout_offense: no=0.991 TO=0.009 draw=0.7705 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.5647 -> no
+    runoff_secs: draw=0.6910 -> 37.1 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 09:06 AWAY ball 4&4 at own 38 | score H21-A24 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5262 -> no
+    spike: no=1.000 spike=0.000 draw=0.0352 -> no
+    fourth_down: go=0.049 punt=0.951 fg=0.000 draw=0.1175 -> punt
+    punt_outcome: recv=0.977 keep=0.013 ret_td=0.005 blocked=0.005 draw=0.6814 -> receiving ball
+  => punt, receiving team at own 36
+    timeout_offense: no=0.993 TO=0.007 draw=0.1824 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.8276 -> no
+[SNAP] Q4 08:56 HOME ball 1&10 at own 36 | score H21-A24 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2317 -> no
+    spike: no=1.000 spike=0.000 draw=0.5004 -> no
+    call_pass: run=0.464 pass=0.536 draw=0.7120 -> RUN
+    pre_snap_penalty: none=0.967 off=0.025 def=0.008 draw=0.0101 -> offense -5
+  => false start/delay, offense -5
+    timeout_offense: no=0.992 TO=0.008 draw=0.4335 -> no
+    timeout_defense: no=0.996 TO=0.004 draw=0.7331 -> no
+[SNAP] Q4 08:33 HOME ball 1&15 at own 31 | score H21-A24 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8857 -> no
+    spike: no=1.000 spike=0.000 draw=0.6285 -> no
+    call_pass: run=0.326 pass=0.674 draw=0.1070 -> PASS
+    personnel: 11=0.698 12=0.205 21=0.051 13=0.025 22=0.007 10/01=0.009 heavy=0.006 draw=0.7961 -> 12
+    pass_type: std=0.599 play_action=0.299 screen=0.095 rpo=0.008 draw=0.4391 -> std
+    def_call: P(blitz)=0.234 P(man)=0.412 P(1-high)=0.530 draw=0.0772 -> BLITZ, zone, 1-high (draws 0.077/0.832/0.009)
+    pressure: clean=0.655 pressure=0.345 draw=0.1944 -> PRESSURE
+    dropback: throw=0.654 sack=0.215 scramble=0.051 throwaway=0.080 draw=0.6305 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.150 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.270 WR2=0.230 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.207 TE2=0.143 TE3=0.000 draw=0.0798 -> RB1
+    air_yards: draw=0.9651 -> 12
+    throw_result: complete=0.569 incomplete=0.390 int=0.041 draw=0.2684 -> COMPLETE
+    yac: draw=0.3107 -> 3
+  => pass complete to RB1 (12 air + 3 YAC)
+    timeout_offense: no=0.993 TO=0.007 draw=0.0151 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7755 -> no
+    runoff_secs: draw=0.1839 -> 27.1 tempo Q4 15:00-5:01, down 1-8
+[SNAP] Q4 07:58 HOME ball 1&10 at own 46 | score H21-A24 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3347 -> no
+    spike: no=1.000 spike=0.000 draw=0.2387 -> no
+    call_pass: run=0.460 pass=0.540 draw=0.4699 -> PASS
+    personnel: 11=0.606 12=0.259 21=0.067 13=0.042 22=0.013 10/01=0.006 heavy=0.006 draw=0.9983 -> heavy
+    pass_type: std=0.295 play_action=0.614 screen=0.082 rpo=0.009 draw=0.7296 -> play_action
+    def_call: P(blitz)=0.328 P(man)=0.228 P(1-high)=0.357 draw=0.8195 -> no blitz, zone, 1-high (draws 0.819/0.691/0.263)
+    pressure: clean=0.658 pressure=0.342 draw=0.2219 -> PRESSURE
+    dropback: throw=0.559 sack=0.195 scramble=0.107 throwaway=0.140 draw=0.6360 -> sack
+    sack_yards: draw=0.7180 -> -5
+    strip_sack: no=0.881 fumble=0.119 draw=0.1897 -> no
+  => QB sacked for -5
+    timeout_offense: no=0.993 TO=0.007 draw=0.1550 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.1486 -> no
+    runoff_secs: draw=0.0257 -> 0.1 tempo Q4 15:00-5:01, down 1-8
+[SNAP] Q4 07:55 HOME ball 2&15 at own 41 | score H21-A24 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3536 -> no
+    spike: no=1.000 spike=0.000 draw=0.0229 -> no
+    call_pass: run=0.151 pass=0.849 draw=0.6132 -> PASS
+    personnel: 11=0.812 12=0.128 21=0.028 13=0.011 22=0.003 10/01=0.011 heavy=0.005 draw=0.5491 -> 11
+    pass_type: std=0.822 play_action=0.071 screen=0.102 rpo=0.005 draw=0.9763 -> screen
+    def_call: P(blitz)=0.209 P(man)=0.264 P(1-high)=0.264 draw=0.8422 -> no blitz, zone, 2-high (draws 0.842/0.993/0.412)
+    pressure: clean=0.828 pressure=0.172 draw=0.2985 -> clean
+    dropback: throw=0.987 sack=0.000 scramble=0.001 throwaway=0.013 draw=0.6711 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.373 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.193 WR2=0.160 WR3=0.000 WR4=0.130 WR5=0.000 TE1=0.144 TE2=0.000 TE3=0.000 draw=0.9493 -> TE1
+    air_yards: draw=0.5520 -> -3
+    throw_result: complete=0.922 incomplete=0.071 int=0.007 draw=0.3195 -> COMPLETE
+    yac: draw=0.5136 -> 8
+  => pass complete to TE1 (-3 air + 8 YAC) (out of bounds)
+    timeout_offense: no=0.993 TO=0.007 draw=0.4857 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.5768 -> no
+    runoff_secs: draw=0.6033 -> 31.1 tempo Q4 15:00-5:01, down 1-8
+[SNAP] Q4 07:16 HOME ball 3&10 at own 46 | score H21-A24 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.2007 -> no
+    spike: no=1.000 spike=0.000 draw=0.1945 -> no
+    call_pass: run=0.039 pass=0.961 draw=0.4921 -> PASS
+    personnel: 11=0.905 12=0.059 21=0.006 13=0.002 22=0.002 10/01=0.015 heavy=0.011 draw=0.0866 -> 11
+    pass_type: std=0.941 play_action=0.007 screen=0.052 rpo=0.001 draw=0.2364 -> std
+    def_call: P(blitz)=0.398 P(man)=0.331 P(1-high)=0.752 draw=0.8918 -> no blitz, man, 1-high (draws 0.892/0.183/0.008)
+    pressure: clean=0.609 pressure=0.391 draw=0.5979 -> clean
+    dropback: throw=0.926 sack=0.000 scramble=0.062 throwaway=0.011 draw=0.5332 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.105 FB=0.000 WR1=0.270 WR2=0.255 WR3=0.215 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.156 TE3=0.000 draw=0.9473 -> TE2
+    air_yards: draw=0.3436 -> 3
+    throw_result: complete=0.773 incomplete=0.218 int=0.009 draw=0.1414 -> COMPLETE
+    yac: draw=0.5853 -> 3
+  => pass complete to TE2 (3 air + 3 YAC)
+    timeout_offense: no=0.993 TO=0.007 draw=0.0697 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7499 -> no
+    runoff_secs: draw=0.2625 -> 29.3 tempo Q4 15:00-5:01, down 1-8
+[SNAP] Q4 06:40 HOME ball 4&4 at opp 48 | score H21-A24 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.5780 -> no
+    spike: no=1.000 spike=0.000 draw=0.3572 -> no
+    fourth_down: go=0.448 punt=0.548 fg=0.004 draw=0.3131 -> go
+    call_pass: run=0.069 pass=0.931 draw=0.6866 -> PASS
+    personnel: 11=0.819 12=0.118 21=0.011 13=0.021 22=0.007 10/01=0.013 heavy=0.010 draw=0.0975 -> 11
+    pass_type: std=0.949 play_action=0.027 screen=0.023 rpo=0.001 draw=0.8963 -> std
+    def_call: P(blitz)=0.332 P(man)=0.516 P(1-high)=0.366 draw=0.7136 -> no blitz, zone, 2-high (draws 0.714/0.577/0.597)
+    pressure: clean=0.734 pressure=0.266 draw=0.8070 -> clean
+    dropback: throw=0.950 sack=0.000 scramble=0.041 throwaway=0.009 draw=0.9530 -> scramble
+    scramble_yards: draw=0.1614 -> 3
+  => QB scrambles for 3 (out of bounds)
+  => turnover on downs
+    timeout_offense: no=0.993 TO=0.007 draw=0.3195 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.0915 -> no
+[SNAP] Q4 06:31 AWAY ball 1&10 at own 45 | score H21-A24 (off +3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.8314 -> no
+    spike: no=1.000 spike=0.000 draw=0.3614 -> no
+    call_pass: run=0.560 pass=0.440 draw=0.3994 -> PASS
+    personnel: 11=0.550 12=0.278 21=0.085 13=0.054 22=0.018 10/01=0.006 heavy=0.008 draw=0.5045 -> 11
+    pass_type: std=0.507 play_action=0.360 screen=0.112 rpo=0.021 draw=0.4483 -> std
+    def_call: P(blitz)=0.318 P(man)=0.310 P(1-high)=0.382 draw=0.6628 -> no blitz, zone, 2-high (draws 0.663/0.641/0.655)
+    pressure: clean=0.773 pressure=0.227 draw=0.1878 -> PRESSURE
+    dropback: throw=0.604 sack=0.222 scramble=0.080 throwaway=0.094 draw=0.6739 -> sack
+    sack_yards: draw=0.0301 -> -14
+    strip_sack: no=0.881 fumble=0.119 draw=0.9614 -> no
+  => QB sacked for -14
+    timeout_offense: no=0.991 TO=0.009 draw=0.0244 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.4226 -> no
+    runoff_secs: draw=0.3392 -> 34.1 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 05:52 AWAY ball 2&24 at own 31 | score H21-A24 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.8000 -> no
+    spike: no=1.000 spike=0.000 draw=0.9319 -> no
+    call_pass: run=0.129 pass=0.871 draw=0.1214 -> PASS
+    personnel: 11=0.873 12=0.079 21=0.018 13=0.005 22=0.002 10/01=0.016 heavy=0.007 draw=0.4115 -> 11
+    pass_type: std=0.807 play_action=0.040 screen=0.149 rpo=0.004 draw=0.9757 -> screen
+    def_call: P(blitz)=0.096 P(man)=0.216 P(1-high)=0.242 draw=0.6748 -> no blitz, zone, 2-high (draws 0.675/0.624/0.898)
+    pressure: clean=0.824 pressure=0.176 draw=0.4812 -> clean
+    dropback: throw=0.985 sack=0.000 scramble=0.001 throwaway=0.014 draw=0.4818 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.417 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.215 WR2=0.000 WR3=0.164 WR4=0.146 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.059 draw=0.0434 -> RB1
+    air_yards: draw=0.1220 -> -7
+    throw_result: complete=0.887 incomplete=0.096 int=0.017 draw=0.1862 -> COMPLETE
+    yac: draw=0.3629 -> 7
+  => pass complete to RB1 (-7 air + 7 YAC)
+    timeout_offense: no=0.991 TO=0.009 draw=0.2698 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7356 -> no
+    runoff_secs: draw=0.7116 -> 37.1 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 05:09 AWAY ball 3&24 at own 31 | score H21-A24 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.0567 -> no
+    spike: no=1.000 spike=0.000 draw=0.0888 -> no
+    call_pass: run=0.221 pass=0.779 draw=0.3893 -> PASS
+    personnel: 11=0.903 12=0.047 21=0.007 13=0.001 22=0.003 10/01=0.019 heavy=0.020 draw=0.7942 -> 11
+    pass_type: std=0.707 play_action=0.004 screen=0.289 rpo=0.000 draw=0.8236 -> screen
+    def_call: P(blitz)=0.077 P(man)=0.085 P(1-high)=0.299 draw=0.6791 -> no blitz, zone, 2-high (draws 0.679/0.706/0.706)
+    pressure: clean=0.800 pressure=0.200 draw=0.8960 -> clean
+    dropback: throw=0.988 sack=0.000 scramble=0.001 throwaway=0.012 draw=0.1263 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.424 RB3=0.000 FB=0.000 WR1=0.177 WR2=0.150 WR3=0.151 WR4=0.000 WR5=0.000 TE1=0.098 TE2=0.000 TE3=0.000 draw=0.3560 -> RB2
+    air_yards: draw=0.3224 -> -5
+    throw_result: complete=0.915 incomplete=0.076 int=0.010 draw=0.0962 -> COMPLETE
+    yac: draw=0.2917 -> 6
+  => pass complete to RB2 (-5 air + 6 YAC)
+    timeout_offense: no=0.991 TO=0.009 draw=0.7239 -> no
+    timeout_defense: no=0.998 TO=0.002 draw=0.7702 -> no
+    runoff_secs: draw=0.8866 -> 40.1 tempo Q4 15:00-5:01, up 1-8
+[SNAP] Q4 04:23 AWAY ball 4&23 at own 32 | score H21-A24 (off +3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.4574 -> no
+    spike: no=1.000 spike=0.000 draw=0.8710 -> no
+    fourth_down: go=0.001 punt=0.999 fg=0.000 draw=0.7203 -> punt
+    punt_outcome: recv=0.977 keep=0.013 ret_td=0.005 blocked=0.005 draw=0.7887 -> receiving ball
+  => punt, receiving team at own 14
+    timeout_offense: no=0.862 TO=0.138 draw=0.5529 -> no
+    timeout_defense: no=0.953 TO=0.047 draw=0.4444 -> no
+[SNAP] Q4 04:16 HOME ball 1&10 at own 14 | score H21-A24 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.9572 -> no
+    spike: no=1.000 spike=0.000 draw=0.3624 -> no
+    call_pass: run=0.380 pass=0.620 draw=0.0430 -> PASS
+    personnel: 11=0.704 12=0.206 21=0.041 13=0.031 22=0.006 10/01=0.006 heavy=0.005 draw=0.8677 -> 12
+    pass_type: std=0.668 play_action=0.266 screen=0.058 rpo=0.008 draw=0.5051 -> std
+    def_call: P(blitz)=0.234 P(man)=0.237 P(1-high)=0.294 draw=0.3928 -> no blitz, zone, 1-high (draws 0.393/0.696/0.003)
+    pressure: clean=0.773 pressure=0.227 draw=0.7457 -> clean
+    dropback: throw=0.951 sack=0.000 scramble=0.036 throwaway=0.012 draw=0.6805 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.181 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.268 WR3=0.235 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.167 TE3=0.150 draw=0.5428 -> WR3
+    air_yards: draw=0.4959 -> 8
+    throw_result: complete=0.727 incomplete=0.247 int=0.026 draw=0.8733 -> incomplete
+  => pass incomplete to WR3 (8 air)
+    timeout_offense: no=0.986 TO=0.014 draw=0.2066 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.4200 -> no
+[SNAP] Q4 04:12 HOME ball 2&10 at own 14 | score H21-A24 (off -3) | TO H3 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0212 -> no
+    spike: no=1.000 spike=0.000 draw=0.6060 -> no
+    call_pass: run=0.180 pass=0.820 draw=0.2996 -> PASS
+    personnel: 11=0.806 12=0.139 21=0.025 13=0.015 22=0.003 10/01=0.008 heavy=0.004 draw=0.0070 -> 11
+    pass_type: std=0.889 play_action=0.047 screen=0.060 rpo=0.004 draw=0.1875 -> std
+    def_call: P(blitz)=0.237 P(man)=0.277 P(1-high)=0.734 draw=0.7354 -> no blitz, man, 1-high (draws 0.735/0.120/0.296)
+    pressure: clean=0.738 pressure=0.262 draw=0.0881 -> PRESSURE
+    dropback: throw=0.615 sack=0.212 scramble=0.072 throwaway=0.101 draw=0.1012 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.159 RB3=0.000 FB=0.000 WR1=0.277 WR2=0.236 WR3=0.000 WR4=0.000 WR5=0.196 TE1=0.000 TE2=0.000 TE3=0.132 draw=0.6144 -> WR2
+    air_yards: draw=0.9749 -> 38
+    throw_result: complete=0.192 incomplete=0.741 int=0.067 draw=0.0637 -> COMPLETE
+    yac: draw=0.0575 -> 0
+  => pass complete to WR2 (38 air + 0 YAC)
+    timeout_offense: no=0.994 TO=0.006 draw=0.7675 -> no
+    timeout_defense: no=0.988 TO=0.012 draw=0.7564 -> no
+    runoff_secs: draw=0.8006 -> 36.1 tempo Q4 5:00-2:01, down 1-8
+[SNAP] Q4 03:32 HOME ball 1&10 at opp 48 | score H21-A24 (off -3) | TO H3 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3058 -> no
+    spike: no=1.000 spike=0.000 draw=0.6303 -> no
+    call_pass: run=0.328 pass=0.672 draw=0.3346 -> PASS
+    personnel: 11=0.733 12=0.185 21=0.040 13=0.025 22=0.006 10/01=0.007 heavy=0.005 draw=0.7517 -> 12
+    pass_type: std=0.629 play_action=0.302 screen=0.060 rpo=0.009 draw=0.4617 -> std
+    def_call: P(blitz)=0.278 P(man)=0.433 P(1-high)=0.507 draw=0.2680 -> BLITZ, zone, 1-high (draws 0.268/0.851/0.297)
+    pressure: clean=0.648 pressure=0.352 draw=0.9892 -> clean
+    dropback: throw=0.961 sack=0.000 scramble=0.027 throwaway=0.013 draw=0.6416 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.174 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.197 WR5=0.222 TE1=0.241 TE2=0.166 TE3=0.000 draw=0.5370 -> WR5
+    air_yards: draw=0.1174 -> 3
+    throw_result: complete=0.818 incomplete=0.171 int=0.011 draw=0.8758 -> incomplete
+  => pass incomplete to WR5 (3 air)
+    timeout_offense: no=0.986 TO=0.014 draw=0.0029 -> TIMEOUT
+    timeout_defense: no=0.989 TO=0.011 draw=0.0542 -> no
+[SNAP] Q4 03:30 HOME ball 2&10 at opp 48 | score H21-A24 (off -3) | TO H2 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.2431 -> no
+    spike: no=1.000 spike=0.000 draw=0.4928 -> no
+    call_pass: run=0.149 pass=0.851 draw=0.5476 -> PASS
+    personnel: 11=0.826 12=0.123 21=0.024 13=0.012 22=0.002 10/01=0.010 heavy=0.004 draw=0.2877 -> 11
+    pass_type: std=0.875 play_action=0.056 screen=0.065 rpo=0.005 draw=0.8375 -> std
+    def_call: P(blitz)=0.281 P(man)=0.289 P(1-high)=0.244 draw=0.9611 -> no blitz, zone, 2-high (draws 0.961/0.610/0.358)
+    pressure: clean=0.735 pressure=0.265 draw=0.3745 -> clean
+    dropback: throw=0.941 sack=0.000 scramble=0.045 throwaway=0.013 draw=0.9189 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.159 FB=0.000 WR1=0.289 WR2=0.000 WR3=0.217 WR4=0.182 WR5=0.000 TE1=0.000 TE2=0.153 TE3=0.000 draw=0.6647 -> WR3
+    air_yards: draw=0.1335 -> 3
+    throw_result: complete=0.817 incomplete=0.172 int=0.011 draw=0.0281 -> COMPLETE
+    yac: draw=0.8976 -> 9
+  => pass complete to WR3 (3 air + 9 YAC)
+    timeout_offense: no=0.994 TO=0.006 draw=0.0104 -> no
+    timeout_defense: no=0.988 TO=0.012 draw=0.9258 -> no
+    runoff_secs: draw=0.8476 -> 37.1 tempo Q4 5:00-2:01, down 1-8
+[SNAP] Q4 02:48 HOME ball 1&10 at opp 36 | score H21-A24 (off -3) | TO H2 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.3082 -> no
+    spike: no=1.000 spike=0.000 draw=0.6685 -> no
+    call_pass: run=0.357 pass=0.643 draw=0.1660 -> PASS
+    personnel: 11=0.731 12=0.182 21=0.039 13=0.028 22=0.007 10/01=0.008 heavy=0.005 draw=0.7718 -> 12
+    pass_type: std=0.647 play_action=0.276 screen=0.067 rpo=0.010 draw=0.1539 -> std
+    def_call: P(blitz)=0.277 P(man)=0.255 P(1-high)=0.286 draw=0.8368 -> no blitz, zone, 1-high (draws 0.837/0.998/0.271)
+    pressure: clean=0.765 pressure=0.235 draw=0.0437 -> PRESSURE
+    dropback: throw=0.598 sack=0.218 scramble=0.075 throwaway=0.108 draw=0.3940 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.161 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.247 WR3=0.217 WR4=0.000 WR5=0.000 TE1=0.222 TE2=0.153 TE3=0.000 draw=0.3328 -> WR2
+    air_yards: draw=0.0225 -> -2
+    throw_result: complete=0.694 incomplete=0.292 int=0.014 draw=0.7919 -> incomplete
+  => pass incomplete to WR2 (-2 air)
+    timeout_offense: no=0.986 TO=0.014 draw=0.3871 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.1822 -> no
+[SNAP] Q4 02:43 HOME ball 2&10 at opp 36 | score H21-A24 (off -3) | TO H2 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.0793 -> no
+    spike: no=1.000 spike=0.000 draw=0.9601 -> no
+    call_pass: run=0.166 pass=0.834 draw=0.2807 -> PASS
+    personnel: 11=0.825 12=0.121 21=0.024 13=0.014 22=0.003 10/01=0.011 heavy=0.004 draw=0.6284 -> 11
+    pass_type: std=0.875 play_action=0.049 screen=0.070 rpo=0.005 draw=0.6244 -> std
+    def_call: P(blitz)=0.281 P(man)=0.298 P(1-high)=0.236 draw=0.4485 -> no blitz, zone, 2-high (draws 0.449/0.928/0.387)
+    pressure: clean=0.736 pressure=0.264 draw=0.4165 -> clean
+    dropback: throw=0.941 sack=0.000 scramble=0.045 throwaway=0.014 draw=0.0122 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.158 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.285 WR2=0.243 WR3=0.000 WR4=0.179 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.136 draw=0.4244 -> WR1
+    air_yards: draw=0.4722 -> 7
+    throw_result: complete=0.742 incomplete=0.237 int=0.021 draw=0.9345 -> incomplete
+  => pass incomplete to WR1 (7 air)
+    timeout_offense: no=0.986 TO=0.014 draw=0.7814 -> no
+    timeout_defense: no=0.989 TO=0.011 draw=0.5041 -> no
+[SNAP] Q4 02:33 HOME ball 3&10 at opp 36 | score H21-A24 (off -3) | TO H2 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.3273 -> no
+    spike: no=1.000 spike=0.000 draw=0.1555 -> no
+    call_pass: run=0.029 pass=0.971 draw=0.5431 -> PASS
+    personnel: 11=0.936 12=0.036 21=0.003 13=0.001 22=0.001 10/01=0.017 heavy=0.007 draw=0.7838 -> 11
+    pass_type: std=0.961 play_action=0.003 screen=0.036 rpo=0.000 draw=0.4613 -> std
+    def_call: P(blitz)=0.360 P(man)=0.323 P(1-high)=0.687 draw=0.9948 -> no blitz, man, 1-high (draws 0.995/0.298/0.125)
+    pressure: clean=0.606 pressure=0.394 draw=0.3750 -> PRESSURE
+    dropback: throw=0.533 sack=0.279 scramble=0.098 throwaway=0.089 draw=0.4565 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.000 RB3=0.117 FB=0.000 WR1=0.000 WR2=0.284 WR3=0.000 WR4=0.204 WR5=0.222 TE1=0.000 TE2=0.174 TE3=0.000 draw=0.8966 -> TE2
+    air_yards: draw=0.0491 -> -1
+    throw_result: complete=0.612 incomplete=0.379 int=0.009 draw=0.5601 -> COMPLETE
+    yac: draw=0.4816 -> 5
+  => pass complete to TE2 (-1 air + 5 YAC)
+    timeout_offense: no=0.994 TO=0.006 draw=0.9049 -> no
+    timeout_defense: no=0.988 TO=0.012 draw=0.2465 -> no
+    runoff_secs: draw=0.2902 -> 20.1 tempo Q4 5:00-2:01, down 1-8
+[SNAP] Q4 02:08 HOME ball 4&6 at opp 32 | score H21-A24 (off -3) | TO H2 A3 | clock running
+    kneel: no=1.000 kneel=0.000 draw=0.9475 -> no
+    spike: no=1.000 spike=0.000 draw=0.9784 -> no
+    fourth_down: go=0.162 punt=0.000 fg=0.838 draw=0.7957 -> fg
+    field_goal: P(block)=0.018 P(make|kick)=0.762 draw=0.2819 -> GOOD 50 yards
+  => 50-yard field goal GOOD
+[KICKOFF] Q4 02:03 HOME ball -- at opp 32 | score H24-A24 (off +0) | TO H2 A3 | clock stopped
+    onside_attempt: regular=1.000 onside=0.000 draw=0.1528 -> regular
+    kickoff: P(ret TD)=0.002 P(muff lost)=0.008 draw=0.5045 -> receiving ball start at own 32
+  => kickoff, returned to own 32
+    timeout_offense: no=0.820 TO=0.180 draw=0.2252 -> no
+    timeout_defense: no=0.900 TO=0.100 draw=0.5241 -> no
+[SNAP] Q4 01:57 AWAY ball 1&10 at own 32 | score H24-A24 (off +0) | TO H2 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.6774 -> no
+    spike: no=1.000 spike=0.000 draw=0.3570 -> no
+    call_pass: run=0.462 pass=0.538 draw=0.8127 -> RUN
+    personnel: 11=0.586 12=0.226 21=0.038 13=0.075 22=0.068 10/01=0.002 heavy=0.004 draw=0.8740 -> 13
+    run_type: rb=0.984 qb_designed=0.013 qb_sneak=0.001 wr_te=0.002 draw=0.9373 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.8968 -> RB1
+    run_yards: draw=0.4142 -> 3 table run[rb,z5,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.1223 -> no
+  => RB1 rb run for 3
+    timeout_offense: no=0.990 TO=0.010 draw=0.8353 -> no
+    timeout_defense: no=0.797 TO=0.203 draw=0.0032 -> TIMEOUT
+[SNAP] Q4 01:28 AWAY ball 2&7 at own 35 | score H24-A24 (off +0) | TO H1 A3 | clock stopped
+    kneel: no=1.000 kneel=0.000 draw=0.3974 -> no
+    spike: no=1.000 spike=0.000 draw=0.3746 -> no
+    call_pass: run=0.482 pass=0.518 draw=0.1999 -> PASS
+    personnel: 11=0.693 12=0.182 21=0.026 13=0.062 22=0.028 10/01=0.004 heavy=0.005 draw=0.1572 -> 11
+    pass_type: std=0.818 play_action=0.111 screen=0.065 rpo=0.005 draw=0.1059 -> std
+    def_call: P(blitz)=0.431 P(man)=0.653 P(1-high)=0.497 draw=0.3055 -> BLITZ, zone, 2-high (draws 0.306/0.704/0.842)
+    pressure: clean=0.631 pressure=0.369 draw=0.6477 -> clean
+    dropback: throw=0.963 sack=0.000 scramble=0.028 throwaway=0.009 draw=0.5766 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.148 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.247 WR2=0.217 WR3=0.185 WR4=0.000 WR5=0.000 TE1=0.203 TE2=0.000 TE3=0.000 draw=0.5734 -> WR2
+    air_yards: draw=0.8132 -> 19
+    throw_result: complete=0.552 incomplete=0.427 int=0.021 draw=0.3525 -> COMPLETE
+    yac: draw=0.1570 -> 0
+  => pass complete to WR2 (19 air + 0 YAC)
+    timeout_offense: no=0.990 TO=0.010 draw=0.4208 -> no
+    timeout_defense: no=0.797 TO=0.203 draw=0.4793 -> no
+    runoff_secs: draw=0.1594 -> 0.0 tempo Q4 last 2:00, tied
+[SNAP] Q4 01:23 AWAY ball 1&10 at opp 46 | score H24-A24 (off +0) | TO H1 A3 | clock running
+    kneel: no=0.999 kneel=0.001 draw=0.9347 -> no
+    spike: no=0.998 spike=0.002 draw=0.2102 -> no
+    call_pass: run=0.504 pass=0.496 draw=0.9080 -> RUN
+    personnel: 11=0.534 12=0.222 21=0.039 13=0.108 22=0.089 10/01=0.002 heavy=0.005 draw=0.2432 -> 11
+    run_type: rb=0.967 qb_designed=0.026 qb_sneak=0.001 wr_te=0.006 draw=0.1528 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=1.000 RB2=0.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.3759 -> RB1
+    run_yards: draw=0.2122 -> 1 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.5598 -> no
+  => RB1 rb run for 1 (out of bounds)
+    timeout_offense: no=0.972 TO=0.028 draw=0.9278 -> no
+    timeout_defense: no=0.935 TO=0.065 draw=0.8158 -> no
+[SNAP] Q4 01:15 AWAY ball 2&9 at opp 45 | score H24-A24 (off +0) | TO H1 A3 | clock stopped
+    kneel: no=0.999 kneel=0.001 draw=0.6192 -> no
+    spike: no=1.000 spike=0.000 draw=0.3546 -> no
+    call_pass: run=0.414 pass=0.586 draw=0.0618 -> PASS
+    personnel: 11=0.738 12=0.155 21=0.022 13=0.051 22=0.023 10/01=0.005 heavy=0.005 draw=0.6371 -> 11
+    pass_type: std=0.841 play_action=0.083 screen=0.072 rpo=0.005 draw=0.6651 -> std
+    def_call: P(blitz)=0.417 P(man)=0.442 P(1-high)=0.260 draw=0.9411 -> no blitz, zone, 2-high (draws 0.941/0.993/0.650)
+    pressure: clean=0.739 pressure=0.261 draw=0.3542 -> clean
+    dropback: throw=0.943 sack=0.000 scramble=0.046 throwaway=0.010 draw=0.2756 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.156 RB3=0.000 FB=0.000 WR1=0.252 WR2=0.221 WR3=0.188 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.183 TE3=0.000 draw=0.0671 -> RB2
+    air_yards: draw=0.4743 -> 0
+    throw_result: complete=0.811 incomplete=0.187 int=0.002 draw=0.3870 -> COMPLETE
+    yac: draw=0.3375 -> 6
+  => pass complete to RB2 (0 air + 6 YAC)
+    timeout_offense: no=0.990 TO=0.010 draw=0.4977 -> no
+    timeout_defense: no=0.797 TO=0.203 draw=0.6025 -> no
+    runoff_secs: draw=0.6755 -> 21.7 tempo Q4 last 2:00, tied
+[SNAP] Q4 00:48 AWAY ball 3&3 at opp 39 | score H24-A24 (off +0) | TO H1 A3 | clock running
+    kneel: no=0.995 kneel=0.005 draw=0.2550 -> no
+    spike: no=0.994 spike=0.006 draw=0.4131 -> no
+    call_pass: run=0.326 pass=0.674 draw=0.0432 -> PASS
+    personnel: 11=0.864 12=0.070 21=0.006 13=0.028 22=0.018 10/01=0.008 heavy=0.006 draw=0.1743 -> 11
+    pass_type: std=0.949 play_action=0.027 screen=0.021 rpo=0.003 draw=0.9867 -> screen
+    def_call: P(blitz)=0.441 P(man)=0.793 P(1-high)=0.914 draw=0.4184 -> BLITZ, man, 1-high (draws 0.418/0.406/0.393)
+    pressure: clean=0.699 pressure=0.301 draw=0.0390 -> PRESSURE
+    dropback: throw=0.909 sack=0.011 scramble=0.002 throwaway=0.078 draw=0.4300 -> throw
+    target: QB1=0.000 QB2=0.000 RB1=0.000 RB2=0.398 RB3=0.000 FB=0.000 WR1=0.156 WR2=0.000 WR3=0.198 WR4=0.000 WR5=0.106 TE1=0.141 TE2=0.000 TE3=0.000 draw=0.2535 -> RB2
+    air_yards: draw=0.4529 -> -5
+    throw_result: complete=0.681 incomplete=0.311 int=0.008 draw=0.1373 -> COMPLETE
+    yac: draw=0.4028 -> 8
+  => pass complete to RB2 (-5 air + 8 YAC) (out of bounds)
+    timeout_offense: no=0.955 TO=0.045 draw=0.1370 -> no
+    timeout_defense: no=0.967 TO=0.033 draw=0.7954 -> no
+[SNAP] Q4 00:40 AWAY ball 1&10 at opp 36 | score H24-A24 (off +0) | TO H1 A3 | clock stopped
+    kneel: no=0.995 kneel=0.005 draw=0.8069 -> no
+    spike: no=1.000 spike=0.000 draw=0.8791 -> no
+    call_pass: run=0.534 pass=0.466 draw=0.9994 -> RUN
+    personnel: 11=0.522 12=0.215 21=0.039 13=0.118 22=0.099 10/01=0.002 heavy=0.006 draw=0.2208 -> 11
+    run_type: rb=0.964 qb_designed=0.029 qb_sneak=0.001 wr_te=0.006 draw=0.9584 -> rb
+    carrier: QB1=0.000 QB2=0.000 RB1=0.000 RB2=1.000 RB3=0.000 FB=0.000 WR1=0.000 WR2=0.000 WR3=0.000 WR4=0.000 WR5=0.000 TE1=0.000 TE2=0.000 TE3=0.000 draw=0.6379 -> RB2
+    run_yards: draw=0.4494 -> 3 table run[rb,z4,s0]
+    fumble: no=0.993 fumble=0.007 draw=0.2961 -> no
+  => RB2 rb run for 3
+    timeout_offense: no=0.809 TO=0.191 draw=0.1355 -> TIMEOUT
+    timeout_defense: no=0.725 TO=0.275 draw=0.5284 -> no
+    second_timeout: draw=0.9755 -> defense also calls a timeout
+[SNAP] Q4 00:01 AWAY ball 2&7 at opp 33 | score H24-A24 (off +0) | TO H0 A2 | clock stopped
+    kneel: no=0.997 kneel=0.003 draw=0.9486 -> no
+    kick_now: 0.943 0.026 0.031 draw=0.9278 -> KICK
+    spike: no=1.000 spike=0.000 draw=0.8309 -> no
+    field_goal: P(block)=0.018 P(make|kick)=0.746 draw=0.1787 -> GOOD 51 yards
+  => 51-yard field goal GOOD
+
+FINAL  HOME 24 - AWAY 27
+  HOME: 53 plays, 20/35 230 pass yds, 17-93 rushing, 2 INT, 0 fum lost, 1 sacks, 6-33 pen, TO used 5
+    QB1  20/35 230 yds 0 TD 2 INT; 4-16 rush 0 TD
+    RB1  5-8 rush 0 TD; 3/4 rec 38 yds 0 TD
+    RB2  4-11 rush 1 TD; 1/1 rec -2 yds 0 TD
+    RB3  3-4 rush 0 TD; 1/2 rec 4 yds 0 TD
+    WR1  2/5 rec 15 yds 0 TD
+    WR2  4/8 rec 76 yds 0 TD
+    WR3  2/4 rec 6 yds 0 TD
+    WR4  1-54 rush 1 TD; 1/3 rec 49 yds 0 TD
+    WR5  0/1 rec 0 yds 0 TD
+    TE1  3/4 rec 26 yds 0 TD
+    TE2  3/4 rec 18 yds 0 TD
+    K    FG 1/1 XP 3/3
+    P    3 punts
+  AWAY: 75 plays, 28/40 317 pass yds, 31-140 rushing, 0 INT, 1 fum lost, 4 sacks, 9-90 pen, TO used 2
+    QB1  28/40 317 yds 3 TD 0 INT; 5-31 rush 0 TD
+    RB1  17-67 rush 0 TD; 5/7 rec 32 yds 0 TD
+    RB2  8-29 rush 0 TD; 4/4 rec 19 yds 0 TD
+    RB3  0/1 rec 0 yds 0 TD
+    WR1  5/6 rec 66 yds 2 TD
+    WR2  7/10 rec 104 yds 1 TD
+    WR3  2/4 rec 18 yds 0 TD
+    WR4  1-13 rush 0 TD; 0/1 rec 0 yds 0 TD
+    WR5  1/1 rec 24 yds 0 TD
+    TE1  2/4 rec 10 yds 0 TD
+    TE3  2/2 rec 44 yds 0 TD
+    K    FG 2/2 XP 3/3
+    P    4 punts

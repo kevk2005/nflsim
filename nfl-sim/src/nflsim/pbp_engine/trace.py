@@ -55,7 +55,7 @@ def header(P: Params, sim_seed: int) -> list[str]:
         f"# sim seed {sim_seed}  (replay: python -m nflsim.pbp_engine.trace --sim-seed {sim_seed})",
         f"# config fit {m['fit_date']} on seasons {m['seasons']} (data before {m['as_of']}, {m['n_games']} games)",
         "# ratings loaded: none. Every player and team is league average (all rating adjustments = 0).",
-        "# HOME = team 0, AWAY = team 1. 'opp N' = yards from the opponent's goal line.",
+        "# HOME = team 0, AWAY = team 1. 'opp N' / 'own N' = the opponent's / the offense's N-yard line.",
         "# Each decision line: name: probabilities  draw=u -> result   (result = first option whose",
         "#   cumulative probability exceeds the draw)",
         "",

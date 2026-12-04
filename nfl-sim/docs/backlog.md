@@ -1,0 +1,44 @@
+# Play-by-play engine backlog
+
+Problems written down during Stage 1 and not fixed. Each says where it was seen and what a fix would need.
+Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fixes 2-4.
+
+## Requested
+
+1. **Trace display: yards gained.** The trace prints the raw yardage draw, not the yards actually gained. For example, a 30-yard draw from the opponent's 12 should print 12 and TD. Print the gain capped at the goal line and keep the raw draw as a detail.
+2. **Personal foul on a sack: during vs after the play.**
+   - During the play (roughing the passer, facemask): the sack is erased and the 15 yards are walked off from the line of scrimmage.
+   - After the play: the sack stands and the 15 are added on top.
+   - Split the two using the real rates from nflverse penalty text and timing.
+3. **Spikes and late timeouts.**
+   - Spikes per team: 0.08 sim vs 0.13 real. All timeouts per team: 3.27 vs 3.69 (about 11% low); the ones that precede another snap are 4.5% low.
+   - Root cause: sim offenses reach the last seconds of a half with a timeout left more often than real ones. The same gap shows up as:
+     - fewer "no timeout, 7-20 s" shot throws: 0.13 vs 0.33 per game in field-goal range
+     - more timeouts after short completions with under 10 s left: 42% vs 30%
+     - "time ran out with a timeout still left": 0.023 vs 0.012 per game
+   - Also on the Stage 2 checklist.
+4. **Not modeled:**
+   - weather
+   - RPO as its own play type (hand-off side)
+   - fake punt / fake FG outcomes (they happen at the real rate, but play out as ordinary 4th-down plays)
+   - penalties on kicks and returns
+   - double and offsetting penalties
+
+## Found during fixes 2-4
+
+5. **6-OL (jumbo) personnel.**
+   - About 22% of real goal-line snaps have a 6th offensive lineman, so only 4 skill players are on the field (4.78 on average at the goal line). The sim always uses 5.
+   - That puts WR1/WR2 on the field 8 points too often at the goal line (65%/63% vs 57%/55%).
+   - Needs a personnel group with 4 skill players. It touches the personnel, pass-type and run-type models.
+6. **RB3 carries in blowouts:** 23% sim vs 30% real. RB3's on-field share is close (25% vs 28%); RB1 and RB2 take slightly more of the carries when all three are on the field. Revisit after Stage 2 makes blowouts more common.
+7. **Backup-QB carries:** 0.49% sim vs 1.93% real.
+   - About half the real figure is games where the depth chart's QB2 started.
+   - Most of the rest is gadget QB2 use (3.5% of real goal-line carries).
+   - Needs team-specific players (Stage 3 plan).
+8. **3rd-down conversion** sits right at its 4% tolerance (38.0% vs 39.6%). Look at 3rd & short run success and 3rd & long completion depth if it drifts further.
+9. **Leading team passing after a kneel** (seen in seed 7, sim 14).
+   - Up 2 with 18 s left at the opponent's 35, the offense kneels, then throws an incomplete pass on the next snap. It then runs and punts with about 1 second left.
+   - Real teams would kneel again.
+   - Check the kneel continuation rule when the defense still has timeouts.
+10. **`designed_runs` team stat is never filled in** (always 0). Nothing reads it yet; fill it in or remove it.
+11. **Defensive timeout after a run with 1:57 left** (close-game trace): about 24 s ran before the timeout. The pre-timeout runoff is fitted, but for a defense that wants the ball back it looks long. Check the real pre-timeout runoff for defenses that need the clock.

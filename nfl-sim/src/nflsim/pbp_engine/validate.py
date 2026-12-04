@@ -302,10 +302,38 @@ CHECKS = [
 ]
 
 
+# Why each section's tolerances are what they are. Rule of thumb: about 2.5-3 standard errors of the real
+# 3-season figure, never tighter than 2%, and tight where the number feeds a market directly.
+WHY = {
+    "Scoring": "Points feed totals and spreads directly, and the real 3-season mean is known to about 1%, so 4%. "
+               "Overtime happens in ~40 of 816 real games (standard error ~15%), so 35%. SDs and ties are info only: "
+               "both Stage 1 teams are identical, so they can't match real games that include strength gaps.",
+    "Volume and pace": "Averages over ~100k real plays (standard error under 1%) that drive volume props, so 3-4%.",
+    "Passing": "Completion %, yards per attempt and passing yards: huge samples and core props, 2-4%. Sacks, pressure, "
+               "blitz: 5-6%. INTs (~1,200 real) and scrambles: 8%. 20+ completions 6%; 40+ (~750 real) 12%. Screens and "
+               "play action are charted by FTN with their own definitions, so 8-10%.",
+    "Rushing": "Per-carry averages over ~40k carries: 3-4%. 10+ runs 6%; 20+ runs (~1,000 real) 12%.",
+    "Turnovers": "~1,200 INTs and ~700 lost fumbles in the real data (standard error 3-4%), so 8-10%.",
+    "Downs and decisions": "3rd-down conversion (~20k attempts) drives drive length, so 4%. FG% and XP% 2% (big samples, "
+                           "every kicker average here). 4th-down go rate 8%, decisions and punts 6%. Two-point tries "
+                           "(~390 real) 10-15%.",
+    "Drive outcomes (share of drives)": "Tolerance widens as the outcome gets rarer: TD and punt 5%, FG 7%, turnover "
+                                        "10%, downs 15%, end of half and missed FG 20%, opponent TD 40%, safety 50% "
+                                        "(~45 real safeties).",
+    "Penalties": "Penalty counts depend on how nflverse records declined, offsetting and multiple flags (Stage 1 "
+                 "allows one per play), so 10-20%.",
+    "Clock and game management": "Timeouts, kneels and spikes are small counts with clock-log noise in nflverse: "
+                                 "15% / 25% / 35%. Late-half snap counts 10-12%.",
+    "Rare flows": "30-100 real events each (standard error 10-18%), so 15-50%. Kickoff checks use 2025 games only "
+                  "(new kickoff rules).",
+}
+
+
 def compare(T, S) -> tuple[list[str], list[str]]:
     lines, misses = [], []
     for sec, items in CHECKS:
-        lines.append(f"\n### {sec}\n\n| Check | Real (2023-25) | Simulated | Diff | OK |\n|---|---:|---:|---:|:--:|")
+        lines.append(f"\n### {sec}\n\n| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |\n"
+                     f"|---|---:|---:|---:|---:|:--:|")
         for key, lab, tol in items:
             a, b = float(T.get(key, np.nan)), float(S.get(key, np.nan))
             rel = (b - a) / a if a else np.nan
@@ -315,7 +343,10 @@ def compare(T, S) -> tuple[list[str], list[str]]:
             fmt = (lambda x: f"{x:.1%}") if (abs(a) < 1 and "per" not in key and "sd" not in key and key not in ("ypa", "ypc", "adot")) else (lambda x: f"{x:.3g}")
             if "per_game" in key or "per_team" in key or key.endswith("_sd"):
                 fmt = lambda x: f"{x:.3g}"  # noqa: E731
-            lines.append(f"| {lab} | {fmt(a)} | {fmt(b)} | {rel:+.1%} | {ok} |")
+            tl = "info" if tol is None else f"±{tol:.0%}"
+            lines.append(f"| {lab} | {fmt(a)} | {fmt(b)} | {rel:+.1%} | {tl} | {ok} |")
+        if sec in WHY:
+            lines.append(f"\n*Why these tolerances:* {WHY[sec]}")
     return lines, misses
 
 

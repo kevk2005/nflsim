@@ -1,0 +1,38 @@
+# Play-by-play engine: stage plan additions
+
+Additions agreed on 2026-12-03 at the end of Stage 1. They add to the "Build stages" section of
+`docs/engine_design.md`; they don't replace it.
+
+## Stage 2 checklist (team strength)
+
+Besides the design doc's market and backtest checks:
+
+1. **Spread of outcomes.** With team strength added, check how wide results are, not just averages:
+   - team pass attempts SD: 6.5 sim vs 7.8 real in Stage 1
+   - SD of margin and of total
+   - blowout rate (final margin 21+)
+   - one-score game rate (8 or less)
+2. **QB exits once blowouts are realistic:**
+   - exit rate per team-game by margin at the time of exit (close, one score, two scores, 17+)
+   - exit rate by quarter
+   - share of exits in close games: 21% sim vs 15% real in Stage 1, because identical teams rarely blow each other out
+   - backup-QB pass share
+3. **Leading-team pace in the Q4 last 2:00.** Up 1-8, real offenses snap again within 8 s 82% of the time vs 65% in the sim. The average gap is inside tolerance, but check it again once team tendencies exist.
+4. **End-of-half timeouts and spikes** (backlog item 3). Sim teams keep timeouts too long; fix this with team clock tendencies.
+5. **Market and old engine.** Win probability, margin and total vs the no-vig market (moneyline, spread, total) on recent slates, and vs the old engine on the same games.
+
+## Stage 3 additions (player ratings)
+
+1. **Non-QB in-game injuries**, built on the fix-3 exit structure in `pbp_engine/exits.py`:
+   - exposure snaps
+   - involvement types per position: RB carries and catches, WR/TE catches and hits after the catch
+   - cause rules
+   - separate hazards for rest, injury and benching
+
+   Like QBs, injuries should be rare in close games and only rest should rise in blowouts; don't raise close-game rates to hit a target.
+2. **Team-specific depth usage from real player data**, replacing league-average slot weights:
+   - each team's RB committee split
+   - WR3 vs TE2 usage
+   - gadget QB2 packages (real QB2s get 3.5% of goal-line carries)
+   - games where the depth chart's QB2 starts
+   - fullback use

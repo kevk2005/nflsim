@@ -304,7 +304,7 @@ class Game:
             team = "HOME" if p == 0 else "AWAY"
             dn = f"{self.down[s]}&{self.togo[s]}" if self.phase[s] == SCRIM else "--"
             self.traces[s].append(
-                f"[{label}] Q{self.qtr[s]} {m:02d}:{sec:02d} {team} ball {dn} at opp {self.yl[s]} | "
+                f"[{label}] Q{self.qtr[s]} {m:02d}:{sec:02d} {team} ball {dn} at {_spot(self.yl[s])} | "
                 f"score H{self.score[s, 0]}-A{self.score[s, 1]} (off {sd:+d}) | TO H{self.to[s, 0]} A{self.to[s, 1]}"
                 f" | clock {'running' if self.running[s] else 'stopped'}")
 
@@ -550,7 +550,7 @@ class Game:
         yl = P.q["ko"].draw(uu[:, 2])
         self.trace_on and self.tr(ii, "kickoff", np.column_stack([np.full(len(ii), p_td), np.full(len(ii), p_rec)]), uu[:, 1],
                 np.where(td, "return TD", np.where(lost, "muffed, kicking team recovers", "receiving ball")),
-                extra=[f"start at opp {int(x)}" for x in yl])
+                extra=[f"start at {_spot(x)}" for x in yl])
         tb_ = yl == RULES["touchback_ko_yl"]
         self.tadd(ii, self.pos[ii], "ko_touchback", tb_.astype(float))
         self.tadd(ii[~tb_], self.pos[ii[~tb_]], "ko_returns")
@@ -702,6 +702,9 @@ class Game:
             self.to[k[has], other[has]] -= 1
             self.tadd(k[has], other[has], "timeouts")
             self.diag.setdefault("to_kind", np.zeros(3))[2] += has.sum()
+            self.trace_on and has.any() and self.tr(
+                k[has], "second_timeout", None, u[two, 3][has],
+                np.where(other[has] == self.pos[k[has]], "offense also calls a timeout", "defense also calls a timeout"))
         # a little time runs before a timeout is called on a running clock
         t = (off_to | def_to) & self.running[i]
         if t.any():
@@ -1804,6 +1807,12 @@ probs_labels = {
     "throw_result": ["complete", "incomplete", "int"], "punt_outcome": ["recv", "keep", "ret_td", "blocked"],
     "field_goal": ["P(block)", "P(make|kick)"], "qb_exit": ["P(rest)", "P(injury)", "P(bench)"], "hail_mary": ["P(td)", "P(int)"], "kickoff": ["P(ret TD)", "P(muff lost)"],
 }
+
+
+def _spot(yl) -> str:
+    """Field position for traces: yards to the opponent's goal -> 'opp 36' / 'own 32' / 'midfield'."""
+    yl = int(yl)
+    return "midfield" if yl == 50 else (f"opp {yl}" if yl < 50 else f"own {100 - yl}")
 
 
 def simulate(n: int = 10000, seed: int = 0, params: Params | None = None, seeds=None, playoff=False,
