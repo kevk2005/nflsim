@@ -66,3 +66,33 @@ def test_fit_lambda_recovers_slope():
     ch = pl.DataFrame({"gap": g, "y": y, "n": n})
     lam, se, c, se_c = Q.fit_lambda(ch, intercept=True)
     assert abs(lam - 0.4) < 3 * se and abs(c + 0.05) < 3 * se_c
+
+
+def test_equal_split_anchor_matches_stage2():
+    """rule None (equal split, and every regular-starter game) reproduces Stage 2's anchor exactly."""
+    from nflsim.pbp_engine.engine import Params
+    from nflsim.pbp_stage3 import backtest as B
+    cfg, games, R, info = B.inputs()
+    idx = np.arange(0, 1600, 200)
+    g, Rs = games[idx], R[idx]
+    sp, tl = g["spread_line"].cast(pl.Float64).to_numpy(), g["total_line"].cast(pl.Float64).to_numpy()
+    P = Params(B.CFG)
+    po = (g["game_type"] != "REG").to_numpy()
+    d2, _, _ = S.anchor(P, Rs, (tl + sp) / 2, (tl - sp) / 2, 40, 7, playoff=po, log=lambda *a: None)
+    gap = np.where(np.arange(len(idx))[:, None] % 2 == 0, 0.1, -0.1) * np.ones((len(idx), 2))
+    d3, W = B.anchor_split(P, Rs, (tl + sp) / 2, (tl - sp) / 2, gap, None, 40, 7, po, log=lambda *a: None)
+    np.testing.assert_array_equal(d2, d3)
+    assert (W == 0.5).all()
+    io, ir = S.RCOLS.index("off_pass"), S.RCOLS.index("off_run")
+    Ra = B.apply_shift(Rs, d3, W)
+    np.testing.assert_array_equal(Ra[:, :, io], Rs[:, :, io] + d2)
+    np.testing.assert_array_equal(Ra[:, :, ir], Rs[:, :, ir] + d2)
+
+
+def test_pass_weight_rule():
+    from nflsim.pbp_stage3 import backtest as B
+    d = np.array([[-1.0, 1.0], [-1.0, 0.5]])
+    gap = np.array([[-0.05, -0.05], [0.0, 0.2]])
+    np.testing.assert_allclose(B.pass_weight(d, gap, 0.10), [[0.75, 0.5], [0.5, 1.0]])
+    np.testing.assert_allclose(B.pass_weight(d, gap, "bin"), [[1.0, 0.5], [0.5, 1.0]])
+    np.testing.assert_allclose(B.pass_weight(d, gap, None), 0.5)
