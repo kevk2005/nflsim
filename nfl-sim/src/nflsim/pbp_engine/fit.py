@@ -351,7 +351,15 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     log("pass_type", cfg["pass_type"]["observed_share"], "blitz", cfg["blitz"]["observed_share"],
         "man", cfg["man"]["observed_share"], "1-high", cfg["single_high"]["observed_share"])
 
-    has_pr = dbf["was_pressure"].is_not_null().to_numpy() & has_mz & has_sh
+    # Seasons whose participation data leaves was_pressure empty on sacks and scrambles (2022: every one of
+    # them) would teach the pressure and dropback models that sacks almost never happen: leave them out.
+    sk_ = dbf.filter(pl.col("sack") == 1).group_by("season").agg(ok=pl.col("was_pressure").is_not_null().mean())
+    bad_pr = sk_.filter(pl.col("ok") < 0.5)["season"].to_list()
+    if bad_pr:
+        log("pressure/dropback: seasons left out (was_pressure missing on sacks):", bad_pr)
+    cfg.setdefault("data_notes", {})["pressure_seasons_left_out"] = bad_pr
+    has_pr = (dbf["was_pressure"].is_not_null().to_numpy() & has_mz & has_sh
+              & ~dbf["season"].is_in(bad_pr).to_numpy())
     pres = dbf["was_pressure"].fill_null(False).to_numpy().astype(int)
     PT_names = ["pt_play_action", "pt_screen", "pt_rpo"]
     Xpr = np.column_stack([Xs, blitz, man, sh, onehot(ptype, 4)])
