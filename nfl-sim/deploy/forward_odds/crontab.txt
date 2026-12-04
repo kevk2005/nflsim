@@ -2,3 +2,6 @@
 # Every 15 min; the script itself decides in America/New_York time what is due (Tuesday 08-12 early pull,
 # each game once 60-90 min before kickoff) and makes no paid call otherwise.
 */15 * * * * cd $HOME/nflsim/nfl-sim && .venv/bin/python -m nflsim.forward_odds --auto >> data/forward_odds/cron.log 2>&1
+# Weekly frozen-engine sim, Tuesday 10:00 UTC = 05:00 EST (after MNF and nflverse's overnight update, before
+# the 08:00 ET early pull). Cron runs in UTC here; the season ends before DST starts.
+0 10 * * 2 cd $HOME/nflsim/nfl-sim && .venv/bin/python -m nflsim.forward_weekly >> data/forward_odds/weekly.log 2>&1

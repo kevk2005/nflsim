@@ -38,3 +38,12 @@ Nothing here touches /root (the app deployment) or the frozen engine. Only
 
 Grading runs on the PC: `scripts/fetch_forward_odds.sh` copies data/forward_odds/<season> from the VPS,
 then `scripts/forward_grade.py --week NN` writes forward_test/<season>/graded/ (committed).
+
+## Weekly sim (Tuesday 05:00 ET)
+
+`python -m nflsim.forward_weekly`: skips with an alert if less than 1.5 GB of RAM is available, runs
+`nflsim.refresh` in this clone, checks the memory again, then runs the frozen forward test for the coming
+week. It posts the files' SHA-256 to Discord (a timestamped record before kickoff). With a write deploy key
+and `FORWARD_GIT_PUSH=1` in .env it also commits and pushes them. Without it, fetch the files to the PC and
+commit there. Needs data/raw and data/processed copied from the PC once (about 400 MB, without
+data/raw/odds); the cache is rebuilt on the first run.
