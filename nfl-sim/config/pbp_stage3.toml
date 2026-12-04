@@ -50,3 +50,36 @@ carry = 0.25
 M = 0.5
 rmse = 0.1678
 rmse_chart_rank_table = 0.2326
+
+[usage_buckets]
+# Touch situation buckets (stage3/usage.py), user spec 2026-12-04; cutoffs fit on 2019-22 where the
+# depth-slot mix of carries / targets shifts most (log-likelihood gain, coordinate search over CUT_GRID).
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+buckets = ["normal", "passing", "short_goal", "red_zone"]
+long = 20        # 2nd-and-long: to go >= this
+two_min = 60    # seconds left in either half
+late_s = 900     # trailing late: 4th quarter, seconds left in the game <= this
+late_d = 19       # and down by at least this many points
+loglik_gain = 1523.6
+
+[usage_shares]
+# Walk-forward touch shares (stage3/usage.py): overall share shrunk to the prior with K1 team touches,
+# bucket share shrunk to overall x the slot's bucket profile with K2; history weight 0.5^(games back /
+# halflife), last season x carry. Settings per kind and candidate fit on 2019-22 (log-loss of who got
+# each touch among the team's active players); the prior is chosen by the one-SE rule (leave one season
+# out); plain vs bucketed is chosen on props in the sims.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+carry.plain_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 10, K2 = 0 }
+carry.plain_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 20, K2 = 0 }
+carry.bucketed_slot_prior = { halflife = 2, halflife_none = false, carry = 0.5, K1 = 20, K2 = 40 }
+carry.bucketed_snap_prior = { halflife = 4, halflife_none = false, carry = 0.5, K1 = 80, K2 = 40 }
+carry.chosen_prior_plain = "plain, snap prior"
+carry.chosen_prior_bucketed = "bucketed, snap prior"
+target.plain_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 20, K2 = 0 }
+target.plain_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 80, K2 = 0 }
+target.bucketed_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 20, K2 = 160 }
+target.bucketed_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 80, K2 = 160 }
+target.chosen_prior_plain = "plain, snap prior"
+target.chosen_prior_bucketed = "bucketed, snap prior"

@@ -1,0 +1,460 @@
+"""Stage 3 item 1: touch-based player usage from recorded play-by-play: python -m nflsim.pbp_stage3.usage [--cutoffs] [--tune]
+
+Touches: carries (designed runs: run plays that aren't scrambles or kneels) and targets (pass plays with a
+target, sacks excluded); two-point tries and aborted snaps left out. Regular-season plays 2016-24.
+
+Situation buckets (priority order, user spec 2026-12-04):
+  2 short yardage / goal line: 3rd/4th-and-2-or-less, or inside the 5
+  3 red zone: inside the 20, outside the 5
+  1 obvious passing: 3rd/4th-and-3+, 2nd-and-long (to go >= LONG), two-minute (<= TWO_MIN s left in either half),
+    trailing late (4th quarter, <= LATE_S s left, down by >= LATE_D)
+  0 normal: everything else (1st down, 2nd-and-short/medium)
+LONG, TWO_MIN, LATE_S and LATE_D are fit on 2019-22 where real usage shifts most: the gain in log-likelihood of
+which depth slot (snap-based slots) gets each touch when slot shares are taken per bucket.
+
+Walk-forward shares (per player and team-game, from the player's earlier active games: snap-count row exists;
+games he missed are left out, active games without a touch count): see ``Shares``.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import itertools
+import tomllib
+
+import numpy as np
+import polars as pl
+
+from nflsim.pbp_engine import data as D
+from nflsim.pbp_engine.data import ROOT
+from nflsim.pbp_engine.fit import SLOTS, slot_of, slot_ranks
+
+from .backtest import S3_CFG
+from . import slots as SL
+
+HIST_SEASONS = list(range(2016, 2025))
+FIT = (2019, 2020, 2021, 2022)
+BUCKETS = ["normal", "passing", "short_goal", "red_zone"]
+CLS = ["QB1", "QB2", "RB1", "RB2", "RB3+FB", "WR1", "WR2", "WR3", "WR4+", "TE1", "TE2+", "other"]
+_CLS_OF = {"QB1": 0, "QB2": 1, "RB1": 2, "RB2": 3, "RB3": 4, "FB": 4, "WR1": 5, "WR2": 6, "WR3": 7, "WR4": 8,
+           "WR5": 8, "TE1": 9, "TE2": 10, "TE3": 10}
+
+
+def touches(seasons=HIST_SEASONS) -> pl.DataFrame:
+    """One row per carry / target: game, team, player, kind (0 carry, 1 target), situation columns."""
+    cols = ["game_id", "posteam", "season_type", "yardline_100", "half_seconds_remaining", "game_seconds_remaining",
+            "qtr", "down", "ydstogo", "play_type", "qb_kneel", "qb_scramble", "score_differential", "sack",
+            "two_point_attempt", "receiver_player_id", "rusher_player_id", "aborted_play"]
+    d = pl.concat([D.load_pbp(dt.date(s + 1, 3, 1), seasons=[s]).select(cols) for s in seasons], how="diagonal_relaxed")
+    d = d.filter(pl.col("down").is_not_null() & (pl.col("two_point_attempt").fill_null(0) == 0)
+                 & (pl.col("aborted_play").fill_null(0) == 0))
+    car = d.filter((pl.col("play_type") == "run") & (pl.col("qb_scramble").fill_null(0) == 0)
+                   & (pl.col("qb_kneel").fill_null(0) == 0) & pl.col("rusher_player_id").is_not_null()).with_columns(
+        player_id=pl.col("rusher_player_id"), kind=pl.lit(0))
+    tgt = d.filter((pl.col("play_type") == "pass") & (pl.col("sack").fill_null(0) == 0)
+                   & pl.col("receiver_player_id").is_not_null()).with_columns(player_id=pl.col("receiver_player_id"),
+                                                                              kind=pl.lit(1))
+    keep = ["game_id", "posteam", "player_id", "kind", "yardline_100", "half_seconds_remaining", "game_seconds_remaining",
+            "qtr", "down", "ydstogo", "score_differential"]
+    return pl.concat([car.select(keep), tgt.select(keep)]).rename({"posteam": "team"}).with_columns(
+        pl.col("kind").cast(pl.Int8), season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32))
+
+
+def bucket_of(t: pl.DataFrame, cut: dict) -> np.ndarray:
+    dn, tg, yl = t["down"].to_numpy(), t["ydstogo"].to_numpy(), t["yardline_100"].to_numpy()
+    q, hs, gs, sd = (t[c].to_numpy() for c in ("qtr", "half_seconds_remaining", "game_seconds_remaining",
+                                               "score_differential"))
+    short_goal = ((dn >= 3) & (tg <= 2)) | (yl <= 5)
+    red = (yl <= 20) & ~short_goal
+    passing = (((dn >= 3) & (tg >= 3)) | ((dn == 2) & (tg >= cut["long"])) | (np.isin(q, [2, 4]) & (hs <= cut["two_min"]))
+               | ((q == 4) & (gs <= cut["late_s"]) & (sd <= -cut["late_d"])))
+    return np.where(short_goal, 2, np.where(red, 3, np.where(passing, 1, 0)))
+
+
+def slot_class(t: pl.DataFrame) -> np.ndarray:
+    """Snap-based depth slot class of each touch's player (QB1 = the team's actual starter)."""
+    roles = pl.read_parquet(SL.OUT).filter(pl.col("game_id").is_in(t["game_id"].unique().to_list()))
+    rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
+    from nflsim.pbp_engine import team_ratings as TR
+    tg = TR.add_qb_flags(TR.load_team_games())
+    st = {(g, s): 0 for g, s in zip(tg["game_id"], tg["starter"]) if s is not None}
+    out = np.full(t.height, len(CLS) - 1)
+    for k, (g, p) in enumerate(zip(t["game_id"], t["player_id"])):
+        if (g, p) in st:
+            out[k] = 0
+            continue
+        s = rk.get((g, p), -1)
+        if s >= 0:
+            c = _CLS_OF.get(SLOTS[s])
+            out[k] = 1 if SLOTS[s] == "QB1" else (c if c is not None else len(CLS) - 1)
+    return out
+
+
+def bucket_loglik(b: np.ndarray, kind: np.ndarray, cls: np.ndarray, nb: int = 4) -> float:
+    ll = 0.0
+    for k in (0, 1):
+        for j in range(nb):
+            m = (kind == k) & (b == j)
+            c = np.bincount(cls[m], minlength=len(CLS)).astype(float)
+            n = c.sum()
+            if n:
+                c = c[c > 0]
+                ll += float((c * np.log(c / n)).sum())
+    return ll
+
+
+CUT_GRID = {"long": [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 20], "two_min": [60, 120, 180, 240, 300, 360],
+            "late_s": [300, 480, 600, 720, 900, 1200, 1500, 1800], "late_d": [1, 4, 7, 9, 12, 15, 17, 19, 22, 25]}
+
+
+def fit_cutoffs(log=print) -> dict:
+    t = touches([s for s in HIST_SEASONS if s in FIT])
+    cls = slot_class(t)
+    kind = t["kind"].to_numpy()
+    base = bucket_loglik(np.zeros(t.height, int), kind, cls, 1)
+    cut = {"long": 8, "two_min": 120, "late_s": 600, "late_d": 7}
+    prof = {}
+    for _ in range(3):
+        for k, grid in CUT_GRID.items():
+            res = {}
+            for v in grid:
+                c = dict(cut, **{k: v})
+                res[v] = bucket_loglik(bucket_of(t, c), kind, cls)
+            cut[k] = max(res, key=res.get)
+            prof[k] = {v: round(x - base, 1) for v, x in res.items()}
+    b = bucket_of(t, cut)
+    share = {BUCKETS[j]: round(float((b == j).mean()), 4) for j in range(4)}
+    log(f"cutoffs {cut}; log-likelihood gain over one bucket {bucket_loglik(b, kind, cls) - base:.1f}; touches {t.height}")
+    return {"cut": cut, "profile": prof, "share": share, "gain": bucket_loglik(b, kind, cls) - base, "n": t.height}
+
+
+def write_cutoffs(f: dict):
+    raw = S3_CFG.read_text()
+    if "\n[usage_buckets]" in raw:
+        pre, post = raw.split("\n[usage_buckets]", 1)
+        nxt = post.find("\n[")
+        raw = pre.rstrip("\n") + "\n" + (post[nxt:] if nxt >= 0 else "")
+    c = f["cut"]
+    raw = raw.rstrip("\n") + (
+        "\n\n[usage_buckets]\n# Touch situation buckets (stage3/usage.py), user spec 2026-12-04; cutoffs fit on 2019-22 where the\n"
+        "# depth-slot mix of carries / targets shifts most (log-likelihood gain, coordinate search over CUT_GRID).\n"
+        f"fit_date = \"{dt.date.today().isoformat()}\"\nfit_seasons = [2019, 2020, 2021, 2022]\n"
+        f"buckets = {BUCKETS}\n".replace("'", '"') +
+        f"long = {c['long']}        # 2nd-and-long: to go >= this\n"
+        f"two_min = {c['two_min']}    # seconds left in either half\n"
+        f"late_s = {c['late_s']}     # trailing late: 4th quarter, seconds left in the game <= this\n"
+        f"late_d = {c['late_d']}       # and down by at least this many points\n"
+        f"loglik_gain = {f['gain']:.1f}\n")
+    tomllib.loads(raw)
+    S3_CFG.write_text(raw)
+
+
+def cutoffs() -> dict:
+    q = tomllib.loads(S3_CFG.read_text())["usage_buckets"]
+    return {k: q[k] for k in ("long", "two_min", "late_s", "late_d")}
+
+
+# --------------------------------------------------------------------------- walk-forward shares
+KINDS = ["carry", "target"]
+POS_OF_CLS = {0: "QB", 1: "QB", 2: "RB", 3: "RB", 4: "RB", 5: "WR", 6: "WR", 7: "WR", 8: "WR", 9: "TE", 10: "TE"}
+H_GRID = [2, 4, 8, 16, None]
+C_GRID = [0.0, 0.25, 0.5, 1.0]
+K_GRID = [2.5, 5, 10, 20, 40, 80, 160]
+K2_GRID = [2.5, 5, 10, 20, 40, 80, 160, 1e9]
+CANDIDATES = [   # name, bucketed, prior ("slot" = slot average, "snap" = position touch rate per snap share x snap_est)
+    ("plain, slot prior", False, "slot"), ("plain, snap prior", False, "snap"),
+    ("bucketed, slot prior", True, "slot"), ("bucketed, snap prior", True, "snap")]
+
+
+class Data:
+    """Touch counts per active player-game and the evaluation rows (each team-game's candidate players)."""
+
+    def __init__(self, cut: dict, log=print):
+        t = touches()
+        t = t.with_columns(b=pl.Series(bucket_of(t, cut)))
+        self.t = t
+        x = t.group_by("game_id", "team", "player_id", "kind", "b").len("x")
+        n = t.group_by("game_id", "team", "kind", "b").len("n")
+        sc = SL.snap_rows().filter(pl.col("season") <= 2024).select("player_id", "game_id", "team", "gameday", "season", "pct")
+        extra = x.select("game_id", "team", "player_id").unique().join(sc.select("game_id", "player_id"),
+                                                                     on=["game_id", "player_id"], how="anti")
+        gd = SL._gamedays()
+        extra = extra.join(gd, on="game_id").with_columns(season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32))
+        extra = extra.with_columns(pct=pl.lit(None, pl.Float64))
+        act = pl.concat([sc, extra.select(sc.columns)])           # active player-games (snap row, or a touch)
+        reg = set(t["game_id"].unique().to_list())
+        act = act.filter(pl.col("game_id").is_in(list(reg)))      # history: regular-season games with pbp
+        X = np.zeros((act.height, 2, 4))
+        N = np.zeros((act.height, 2, 4))
+        idx = {(g, p): i for i, (g, p) in enumerate(zip(act["game_id"], act["player_id"]))}
+        tm = {}
+        for g, tt, k, b, c in n.iter_rows():
+            tm.setdefault((g, tt), np.zeros((2, 4)))[k, b] = c
+        for i, (g, tt) in enumerate(zip(act["game_id"], act["team"])):
+            N[i] = tm.get((g, tt), 0)
+        for g, tt, p, k, b, c in x.iter_rows():
+            i = idx.get((g, p))
+            if i is not None:
+                X[i, k, b] = c
+        act = act.with_columns(row=pl.int_range(act.height)).sort(["player_id", "gameday", "game_id"])
+        self.X, self.N = X, N
+        self.act = act
+        self.hist = {}
+        for (pid,), g in act.group_by(["player_id"], maintain_order=True):
+            self.hist[pid] = (np.array([d.toordinal() for d in g["gameday"]]), g["season"].to_numpy(), g["row"].to_numpy())
+        log(f"usage data: {t.height} touches, {act.height} active player-games")
+
+    def eval_rows(self, games: list[str]) -> pl.DataFrame:
+        """Candidates per team-game: snap-slot players (RB/FB/WR/TE) and the starting QB (carries only)."""
+        from nflsim.pbp_engine import team_ratings as TR
+        roles = pl.read_parquet(SL.OUT).filter(pl.col("game_id").is_in(games))
+        rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
+        r = roles.with_columns(slot=pl.Series([rk.get((g, p), -1) for g, p in zip(roles["game_id"], roles["player_id"])]))
+        r = r.filter((pl.col("slot") >= 2)).with_columns(cls=pl.col("slot").map_elements(
+            lambda s: _CLS_OF.get(SLOTS[s], 11), return_dtype=pl.Int64))
+        tg = TR.add_qb_flags(TR.load_team_games()).filter(pl.col("game_id").is_in(games) & pl.col("starter").is_not_null())
+        qb = tg.select("game_id", pl.col("posteam").alias("team"), pl.col("starter").alias("player_id"),
+                       slot=pl.lit(0), cls=pl.lit(0, pl.Int64), snap_est=pl.lit(None, pl.Float64))
+        r = pl.concat([r.select("game_id", "team", "player_id", "slot", "cls", "snap_est"), qb], how="diagonal_relaxed")
+        r = r.unique(["game_id", "team", "player_id"], keep="first")
+        gd = SL._gamedays()
+        return r.join(gd, on="game_id").with_columns(season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32))
+
+    def sums(self, ev: pl.DataFrame, h, c) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Weighted history sums SX, SN (rows, 2, 4) and the weight total, earlier active games only."""
+        SX = np.zeros((ev.height, 2, 4))
+        SN = np.zeros((ev.height, 2, 4))
+        for i, (p, g, s) in enumerate(zip(ev["player_id"], ev["gameday"], ev["season"])):
+            hh = self.hist.get(p)
+            if hh is None:
+                continue
+            d, se, rows = hh
+            k = np.searchsorted(d, g.toordinal())
+            if k == 0:
+                continue
+            lo = max(0, k - 48)
+            se_, rw = se[lo:k][::-1], rows[lo:k][::-1]
+            keep = (s - se_) <= 1
+            if not keep.any():
+                continue
+            se_, rw = se_[keep], rw[keep]
+            age = np.arange(len(rw))
+            w = (0.5 ** (age / h) if h else np.ones(len(rw))) * np.where(se_ == s, 1.0, c)
+            SX[i] = np.tensordot(w, self.X[rw], 1)
+            SN[i] = np.tensordot(w, self.N[rw], 1)
+        return SX, SN
+
+    def slot_tables(self, cls_t: np.ndarray) -> dict:
+        """season -> (slot-class average share (12, 2, 4), position touch share per snap share (pos, 2, 4)), from
+        earlier seasons: slot average = touches by the slot class / team touches."""
+        t = self.t.with_columns(cls=pl.Series(cls_t))
+        out = {}
+        by = t.group_by("season", "cls", "kind", "b").len("x")
+        tot = t.group_by("season", "kind", "b").len("n")
+        ng = t.group_by("season").agg(pl.col("game_id").n_unique() * 2).rename({"game_id": "tg"})
+        for s in range(2017, 2025):
+            prev = by.filter(pl.col("season") < s).group_by("cls", "kind", "b").agg(pl.col("x").sum())
+            pn = tot.filter(pl.col("season") < s).group_by("kind", "b").agg(pl.col("n").sum())
+            A = np.zeros((len(CLS), 2, 4))
+            nn = {(k, b): v for k, b, v in pn.iter_rows()}
+            for cl, k, b, v in prev.iter_rows():
+                A[cl, k, b] = v / nn[(k, b)]
+            out[s] = A
+        return out
+
+
+def snap_rates(data: Data) -> dict:
+    """season -> {position: (2,) touch share per unit of snap share} from earlier seasons (active player-games
+    with a snap-count row; touches / (team touches x snap share), pooled)."""
+    pos = pl.read_parquet(D.RAW / "players" / "players.parquet").select(pl.col("gsis_id").alias("player_id"), "position")
+    a = data.act.join(pos, on="player_id", how="left").filter(pl.col("pct").is_not_null() & pl.col("position").is_not_null())
+    rows, se, pp, pct = a["row"].to_numpy(), a["season"].to_numpy(), a["position"].to_numpy(), a["pct"].to_numpy()
+    xa, na = data.X[rows].sum(2), data.N[rows].sum(2)
+    out = {}
+    for s_ in range(2017, 2025):
+        m0 = se < s_
+        out[s_] = {}
+        for P in ("QB", "RB", "FB", "WR", "TE"):
+            m = m0 & (pp == P)
+            den = (na[m] * pct[m][:, None]).sum(0)
+            out[s_][P] = np.where(den > 0, xa[m].sum(0) / np.maximum(den, 1e-9), 0.0)
+    return out
+
+
+def estimate(SX, SN, prior_all, rho, K1, K2, bucketed: bool) -> np.ndarray:
+    """Shares (rows, 2, 4): overall share shrunk to the prior (K1 team touches), then each bucket shrunk to the
+    overall share x the slot's bucket profile rho (K2)."""
+    sa = (SX.sum(2) + K1 * prior_all) / (SN.sum(2) + K1)                # (rows, 2)
+    if not bucketed:
+        return np.repeat(sa[:, :, None], 4, axis=2)
+    return (SX + K2 * sa[:, :, None] * rho) / (SN + K2)
+
+
+class Prep:
+    """Everything the shares need for a set of evaluation rows, apart from the (h, carry) history sums."""
+
+    def __init__(self, data: Data, games: list[str]):
+        self.data = data
+        ev = data.eval_rows(games).sort(["game_id", "team", "slot"])
+        self.ev = ev
+        tab = data.slot_tables(slot_class(data.t))
+        self.rates = snap_rates(data)
+        cls, se = ev["cls"].to_numpy(), ev["season"].to_numpy()
+        A = np.stack([tab[x][cls[i]] for i, x in enumerate(se)])                  # (rows, 2, 4) slot avg bucket share
+        tot = data.t.group_by("season", "kind", "b").len("n")
+        # overall slot share: touches over all buckets / team touches over all buckets (bucket-mix weighted)
+        mix = {}
+        for s_ in range(2017, 2025):
+            m = tot.filter(pl.col("season") < s_).group_by("kind", "b").agg(pl.col("n").sum())
+            w = np.zeros((2, 4))
+            for k, b, v in m.iter_rows():
+                w[k, b] = v
+            mix[s_] = w / w.sum(1, keepdims=True)
+        W = np.stack([mix[x] for x in se])
+        self.slot_all = (A * W).sum(2)                                            # (rows, 2)
+        self.rho = A / np.maximum(self.slot_all[:, :, None], 1e-9)
+        pos = np.array([POS_OF_CLS.get(c, "WR") for c in cls])
+        fb = (ev["slot"] == SLOTS.index("FB")).to_numpy()
+        pos[fb] = "FB"
+        se_ = ev["snap_est"].to_numpy()
+        R = np.stack([self.rates[x][p] for x, p in zip(se, pos)])
+        self.snap_all = np.where(np.isfinite(se_)[:, None] & (cls != 0)[:, None], R * np.nan_to_num(se_)[:, None], self.slot_all)
+        # actual touches in the evaluated game, per row
+        x = data.t.filter(pl.col("game_id").is_in(games)).group_by("game_id", "player_id", "kind", "b").len("x")
+        key = {(g, p): i for i, (g, p) in enumerate(zip(ev["game_id"], ev["player_id"]))}
+        Y = np.zeros((ev.height, 2, 4))
+        for g, p_, k, b, c in x.iter_rows():
+            i = key.get((g, p_))
+            if i is not None:
+                Y[i, k, b] = c
+        Y[ev["cls"].to_numpy() == 0, 1, :] = 0          # QBs aren't target candidates
+        self.Y = Y
+        tgk = (ev["game_id"] + "|" + ev["team"]).to_numpy()
+        _, self.grp = np.unique(tgk, return_inverse=True)
+        self.ng = self.grp.max() + 1
+        self.tg_season = np.zeros(self.ng, int)
+        self.tg_season[self.grp] = se
+        self._sums = {}
+
+    def sums(self, h, c):
+        if (h, c) not in self._sums:
+            self._sums[(h, c)] = self.data.sums(self.ev, h, c)
+        return self._sums[(h, c)]
+
+    def loss(self, S: np.ndarray, kind: int) -> np.ndarray:
+        """Per team-game: -sum touches x log(share / sum of the team's candidate shares), one kind."""
+        out = np.zeros(self.ng)
+        cand = np.ones(len(S), bool) if kind == 0 else (self.ev["cls"].to_numpy() != 0)
+        for b in range(4):
+            v = np.where(cand, np.maximum(S[:, kind, b], 1e-6), 0.0)
+            den = np.bincount(self.grp, weights=v, minlength=self.ng)
+            p = v / np.maximum(den[self.grp], 1e-12)
+            y = self.Y[:, kind, b]
+            out += np.bincount(self.grp, weights=np.where(y > 0, -y * np.log(np.maximum(p, 1e-12)), 0.0), minlength=self.ng)
+        return out
+
+
+def _shares(prep: Prep, h, c, K1, K2, bucketed, prior):
+    SX, SN = prep.sums(h, c)
+    pa = prep.slot_all if prior == "slot" else prep.snap_all
+    return estimate(SX, SN, pa, prep.rho, K1, K2, bucketed)
+
+
+def tune(prep: Prep, kind: int, bucketed: bool, prior: str, seasons) -> tuple[dict, float]:
+    m = np.isin(prep.tg_season, list(seasons))
+    best, bl = None, np.inf
+    for h, c in itertools.product(H_GRID, C_GRID):
+        for K1 in K_GRID:
+            for K2 in (K2_GRID if bucketed else [0.0]):
+                l_ = prep.loss(_shares(prep, h, c, K1, K2, bucketed, prior), kind)[m].sum()
+                if l_ < bl:
+                    best, bl = {"halflife": h, "carry": c, "K1": K1, "K2": K2}, l_
+    return best, bl
+
+
+def select(prep: Prep, log=print) -> dict:
+    """Leave one fit season out for every candidate and kind; returns per kind the CV table and settings refit
+    on all of 2019-22 for each candidate."""
+    out = {}
+    for kind in (0, 1):
+        cv, full = {}, {}
+        for name, bucketed, prior in CANDIDATES:
+            per = np.zeros(prep.ng)
+            for hold in FIT:
+                tr = [x for x in FIT if x != hold]
+                p_, _ = tune(prep, kind, bucketed, prior, tr)
+                l_ = prep.loss(_shares(prep, p_["halflife"], p_["carry"], p_["K1"], p_["K2"], bucketed, prior), kind)
+                m = prep.tg_season == hold
+                per[m] = l_[m]
+            cv[name] = per[np.isin(prep.tg_season, list(FIT))]
+            full[name], _ = tune(prep, kind, bucketed, prior, FIT)
+            log(f"  {KINDS[kind]} / {name}: CV log-loss per team-game {cv[name].mean():.3f}; 2019-22 settings {full[name]}")
+        out[KINDS[kind]] = {"cv": cv, "settings": full}
+    return out
+
+
+def write_settings(sel: dict):
+    raw = S3_CFG.read_text()
+    NL = chr(10)
+    if NL + "[usage_shares]" in raw:
+        raw = raw.split(NL + "[usage_shares]")[0].rstrip(NL) + NL
+    lines = ["", "[usage_shares]",
+             "# Walk-forward touch shares (stage3/usage.py): overall share shrunk to the prior with K1 team touches,",
+             "# bucket share shrunk to overall x the slot's bucket profile with K2; history weight 0.5^(games back /",
+             "# halflife), last season x carry. Settings per kind and candidate fit on 2019-22 (log-loss of who got",
+             "# each touch among the team's active players); the prior is chosen by the one-SE rule (leave one season",
+             "# out); plain vs bucketed is chosen on props in the sims.",
+             f"fit_date = \"{dt.date.today().isoformat()}\"", "fit_seasons = [2019, 2020, 2021, 2022]"]
+    for kind, v in sel.items():
+        for name, st in v["settings"].items():
+            key = f"{kind}.{name.replace(', ', '_').replace(' ', '_')}"
+            lines.append(f"{key} = {{ halflife = {st['halflife'] or 0}, halflife_none = {str(st['halflife'] is None).lower()}, "
+                         f"carry = {st['carry']}, K1 = {st['K1']}, K2 = {min(st['K2'], 1e9):.6g} }}")
+        lines.append(f"{kind}.chosen_prior_plain = \"{v['chosen']['plain']}\"")
+        lines.append(f"{kind}.chosen_prior_bucketed = \"{v['chosen']['bucketed']}\"")
+    raw = raw.rstrip(NL) + NL + NL.join(lines) + NL
+    tomllib.loads(raw)
+    S3_CFG.write_text(raw)
+
+
+def one_se(cv: dict, names: list[str]) -> str:
+    best = min(names, key=lambda n: cv[n].mean())
+    for n in names:                       # simplest first
+        d = cv[n] - cv[best]
+        if d.mean() <= d.std(ddof=1) / np.sqrt(len(d)):
+            return n
+    return best
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cutoffs", action="store_true")
+    ap.add_argument("--tune", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cutoffs:
+        f = fit_cutoffs()
+        for k, v in f["profile"].items():
+            print(f"  {k}: " + ", ".join(f"{x}: {g:+.0f}" for x, g in v.items()))
+        print("  bucket shares of touches:", f["share"])
+        write_cutoffs(f)
+    if a.tune:
+        data = Data(cutoffs())
+        games = data.t.filter(pl.col("season").is_in(list(FIT)))["game_id"].unique().to_list()
+        prep = Prep(data, games)
+        sel = select(prep)
+        for kind, v in sel.items():
+            cv = v["cv"]
+            v["chosen"] = {"plain": one_se(cv, [n for n, b, _ in CANDIDATES if not b]),
+                           "bucketed": one_se(cv, [n for n, b, _ in CANDIDATES if b])}
+            best = min(cv, key=lambda n: cv[n].mean())
+            print(f"{kind}: best {best}")
+            for n in cv:
+                d = cv[n] - cv[best]
+                print(f"   {n}: CV {cv[n].mean():.4f}, diff vs best {d.mean():+.4f} (SE {d.std(ddof=1) / np.sqrt(len(d)):.4f})")
+            print(f"   chosen prior: {v['chosen']}")
+        write_settings(sel)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
