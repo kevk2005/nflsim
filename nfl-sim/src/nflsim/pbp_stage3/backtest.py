@@ -269,6 +269,26 @@ def select(name: str, full_control: bool = False):
     return games, R, shift, gap
 
 
+def anchor_key(games, R, gap, rule, po, mode) -> str:
+    """Cache key of a solved anchor shift: every input of the solve."""
+    M = MODES[mode]
+    sp, tl = games["spread_line"].cast(pl.Float64).to_numpy(), games["total_line"].cast(pl.Float64).to_numpy()
+    return _hash("anchor", R, gap, rule, list(games["game_id"]), sp, tl, po, open(CFG, "rb").read(), SEED,
+                 M["solve_sims"], M["iters"])
+
+
+def cached_anchor(name: str, mode: str, full_control: bool = False):
+    """(games, R with the QB term, shift, gap, d, W) for a job whose anchor shift is in the cache, else None."""
+    _, _, anchored, rule = JOBS[name]
+    games, R, shift, gap = select(name, full_control)
+    po = (games["game_type"] != "REG").to_numpy()
+    cf = OUT / "cache" / f"anchor_{anchor_key(games, R, gap, rule, po, mode)}.npz"
+    if not anchored or not cf.exists():
+        return None
+    z = np.load(cf)
+    return games, R, shift, gap, z["d"], z["W"]
+
+
 def run_job(name: str, mode: str = "final", full_control: bool = False, log=print, ex=None) -> pl.DataFrame | None:
     which, s3, anchored, rule = JOBS[name]
     M = MODES[mode]
@@ -279,8 +299,7 @@ def run_job(name: str, mode: str = "final", full_control: bool = False, log=prin
     po = (games["game_type"] != "REG").to_numpy()
     G = games.height
     sp, tl = games["spread_line"].cast(pl.Float64).to_numpy(), games["total_line"].cast(pl.Float64).to_numpy()
-    cfg_bytes = open(CFG, "rb").read()
-    akey = _hash("anchor", R, gap, rule, list(games["game_id"]), sp, tl, po, cfg_bytes, SEED, M["solve_sims"], M["iters"])
+    akey = anchor_key(games, R, gap, rule, po, mode)
     okey = _hash("out", akey, anchored, s3, shift, M["sims"], CHUNK, PCT, STATS, "designed_runs=rush_att-scrambles")
     order = {g: i for i, g in enumerate(games["game_id"])}
     T["setup_s"] = round(time.time() - t, 1)
