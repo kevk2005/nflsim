@@ -1,8 +1,3 @@
-<!-- Saved 2026-12-03 from the latest copy pasted into the session (the version with "Level of detail:
-one step per snap" and "Outputs and storage"). Not yet in this file, pending the newer version:
-the three-case rule for problems found mid-stage, and the Stage 5 checks for non-star production
-and teammate trade-offs. -->
-
 # Play-by-Play Engine: Design Doc
 
 ## What I want (plain language)
@@ -201,6 +196,14 @@ scheme splits (blitz, man/zone, shell), each behind the year-to-year persistence
 
 **Stage 5: Correlation and parlays.** Verify same-game correlations from the sims (QB yards ↔ WR yards,
 RB yards ↔ game script, totals ↔ TDs) against historical correlations. Price sample parlays vs the book.
+- **Spread of production across teammates**, not just the stars. Compare sim vs real games: how often the
+  WR2 or TE outgains the WR1, how often a non-WR1 leads the team in receiving yards, how often a backup RB
+  has a 50+ yard run or a TD, and how often the team's 3rd/4th receiving option scores. The sim must
+  produce "someone other than the star had a big game" as often as real games do.
+- **Teammate trade-offs:** correlation between teammates' targets and yards (e.g. WR1 vs WR2, RB1 vs RB2)
+  should match real games (usually negative, since there's one ball).
+- **Known gap to report:** individual cornerback shadow matchups aren't modeled (coverage is a team unit).
+  Note any props where this likely matters.
 
 **Stage 6: Switch over.** Full backtest on holdout seasons: new engine vs old engine on game outcomes and
 every prop type. Switch the site only if the new engine wins. Keep the old engine available for comparison.
@@ -211,8 +214,14 @@ every prop type. Switch the site only if the new engine wins. Keep the old engin
 - Build in a new module. Don't modify the old engine.
 - One stage at a time. Stop after each stage with a report (checks, trace, backtest numbers) and wait for
   my OK.
-- No new features mid-stage. If you find a problem outside the current stage, write it down and don't
-  fix it now.
+- Stay focused on the current stage, sorting anything you find into one of three cases:
+  1. **A bug that blocks the current stage** (its checks can't pass without the fix): fix it now and say
+     so in the report.
+  2. **A serious bug elsewhere that makes results wrong** (e.g. ratings not loading, shrinkage not
+     applied, data leaking from the future): stop and tell me right away. I'll decide whether to fix it now.
+  3. **New features, ideas, and minor issues elsewhere:** add them to `docs/backlog.md` with a one-line
+     note, and keep going.
+- Make one change at a time, so when a result changes we know what caused it.
 - Every fitted number lives in one config file with its value and fit date.
 - Walk-forward only in backtests: no future data used to predict a past game. A test must enforce this.
 - Explain results in plain language: what got better, what got worse, and why.
