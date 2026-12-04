@@ -3,15 +3,17 @@
 Each snap gets two matchup numbers from the walk-forward ratings (team_ratings.py):
   pass matchup  rp = offense pass rating + defense pass rating   (EPA per dropback vs average)
   run matchup   rr = offense run rating  + defense run rating    (EPA per designed run vs average)
-and a home term hm = +1 (offense at home), -1 (offense away), 0 (neutral site).
+and a home term hm = +1 (offense at home), -1 (offense away), 0 (neutral site). Pass-play models get
+[rp, rr, hm] and run yards [rr, rp, hm]: in real games each rating also predicts the other kind of play
+(a team's run efficiency says something about its passing game and vice versa), so both are fitted jointly.
 
 They enter these outcomes, each conditional on what the engine has already drawn for the play, so
 every channel counts once (e.g. the sack model already sees whether there was pressure, so its rating
 term is only the part of sack rate that pressure doesn't explain):
   yes/no and category models   pressure, dropback outcome (sack/scramble/throwaway), throw result
-                               (incomplete/interception): logit += beta . [r, hm]
+                               (incomplete/interception): logit += beta . F
   yardage tables               air yards, YAC, run yards: the drawn quantile u is tilted,
-                               u' = Phi(Phi^-1(u) + gamma . [r, hm]); the whole distribution moves,
+                               u' = Phi(Phi^-1(u) + gamma . F); the whole distribution moves,
                                tails included, and the table's shape is kept.
 
 Fitting: the Stage 1 model's prediction for every training play is held fixed as an offset and only
@@ -27,7 +29,8 @@ from scipy.special import ndtr, ndtri
 
 from .qtable import PROBS
 
-FEATS = ["rating", "home"]
+FEATS = ["pass_matchup", "run_matchup", "home"]          # pass-play models
+FEATS_RUN = ["run_matchup", "pass_matchup", "home"]      # run yards
 
 
 # --------------------------------------------------------------------------- data

@@ -228,7 +228,12 @@ def _prepare(as_of: dt.date, n_seasons: int) -> pl.DataFrame:
                           rush_slot=pl.Series(slot_col("rusher_player_id")))
 
 
-def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
+def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_before: dt.date | None = None) -> dict:
+    """Fit every league-average table from games before ``as_of``.
+
+    ``kickoff_before`` (holdout fits only): the kickoff tables may use games before this later date. The
+    2025 kickoff rules have no earlier data, so a fit for the 2025 holdout uses 2025 kickoffs (user
+    decision 2026-12-03); the config records it under [kickoff].data_before."""
     log = print if verbose else (lambda *a, **k: None)
     d = prepare(as_of, n_seasons)
     seasons = sorted(d["season"].unique().to_list())
@@ -243,7 +248,8 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     from . import team_terms as TT
     tuned = TR.tune_all(as_of, log=lambda *a: None)
     rtab = TR.build_table(TR.params_from(tuned), before=as_of)
-    terms: dict = {"features": TT.FEATS, "note": "rating = offense + defense rating (pass or run, EPA/play); "
+    terms: dict = {"features": TT.FEATS, "note": "pass / run matchup = offense + defense rating (EPA/play); pass "
+                   "models see [pass matchup, run matchup, home], run yards [run matchup, pass matchup, home]; "
                    "home = +1 offense at home, -1 away, 0 neutral. Fitted with the Stage 1 model held fixed as an offset."}
 
     # ---------------- play call: pass vs run --------------------------------------------------
@@ -351,8 +357,8 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     Xpr = np.column_stack([Xs, blitz, man, sh, onehot(ptype, 4)])
     cfg["pressure"] = logit(Xpr[has_pr], pres[has_pr], SITU_NAMES + ["blitz", "man", "single_high"] + PT_names,
                             ["no", "pressure"], C=2.0)
-    rp_db, _, hm_db, ok_db = TT.attach(dbf, rtab)
-    F_db = np.column_stack([rp_db, hm_db])
+    rp_db, rr_db, hm_db, ok_db = TT.attach(dbf, rtab)
+    F_db = np.column_stack([rp_db, rr_db, hm_db])
     m_ = has_pr & ok_db
     terms["pressure"] = TT.fit_logit_offset(Xpr[m_], cfg["pressure"]["coef"], pres[m_], F_db[m_])
     # dropback outcome
@@ -413,8 +419,8 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     cfg["throw"] = logit(Xt[hc], yt[hc], SITU_NAMES + AIR_NAMES + ["pressure", "blitz", "man", "single_high"]
                          + PT_names + SG_names, THROW, C=2.0)
     log("throw", cfg["throw"]["observed_share"])
-    rp_t, _, hm_t, ok_t = TT.attach(thr, rtab)
-    F_t = np.column_stack([rp_t, hm_t])
+    rp_t, rr_t, hm_t, ok_t = TT.attach(thr, rtab)
+    F_t = np.column_stack([rp_t, rr_t, hm_t])
     terms["throw"] = TT.fit_logit_offset(Xt[hc & ok_t], cfg["throw"]["coef"], yt[hc & ok_t], F_t[hc & ok_t])
     k_air = np.column_stack([sgrp, pt, zone4(_np(thr, "yl")), need])
     terms["air_yards"] = TT.fit_tilt(cfg["air_yards"], k_air[ok_t], ay[ok_t], F_t[ok_t])
@@ -426,9 +432,9 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
                                                  ay_bucket(cay)]), [N_SG, 4, 5], 120, censored=yac_td)
     cfg["yac"]["censoring"] = "TD catches: YAC is a lower bound (Kaplan-Meier)"
     cfg["yac"]["key"] = "slot_group x pass_type x air_yards(<=0,1-5,6-10,11-20,21+)"
-    rp_c, _, hm_c, ok_c = TT.attach(comp, rtab)
+    rp_c, rr_c, hm_c, ok_c = TT.attach(comp, rtab)
     k_yac = np.column_stack([SLOT_GROUP[comp["rec_slot"].to_numpy()], comp["ptype"].to_numpy(), ay_bucket(cay)])
-    terms["yac"] = TT.fit_tilt(cfg["yac"], k_yac[ok_c], yac[ok_c], np.column_stack([rp_c, hm_c])[ok_c],
+    terms["yac"] = TT.fit_tilt(cfg["yac"], k_yac[ok_c], yac[ok_c], np.column_stack([rp_c, rr_c, hm_c])[ok_c],
                                censored=yac_td[ok_c])
 
     # ---------------- runs --------------------------------------------------------------------
@@ -445,9 +451,9 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     run_td = (_np(runs, "touchdown") == 1) & (runs["td_team"] == runs["posteam"]).fill_null(False).to_numpy() & (ry >= _np(runs, "yl"))
     cfg["run_yards"] = fit_table(ry, np.column_stack([rtype, zone7(_np(runs, "yl")), short]), [4, 7, 2], 150, censored=run_td)
     cfg["run_yards"]["key"] = "run_type(rb,qb,sneak,wr_te) x zone(1-2,3-5,6-10,11-20,21-50,51-89,90-99) x togo<=2"
-    _, rr_r, hm_r, ok_r = TT.attach(runs, rtab)
+    rp_r, rr_r, hm_r, ok_r = TT.attach(runs, rtab)
     k_run = np.column_stack([rtype, zone7(_np(runs, "yl")), short])
-    terms["run_yards"] = TT.fit_tilt(cfg["run_yards"], k_run[ok_r], ry[ok_r], np.column_stack([rr_r, hm_r])[ok_r],
+    terms["run_yards"] = TT.fit_tilt(cfg["run_yards"], k_run[ok_r], ry[ok_r], np.column_stack([rr_r, rp_r, hm_r])[ok_r], names=TT.FEATS_RUN,
                                      censored=run_td[ok_r])
     terms["coverage"] = {"dropbacks_rated": round(float(ok_db.mean()), 4), "runs_rated": round(float(ok_r.mean()), 4)}
     log("team terms", {k: v.get("beta", v.get("gamma")) for k, v in terms.items() if isinstance(v, dict) and "n" in v})
@@ -617,7 +623,8 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
                    "n": int(len(cat)), "n_blocked": int(blk.sum()), "n_return_td": int(rtd.sum())}
 
     # ---------------- kickoffs (current rules: seasons since the 2025 kickoff change) --------
-    kd = D.load_pbp(as_of, seasons=[s for s in range(2025, as_of.year + 1)])
+    k_as_of = max(as_of, kickoff_before) if kickoff_before else as_of
+    kd = _load_cols(k_as_of, range(2025, k_as_of.year + 1), KICK_COLS)
     kd = _next_possession(kd.sort(["game_id", "play_id"]))
     prev_safety = kd["safety"].shift(1).fill_null(0).to_numpy() == 1
     ko = kd.filter((pl.col("kind") == "kickoff") & ~pl.Series(prev_safety))
@@ -633,10 +640,10 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
         "kicking_team_recovers_rate": round(float(lostk[reg].mean()), 5),
         "receiving_yl": fit_table(nyl[ok], np.zeros((ok.sum(), 0)), [], 50),
         "touchback_rate_info": round(float(_np(ko, "touchback")[reg].mean()), 4),
-        "n": int(reg.sum()), "n_return_td": int(rtd[reg].sum()),
+        "n": int(reg.sum()), "n_return_td": int(rtd[reg].sum()), "data_before": k_as_of.isoformat(),
     }
     # onside kicks: older seasons too (rate tables need volume)
-    od = _next_possession(D.load_pbp(as_of, seasons=list(range(as_of.year - 3, as_of.year + 1))).sort(["game_id", "play_id"]))
+    od = _next_possession(_load_cols(as_of, range(as_of.year - 3, as_of.year + 1), KICK_COLS).sort(["game_id", "play_id"]))
     ok_all = od.filter(pl.col("kind") == "kickoff")
     ons = ok_all["desc"].fill_null("").str.contains("(?i)onside").to_numpy()
     ksd = -_np(ok_all, "sd")  # kicking team's lead (posteam on kickoffs = receiving team)
@@ -703,6 +710,21 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     cfg["team_terms"] = terms
     log("team ratings", cfg["team_ratings"]["pass"], cfg["team_ratings"]["run"])
     return cfg
+
+
+KICK_COLS = ["game_id", "play_id", "season", "kind", "posteam", "yl", "safety", "desc", "return_touchdown", "td_team",
+             "touchback", "sd", "qtr", "clock"]
+
+
+def _load_cols(as_of: dt.date, seasons, cols) -> pl.DataFrame:
+    """Labeled plays for several seasons, loaded one season at a time with only ``cols`` kept (memory)."""
+    parts = []
+    for s_ in seasons:
+        x = D.load_pbp(as_of, seasons=[s_])
+        if x.height:
+            parts.append(x.select(cols))
+        del x
+    return pl.concat(parts)
 
 
 def _next_possession(d: pl.DataFrame) -> pl.DataFrame:
@@ -1119,12 +1141,14 @@ def main(argv=None):
     ap.add_argument("--as-of", default=dt.date.today().isoformat())
     ap.add_argument("--seasons", type=int, default=3)
     ap.add_argument("--out", default=str(CONFIG))
+    ap.add_argument("--kickoff-before", default=None, help="holdout fits: kickoff tables may use games before this date")
     a = ap.parse_args(argv)
     as_of = dt.date.fromisoformat(a.as_of)
+    kb = dt.date.fromisoformat(a.kickoff_before) if a.kickoff_before else None
     with cache.step("data load + labeling"):
         prepare(as_of, a.seasons)
     with cache.step("fit"):
-        cfg = build(as_of, a.seasons)
+        cfg = build(as_of, a.seasons, kickoff_before=kb)
     Path(a.out).write_text(
         "# Play-by-play engine: every fitted league-average number (generated by nflsim.pbp_engine.fit).\n"
         f"# fit_date {cfg['meta']['fit_date']}, data before {cfg['meta']['as_of']}, seasons {cfg['meta']['seasons']}.\n"

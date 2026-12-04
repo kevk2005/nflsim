@@ -167,7 +167,11 @@ def load_ftn(seasons) -> pl.DataFrame:
 
 
 def _ftn(seasons) -> pl.DataFrame:
-    fr = [pl.read_parquet(RAW / "ftn" / f"{s}.parquet") for s in seasons if (RAW / "ftn" / f"{s}.parquet").exists()]
+    cols = ["nflverse_game_id", "nflverse_play_id", "is_play_action", "is_screen_pass", "is_rpo", "is_throw_away",
+            "is_qb_sneak", "n_blitzers", "n_pass_rushers", "is_drop"]
+    # only the used columns: seasons differ in unused ones (e.g. a timestamp's time-zone label in 2026)
+    fr = [pl.read_parquet(RAW / "ftn" / f"{s}.parquet", columns=cols) for s in seasons
+          if (RAW / "ftn" / f"{s}.parquet").exists()]
     if not fr:
         return pl.DataFrame()
     f = pl.concat(fr, how="diagonal_relaxed")

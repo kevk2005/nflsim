@@ -60,3 +60,9 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - **Overtime runs long:** 2.87 drives per OT game vs 2.30 real (2025+ rule, 27 games); the full 10:00 is used in 19% vs 11%. The tie rate still matches (0.47% vs 0.44%). Recheck in Stage 2, with team strength and OT 4th-down aggressiveness.
 - **Snapless end-of-half drives:** 0.20 per team vs 0.08 real (a late Q2 score, then the kickoff runs out the half). Part of backlog item 3 (end-of-half clock). It also inflates the drives check by about 1%.
 - **Rule-era targets:** points, drives and drive start are compared with a 2023-25 mix of kickoff rules. Decide in Stage 2 whether to compare these with 2025+ only.
+
+## Found during the Stage 2 checks (2026-12-03)
+
+- **Too few 3-point finishes:** final margin of exactly 3 in 10.6% of sim games vs 14.2% real (2023-25 real matchups), with extra 10-11 point finishes (8.5% vs 5.3%). This is most of the one-score miss (48.5% vs 54.4%). Probably late-game FG / tie decisions; look at it with item 3 (end-of-half clock).
+- **Leading team's pace, Q4 last 2:00 (up 1-8):** next snap within 8 s 65% sim vs 82% real (mean gap 14.5 s vs 11.6 s). Unchanged by team pace tendencies.
+- **2025 holdout totals run high:** the 2025 holdout config (fit on 2022-24, kickoff tables from 2025) predicts 48.7 points per game vs 46.0 real. Likely 2025 kickoff field position combined with pre-2025 drive models; not verified. The main config matches 2025+ points.

@@ -45,3 +45,15 @@ def test_ratings_replay_from_seed(P):
     a = simulate(200, seed=9, params=P, ratings=R)
     one = simulate(seeds=a.seeds[[17]], params=P, ratings=R, log_sample=1)
     assert np.array_equal(one.score[0], a.score[17])
+
+
+def test_per_sim_ratings_match_single_matchup(P):
+    """A batch with one matchup per sim gives each sim the same result as simulating that matchup alone."""
+    R1 = np.array([[0.06, -0.03, 0.02, 0.01, 1, 0.2, 0.3, -0.2], [-0.04, 0.05, -0.01, 0.02, 0, -0.1, 0.0, 0.3]])
+    R2 = np.array([[-0.05, 0.02, 0.0, -0.02, 1, 0.0, -0.4, 0.1], [0.08, -0.02, 0.03, 0.0, 0, 0.3, 0.1, -0.3]])
+    seeds = simulate(6, seed=33, params=P).seeds
+    mixed = simulate(seeds=seeds, params=P, ratings=np.stack([R1, R2, R1, R2, R1, R2]))
+    a = simulate(seeds=seeds[0::2], params=P, ratings=R1)
+    b = simulate(seeds=seeds[1::2], params=P, ratings=R2)
+    assert np.array_equal(mixed.score[0::2], a.score) and np.array_equal(mixed.score[1::2], b.score)
+    assert np.array_equal(mixed.team[1::2], b.team)

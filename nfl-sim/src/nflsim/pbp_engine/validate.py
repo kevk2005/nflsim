@@ -24,8 +24,10 @@ def _n(df, col):
     return df[col].fill_null(0).to_numpy().astype(float)
 
 
-def real_targets(as_of: dt.date) -> dict:
-    d = D.load_pbp(as_of, 3)
+def real_targets(as_of: dt.date, seasons: list[int] | None = None) -> dict:
+    """Real league numbers from the last 3 completed seasons before ``as_of`` (or the given ``seasons``,
+    games before ``as_of``; Stage 2 uses [2025, 2026] for current-rule targets)."""
+    d = D.load_pbp(as_of, 3) if seasons is None else D.load_pbp(as_of, seasons=list(seasons))
     games = d["game_id"].n_unique()
     tg = games * 2
     k = d["kind"].to_numpy()
@@ -387,9 +389,10 @@ def _real_key(as_of: dt.date, *mods) -> str:
     return cache.value_key(str(as_of), cache.files_key(raw), cache.src_key(D, *mods))
 
 
-def cached_real_targets(as_of: dt.date) -> dict:
+def cached_real_targets(as_of: dt.date, seasons: list[int] | None = None) -> dict:
     import sys
-    return cache.get_or_make("real_targets", _real_key(as_of, sys.modules[__name__]), lambda: real_targets(as_of))
+    key = _real_key(as_of, sys.modules[__name__]) + ("" if seasons is None else "-" + "-".join(map(str, seasons)))
+    return cache.get_or_make("real_targets", key, lambda: real_targets(as_of, seasons))
 
 
 def main(argv=None):

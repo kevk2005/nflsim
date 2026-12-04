@@ -191,12 +191,16 @@ class Game:
                  log_sample: int = 20, trace: bool = False, ratings=None):
         self.P = P
         # Stage 2 team strength: ratings[team] = (off_pass, def_pass, off_run, def_run, home, proe, fourth, pace)
-        # with home 1 for the home team at a non-neutral site; a (2, 5) array means no tendencies.
-        # None (or all zero) = league-average teams, exactly Stage 1.
+        # with home 1 for the home team at a non-neutral site; (2, 5) means no tendencies. Either one matchup
+        # for every sim, (2, k), or one per sim, (n, 2, k). None (or all zero) = league-average teams = Stage 1.
         if ratings is not None:
             ratings = np.asarray(ratings, float)
-            ratings = np.hstack([ratings, np.zeros((2, N_RCOLS - ratings.shape[1]))]) if ratings.shape[1] < N_RCOLS else ratings
-        self.R = None if ratings is None else ratings.reshape(2, N_RCOLS)
+            if ratings.ndim == 2:
+                ratings = np.broadcast_to(ratings, (n,) + ratings.shape)
+            if ratings.shape[-1] < N_RCOLS:
+                ratings = np.concatenate([ratings, np.zeros(ratings.shape[:-1] + (N_RCOLS - ratings.shape[-1],))], axis=-1)
+            ratings = np.ascontiguousarray(ratings.reshape(n, 2, N_RCOLS))
+        self.R = ratings
         self.has_r = self.R is not None and bool(np.any(self.R != 0))
         self.n = n
         self.seeds = sim_seeds(seed, n) if seeds is None else np.asarray(seeds, np.uint64)
@@ -257,17 +261,20 @@ class Game:
         return self.rng.uniform(i, k)
 
     def team_F(self, i, kind):
-        """[matchup rating, home] for the offense at each sim in i (kind 'pass' or 'run')."""
+        """[own-kind matchup, other matchup, home] for the offense at each sim in i (kind 'pass' or 'run'):
+        pass plays get [pass, run, home], runs [run, pass, home] (team_terms.FEATS / FEATS_RUN)."""
         o = self.pos[i].astype(int)
         R = self.R
         c = 0 if kind == "pass" else 2
-        r = R[o, c] + R[1 - o, c + 1]
-        hm = R[o, 4] - R[1 - o, 4]
+        r = R[i, o, c] + R[i, 1 - o, c + 1]
+        c2 = 2 - c
+        r2 = R[i, o, c2] + R[i, 1 - o, c2 + 1]
+        hm = R[i, o, 4] - R[i, 1 - o, 4]
         if self.trace_on:
             self.tr(i, f"team_{kind}", None, None, None,
-                    extra=[f"matchup {r[k]:+.3f} EPA/play (off {R[o[k], c]:+.3f}, def {R[1 - o[k], c + 1]:+.3f}), "
+                    extra=[f"matchup {r[k]:+.3f} EPA/play (off {R[i[k], o[k], c]:+.3f}, def {R[i[k], 1 - o[k], c + 1]:+.3f}), "
                            f"home {hm[k]:+.0f}" for k in range(len(i))])
-        return np.column_stack([r, hm])
+        return np.column_stack([r, r2, hm])
 
     def tadd(self, i, team, stat, v=1.0):
         np.add.at(self.T, (i, team, TS[stat]), v)
@@ -757,7 +764,7 @@ class Game:
         k = i[j]
         if len(k):
             tband, sband = tempo(self.qtr[k], self.clock[k], self.sd(k))
-            u_ro = (tilt(u[j, 2], P.tt.shift("runoff", self.R[self.pos[k].astype(int), 7][:, None]))
+            u_ro = (tilt(u[j, 2], P.tt.shift("runoff", self.R[k, self.pos[k].astype(int), 7][:, None]))
                     if self.has_r else u[j, 2])
             ro = np.where(self.oob_restart[k], P.q["runoff_oob"].draw(u[j, 2], tband, sband, integer=False),
                           P.q["runoff"].draw(u_ro, tband, sband, self.prev_grp[k], integer=False))
@@ -914,7 +921,7 @@ class Game:
             X4 = np.column_stack([X[f4], np.clip(dist - 50, 0, None) / 10, dist >= 60])
             Z4 = X4 @ P.coef["fourth_down"].T
             if self.has_r:
-                Z4 = Z4 + P.tt.logit_add("fourth_down", self.R[p[f4].astype(int), 6][:, None], Z4.shape[1])
+                Z4 = Z4 + P.tt.logit_add("fourth_down", self.R[i[f4], p[f4].astype(int), 6][:, None], Z4.shape[1])
             P4 = _softmax(Z4)
             ch = _choose(P4, u[f4, 1])
             ch = np.where((ch == 2) & (yl[f4] > RULES["fg_max_yl"]), 1, ch)
@@ -938,7 +945,7 @@ class Game:
             Xr = np.column_stack([X[rp], urgency(self.sd(ir), self.qtr[ir], self.clock[ir], self.down[ir])])
             zp = Xr @ P.coef["call_pass"][0]
             if self.has_r:
-                zp = zp + P.tt.logit_add("call_pass", self.R[p[rp].astype(int), 5][:, None], 2)[:, 1]
+                zp = zp + P.tt.logit_add("call_pass", self.R[i[rp], p[rp].astype(int), 5][:, None], 2)[:, 1]
             pp = _sig(zp)
             isp = u[rp, 3] < pp
             call[rp] = isp.astype(int)
@@ -1870,7 +1877,8 @@ def _spot(yl) -> str:
 def simulate(n: int = 10000, seed: int = 0, params: Params | None = None, seeds=None, playoff=False,
              log_sample: int = 20, trace: bool = False, record_snaps: bool = False,
              record_usage: bool = False, ratings=None) -> SimResult:
-    """``ratings``: optional (2, 5) or (2, 8) array, one row per team (home = 0, away = 1), columns RCOLS:
+    """``ratings``: optional (2, k) array for every sim, or (n, 2, k) one matchup per sim; one row per team
+    (home = 0, away = 1), columns RCOLS (k = 5 or 8):
     off_pass, def_pass, off_run, def_run (EPA per play vs average), home (1 = home team, non-neutral), and
     the tendencies proe, fourth (log-odds) and pace (runoff normal score)."""
     P = params or Params()
