@@ -47,6 +47,37 @@ pass/run split of the anchor shift. For example, the shift goes on the pass offe
 QB-rating gap vs the team's recent starters, with the rest spread equally. Check it on prop calibration
 (QB passing yards, RB carries) in QB-change games against regular games.
 
+**Stage 3 item 1 plan (approved by the user 2026-12-04, with their changes).** Branch `stage3-qb`; nothing
+touches pbp-forward-v1 or the VPS jobs.
+- QB rating: opponent-adjusted EPA per dropback (passes, sacks, scrambles) minus the league mean, same unit
+  as the team's `off_pass`; recency in the QB's own dropbacks, season carry, garbage-time weight; follows the
+  QB across teams; walk-forward. Shrunk toward a prior by draft round (1, 2-3, 4-7, undrafted) and years in
+  the league; missing draft data gets the overall backup prior.
+- In a QB-change game the team's pass offense moves by lambda x (starter rating - regular starter rating).
+- Anchor split: pass gets 2w x d, run 2(1-w) x d, w = 0.5 + 0.5 min(1, |gap| / g0) when the market's shift
+  has the gap's sign, else 0.5. Regular games: w = 0.5, byte-identical to Stage 2 (tested).
+- **Validation: fit 2019-22, check 2023-24** (no overlap). Every result is reported in-sample (2019-22) and
+  out-of-sample (2023-24). Stage 2's team-rating settings were tuned on 2019-24, so they are in-sample on
+  2023-24 for both the Stage 2 and the Stage 3 runs; the comparison between them is still like for like.
+- Every fitted setting is listed with its fit date; where a simpler version is within one SE of the full
+  one, the simpler one is used. Simpler versions tried: one prior for all backups (no draft groups),
+  lambda = 1, the team ratings' garbage weight, a binary split (all of d to pass in QB-change games).
+- Checks (QB-change games, with regular-starter games as a control for every prop check): win-probability
+  Brier with the anchor off (Stage 2 / Stage 3 / market) and the error on the game's pass EPA; the anchor
+  shift's pass/run split (sim pass rate, team passing yards, RB carries vs actual); the starting QB's
+  attempts, completions, yards, TDs and interceptions (bias, 10-90 coverage, CRPS). Props vs actual stats
+  only: there are no historical market prop lines.
+- **Live starter (design only; pbp-forward-v1 stays as it is).** The backtest takes the starter from the
+  play-by-play; the live Tuesday run can't. Tuesday: the starter is QB1 on the latest snap-based depth chart
+  unless the player is on IR / reserve, ruled out, or was Out last week with no practice news; then the next
+  QB. Tuesday comes before the first injury report (Wednesday), so a QB who is Questionable later in the week
+  is handled by the rerun rule. Starter change after Tuesday: when Friday's final injury report or Sunday's
+  inactives (or a team announcement) name a different starter, the game is rerun with the same frozen
+  engine and saved as a separate, timestamped update file (`weekNN_games_update.csv`, the game rows only;
+  the Tuesday files are never overwritten). Both are graded and reported apart: the Tuesday file stays the
+  primary forward-test record. A QB listed Questionable on Friday: mix the sims by his probability of
+  playing (the old engine's availability fit), starter vs backup, in the update file.
+
 0. **First task, before any usage ratings: rebuild depth-chart slots from snap counts for every season.**
    2023-24 slots currently come from published pregame depth charts, while 2025+ come from the snap-based
    chart. Use snap-based slots for all seasons, then refit usage, on-field and carrier weights. The overfitting
