@@ -53,3 +53,10 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   - Screen share of dropbacks is 18% lower in real 2025 than in 2023-24 (FTN `is_screen_pass`), with no matching change in other pass data. This looks like a charting change.
   - Audit every FTN field the fitter uses for a season-to-season break: `is_screen_pass`, `is_play_action`, `is_rpo`, `is_throw_away`, `is_qb_sneak`, `n_blitzers`, `n_pass_rushers`.
   - Compare each season's rate, and its relation to non-FTN fields (e.g. screens vs air yards <= 0 and YAC share), to flag the fields whose definitions moved. Then decide per field: restrict to consistent seasons, or recalibrate.
+
+## Found during the offense-lean and tie checks (2026-12-03)
+
+- **3rd-down distance mix:** the sim reaches 3rd-and-1 less often than real (1.11 vs 1.53 per team) and 3rd-and-10+ more often (2.57 vs 2.36). Conversion by distance matches. Look at how 1st/2nd-down gains land relative to the line to gain (run-yard draws near "1 short").
+- **Overtime runs long:** 2.87 drives per OT game vs 2.30 real (2025+ rule, 27 games); the full 10:00 is used in 19% vs 11%. The tie rate still matches (0.47% vs 0.44%). Recheck in Stage 2, with team strength and OT 4th-down aggressiveness.
+- **Snapless end-of-half drives:** 0.20 per team vs 0.08 real (a late Q2 score, then the kickoff runs out the half). Part of backlog item 3 (end-of-half clock). It also inflates the drives check by about 1%.
+- **Rule-era targets:** points, drives and drive start are compared with a 2023-25 mix of kickoff rules. Decide in Stage 2 whether to compare these with 2025+ only.

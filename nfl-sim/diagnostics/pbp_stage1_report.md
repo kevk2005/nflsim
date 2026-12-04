@@ -548,3 +548,48 @@ All [core] and [base rate] flows are in. These are not:
 ## Written down, not fixed
 
 Everything found during this round that belongs to a later stage or is a small display fix is in `docs/backlog.md`. Additions to the Stage 2 and Stage 3 plans are in `docs/stage_plan.md`.
+
+---
+
+## Addendum (2026-12-03): overfitting check, fixes, offense lean, ties
+
+**Overfitting check** (`diagnostics/overfit/report.md`):
+- No meaningful overfitting. The thin cells predict 2025 better than simpler versions almost everywhere.
+- Applied the two optional simplifications:
+  - the kneel table borrows more from the overall kneel rate
+  - out-of-bounds cells with fewer than 300 plays use the broader rate
+- Effect on the checks: noise only.
+
+**Offense lean.** The sim scored about 0.8 points per game (both teams) above the 2023-25 average. Where it comes from, in points per game:
+
+| Lead | Points per game | Finding |
+|---|---:|---|
+| Field position | +0.93 | The sim plays under the current (2025) kickoff rules. The 2023-25 target mixes rule eras: kickoff drives started at own 25.5 in 2023 and own 30.8 in 2025. Sim drive starts match 2025 (69.3 vs 69.3 yards from the goal); by how the drive began, every type is within 1.6 yards. |
+| More drives | +0.46 | Real drives per team fell from 11.07 (2023) to 10.71 (2024) and 10.48 (2025); the sim has 10.87 drives with a snap. Pace between snaps, by type of previous play, matches the 3-season average (31.5 vs 31.6 s). 2025 is about 0.5 s per snap slower: league drift. |
+| Points per drive from the same start | about −0.6 | Remainder. |
+| **vs 2025 alone** | **0** | **Points per team: sim 23.0, real 2025 23.0.** |
+
+Other leads:
+- **Drives check +2.3%:** about half is counting. The sim has 0.20 drives per team with no snap (mostly a kickoff as Q2 runs out after a late score), real has 0.08. No points; this is the known end-of-half clock issue (backlog item 3).
+- **3rd-down conversion −4%: counting bug, fixed.** 3rd-down TDs weren't counted as conversions, and interceptions weren't counted as attempts. Counted the nflverse way: sim 39.7%, real 39.6%. The simulated plays are unchanged.
+  - By yards to go, the sim converts at or above the real rate.
+  - The sim has fewer 3rd-and-1s (1.11 vs 1.53 per team) and more 3rd-and-10+ (2.57 vs 2.36). This is in the backlog.
+- **FG attempts +4%:** the go / punt / FG choice by field position × yards to go matches real in every cell (net +0.003 FG per game). The extra attempts come from more 4th downs in field-goal range, which follows from more drives and current-rule field position.
+- **Kick and punt returns:** match. Kickoff drives start 0.65 yards worse than 2025; punt drives 0.2 yards worse.
+- **Onside kicks:** dropped. The field isn't flipped: after a failed onside kick the receiving team starts about 45 yards from the goal in the sim (45.3) and in real games (44.3-45.3).
+
+Engine change: the 3rd/4th-down counter only.
+
+**Decision for Stage 2:** points, drives and drive start depend on the kickoff rules. Their targets should probably use current-rule seasons (2025+) instead of the 3-season mix; the other checks can stay on 3 seasons.
+
+**Ties.** The 0.1% real tie rate in the check is 1 tie in 816 games (2023-25, mostly the old OT rule).
+
+| | Tie rate (all games) | Ties per OT game | OT rate | OT drives per OT game | OT games using the full 10:00 |
+|---|---:|---:|---:|---:|---:|
+| Sim (20,000 games; 2025 rule) | 0.47% | 10.0% | 4.7% | 2.87 | 19% |
+| Real 2025-26, current rule (451 games, 27 OT) | 0.44% | 7.4% (2 of 27) | 6.0% | 2.30 | 11% |
+| Real 2017-24, old rule (2,111 games, 118 OT) | 0.33% | 5.9% | 5.6% | 2.59 | 12% |
+
+- The tie rate matches the current rule.
+- The sim's overtime runs longer: more possessions, and the full 10:00 is used more often. Real 2025+ OT games mostly end after two drives (22 of 27); the sim ends 50% there.
+- 27 real games are too few to fit, so this is in the backlog for Stage 2, where team strength changes OT scoring.
