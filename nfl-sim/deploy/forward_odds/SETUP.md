@@ -3,10 +3,16 @@
 Nothing here touches /root (the app deployment) or the frozen engine. Only
 `nflsim.forward_odds` runs, from its own checkout in /home/kevin.
 
-1. Checkout and venv (as kevin):
+1. Checkout and venv (as kevin). The project runs on Python 3.15; the server's system Python is 3.14
+   without `venv`/`ensurepip`, so the venv comes from uv, installed in kevin's home (no root, no
+   system packages):
 
        git clone https://github.com/kevk2005/nflsim.git ~/nflsim && cd ~/nflsim && git checkout pbp-engine-stage2
-       cd nfl-sim && python3 -m venv .venv && .venv/bin/pip install -r requirements.lock && .venv/bin/pip install -e .
+       curl -LsSf https://astral.sh/uv/install.sh | sh        # installs ~/.local/bin/uv
+       cd ~/nflsim/nfl-sim
+       ~/.local/bin/uv python install 3.15
+       ~/.local/bin/uv venv --python 3.15 .venv
+       ~/.local/bin/uv pip install --python .venv/bin/python -r requirements.lock -e .
 
 2. Secrets: `~/nflsim/nfl-sim/.env` (chmod 600, git-ignored), with only:
 
@@ -17,10 +23,12 @@ Nothing here touches /root (the app deployment) or the frozen engine. Only
        ODDS_CAP_PROPS=16000
        ODDS_RESERVE=2000
 
-3. One ledger and one state: copy from the PC (they hold the week 13 early pull):
+3. One ledger and one state: copy from the PC (they hold the week 13 early pull). One connection:
 
-       scp data/raw/odds/ledger.jsonl nflvps:nflsim/nfl-sim/data/raw/odds/
-       scp -r data/forward_odds/2026 nflvps:nflsim/nfl-sim/data/forward_odds/
+       tar -cf - data/raw/odds/ledger.jsonl data/raw/schedules/2026.parquet data/forward_odds/2026          | ssh nflvps 'cd ~/nflsim/nfl-sim && tar -xf -'
+
+   ufw has `LIMIT` on port 22: more than 6 SSH connections in 30 s from one address are dropped for a
+   while (it looks like a timeout). Batch commands into one ssh call.
 
 4. Schedule: `.venv/bin/python -m nflsim.ingest --seasons 2026 --datasets schedules` (free). `--auto` re-downloads it once a day.
 
