@@ -63,7 +63,7 @@ def sim_snaps(snaps: np.ndarray) -> pl.DataFrame:
     c = {k: j for j, k in enumerate(SNAP_COLS)}
     a = snaps[np.lexsort((-snaps[:, c["clock"]], snaps[:, c["qtr"]], snaps[:, c["sim"]]))]
     return _frame(a[:, c["sim"]], a[:, c["qtr"]], a[:, c["clock"]], a[:, c["sd"]], a[:, c["down"]], a[:, c["togo"]],
-                  a[:, c["pos"]], a[:, c["dropback"]])
+                  a[:, c["pos"]], a[:, c["dropback"]], a[:, c["drive"]])   # gaps within a drive, as for real plays
 
 
 def _band_table(R, S, sel, val, title, fmt, tol) -> tuple[list[str], float, list[str]]:

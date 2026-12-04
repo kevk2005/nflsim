@@ -89,7 +89,7 @@ def _read_label(as_of: dt.date, seasons: list[int]) -> pl.DataFrame:
     for s in seasons:
         f = RAW / "pbp" / f"{s}.parquet"
         if f.exists():
-            frames.append(pl.read_parquet(f))
+            frames.append(_fix_timeout_order(pl.read_parquet(f)))
     d = pl.concat(frames, how="diagonal_relaxed").filter(pl.col("season_type") == "REG")
     d = d.with_columns(pl.col("game_date").str.to_date().alias("gdate"))
     d = d.filter(pl.col("gdate") < as_of)
@@ -97,6 +97,20 @@ def _read_label(as_of: dt.date, seasons: list[int]) -> pl.DataFrame:
 
 
 _TO_RE = re.compile(r"Timeout #\d by")
+
+
+def _fix_timeout_order(f: pl.DataFrame) -> pl.DataFrame:
+    """Since 2022 the feed gives most timeout rows a play_id out of sequence (e.g. a timeout at 1:52 numbered
+    after the 1:52 snap), while the file's row order is right. Everything downstream sorts by play_id, so each
+    timeout row gets the play_id of the play before it in file order + 0.5 (+0.1 per extra timeout in a row).
+    Only timeout rows change: snaps keep their ids (FTN and participation join on them)."""
+    is_to = (pl.col("timeout") == 1) & pl.col("desc").fill_null("").str.contains("Timeout #")
+    f = f.with_columns(_to=is_to.fill_null(False))
+    f = f.with_columns(_base=pl.when(~pl.col("_to")).then(pl.col("play_id")).forward_fill().over("game_id"))
+    f = f.with_columns(_k=pl.col("_to").cast(pl.Int32).cum_sum().over(["game_id", "_base"]))
+    return f.with_columns(play_id=pl.when(pl.col("_to") & pl.col("_base").is_not_null())
+                          .then(pl.col("_base") + 0.4 + 0.1 * pl.col("_k")).otherwise(pl.col("play_id"))
+                          ).drop("_to", "_base", "_k")
 
 
 def label(d: pl.DataFrame) -> pl.DataFrame:

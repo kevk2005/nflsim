@@ -189,3 +189,15 @@ def test_every_config_has_nonempty_clock_duration_tables():
             n = t.get("n")
             total = sum(n) if isinstance(n, list) else n
             assert total and total > 0, f"{p.name}: clock.duration.{nm} has no data"
+
+
+def test_timeout_rows_placed_after_the_play_before_them():
+    """The feed numbers most timeout rows out of sequence since 2022; the loader re-keys them from file order."""
+    import polars as pl
+    from nflsim.pbp_engine.data import _fix_timeout_order
+    f = pl.DataFrame({"game_id": ["g"] * 6, "play_id": [10.0, 30.0, 99.0, 40.0, 98.0, 97.0],
+                      "timeout": [0.0, 0.0, 1.0, 0.0, 1.0, 1.0],
+                      "desc": ["run", "run", "Timeout #1 by A at 1:52.", "run", "Timeout #2 by A", "Timeout #1 by B"]})
+    out = _fix_timeout_order(f)
+    assert out["play_id"].to_list() == [10.0, 30.0, 30.5, 40.0, 40.5, 40.6]
+    assert out.sort("play_id")["desc"].to_list() == f["desc"].to_list()   # play_id order now equals file order

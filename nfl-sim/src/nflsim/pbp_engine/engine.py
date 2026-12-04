@@ -80,7 +80,8 @@ TSTATS = [
 TS = {k: i for i, k in enumerate(TSTATS)}
 
 # shared diagnostics (league tables, not per sim)
-SNAP_COLS = ["sim", "qtr", "clock", "sd", "down", "togo", "pos", "dropback"]  # SimResult.snaps columns
+# SimResult.snaps columns (diagnostics): drive = the offense's drive count so far; to_off / to_def = timeouts left
+SNAP_COLS = ["sim", "qtr", "clock", "sd", "down", "togo", "pos", "dropback", "yl", "drive", "to_off", "to_def"]
 TOGO_BINS = [1, 2, 4, 7, 11, 16]  # togo 1, 2-3, 4-6, 7-10, 11-15, 16+
 
 
@@ -981,8 +982,10 @@ class Game:
             np.add.at(self.diag["pass_by_dd"], (dd, np.clip(tg, 0, len(TOGO_BINS)), 1), 1)
             if self.snap_rec is not None:  # opt-in diagnostic: one row per run/pass call
                 j = i[rp]
+                pj = self.pos[j].astype(int)
                 self.snap_rec.append(np.column_stack([j, self.qtr[j], self.clock[j], self.sd(j), down[rp],
-                                                      self.togo[j], self.pos[j], isp]).astype(float))
+                                                      self.togo[j], self.pos[j], isp, self.yl[j], self.T[j, pj, TS["drives"]],
+                                                      self.to[j, pj], self.to[j, 1 - pj]]).astype(float))
         # ---- end-of-half/game shot plays: a pass at the end zone or the sideline, never a run
         st = shot_state(q, sd, c, to_off)
         st = np.where(ez_only & (call < 0), 1, st)
