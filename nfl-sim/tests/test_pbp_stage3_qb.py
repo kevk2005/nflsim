@@ -97,3 +97,19 @@ def test_pass_weight_rule():
     np.testing.assert_allclose(B.pass_weight(d, gap, 0.10), [[0.75, 0.5], [0.5, 1.0]])
     np.testing.assert_allclose(B.pass_weight(d, gap, "bin"), [[1.0, 0.5], [0.5, 1.0]])
     np.testing.assert_allclose(B.pass_weight(d, gap, None), 0.5)
+
+
+@pytest.mark.slow
+def test_parallel_split_matches_single_process():
+    """Splitting games across workers gives bit-identical sims (per-sim seeds, batch-invariant engine)."""
+    from nflsim.pbp_engine.engine import Params
+    from nflsim.pbp_stage3 import backtest as B
+    _, games, R, _ = B.inputs()
+    idx = np.arange(0, 1600, 160)
+    Rs, po = R[idx], np.zeros(len(idx), bool)
+    po[[3, 7]] = True
+    _, _, s = S.run_games(Params(B.CFG), Rs, 30, 11, playoff=po, keep=False)
+    with B.make_pool(3) as ex:
+        p = B.par_scores(ex, Rs, 30, 11, po)
+    np.testing.assert_array_equal(s["home_pts"], p["home_pts"])
+    np.testing.assert_array_equal(s["total"], p["total"])

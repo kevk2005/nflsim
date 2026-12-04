@@ -77,3 +77,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   in 2023-24 the gap is -2.4. Stage 2 behavior, unchanged by Stage 3. Check yards per completion by season
   (era of the fitted yardage tables vs 2019-22) and whether the anchor's equal pass/run shift pulls passing
   volume down when the market total is high. See `diagnostics/pbp_stage3_qb_v1.md`, prop tables.
+- **Backup-QB drop-off drifts over time:** in QB-change games the starter's pass efficiency vs the team's pregame
+  rating was -0.059 EPA per dropback in 2019-22 and -0.024 in 2023-24. The Stage 3 constant c (refit on 2019-24
+  pooled, -0.037) predicts -0.046 and -0.049, fitting neither period. Revisit with 2025-26 data: a time trend,
+  recency-weighted c, or a cause (backup quality, scheme) instead of a constant.

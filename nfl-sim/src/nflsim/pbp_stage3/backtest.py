@@ -15,6 +15,9 @@ sample of CONTROL_GAMES regular-starter games (``--full-control`` for all). Outp
 diagnostics/stage3/<mode>/; a job whose inputs (ratings, QB term, games, settings, code mode) are unchanged is
 skipped, and solved anchor shifts are cached by a hash of their exact inputs (diagnostics/stage3/cache/).
 Each job writes <job>.timing.json; the runner prints a timing table.
+Parallelism: jobs run one after another, each split by games across WORKERS processes. Every sim has its own
+seed (S.sim_seeds), and the engine's results don't depend on which sims share a batch (tested), so the split
+runs give bit-identical results to the single-process path (S.run_games), anchor included.
 Rows: one per (game, side) with the game summary, the anchor shift and pass weight, and percentiles p01-p99 of
 the starting QB's (QB1 slot) attempts, completions, yards, TDs, interceptions, RB carries (RB1-3 + FB), team
 dropbacks, designed runs and pass rate.
@@ -27,9 +30,9 @@ import datetime as dt
 import hashlib
 import json
 import os
-import subprocess
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 import tomllib
 
 import numpy as np
@@ -37,7 +40,7 @@ import polars as pl
 
 from nflsim.pbp_engine import stage2 as S
 from nflsim.pbp_engine.data import ROOT
-from nflsim.pbp_engine.engine import PS, SLOTS, TS, Params
+from nflsim.pbp_engine.engine import PS, SLOTS, TS, Params, simulate
 
 from . import qb_ratings as Q
 
@@ -54,6 +57,7 @@ CONTROL_GAMES = 400   # fixed random sample of regular-starter games (seed SEED)
 # 6 physical cores: measured 2026-12-04, total sims/s 608 (1 process), 1452 (3), 2050 (6), 2229 (9)
 WORKERS = 6
 MEM_PER_WORKER_GB = 1.0   # peak working set per job was 0.4-0.7 GB
+MAX_BLOCK_SIMS = 16000
 PCT = np.arange(1, 100)
 QB_STATS = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int"]
 RB_SLOTS = [SLOTS.index(s) for s in ("RB1", "RB2", "RB3", "FB")]
@@ -114,9 +118,10 @@ def apply_shift(R, d, W):
     return Ra
 
 
-def anchor_split(P, R, th, ta, gap, rule, n_per, seed, playoff, log=print, iters=S.ANCHOR_ITERS, times=None):
+def anchor_split(P, R, th, ta, gap, rule, n_per, seed, playoff, log=print, iters=S.ANCHOR_ITERS, times=None, ex=None):
     """Stage 2's anchor solver (same iteration, pooled slope, tolerance) with a per-team pass/run split of the
-    shift; rule None gives exactly Stage 2's equal split. Returns (d, W)."""
+    shift; rule None gives exactly Stage 2's equal split. ``ex``: a worker pool (same results, split by games).
+    Returns (d, W)."""
     G = len(R)
     tgt = np.column_stack([th, ta]).astype(float)
     ok = np.isfinite(tgt).all(1)
@@ -126,7 +131,10 @@ def anchor_split(P, R, th, ta, gap, rule, n_per, seed, playoff, log=print, iters
     for it in range(iters + 1):
         t0 = time.time()
         W = pass_weight(d, gap, rule)
-        _, _, s = S.run_games(P, apply_shift(R, d, W), n_per, seed, playoff=playoff, keep=False)
+        if ex is None:
+            _, _, s = S.run_games(P, apply_shift(R, d, W), n_per, seed, playoff=playoff, keep=False)
+        else:
+            s = par_scores(ex, apply_shift(R, d, W), n_per, seed, playoff)
         pts = np.column_stack([s["home_pts"], s["total"] - s["home_pts"]])
         err = np.where(ok[:, None], tgt - pts, 0.0)
         if prev is not None:
@@ -141,6 +149,85 @@ def anchor_split(P, R, th, ta, gap, rule, n_per, seed, playoff, log=print, iters
         prev = (d.copy(), pts.copy())
         d = d + err / slope
     return d, pass_weight(d, gap, rule)
+
+
+# --------------------------------------------------------------------------- worker pool (split by games)
+_P = None
+
+
+def _init_worker(cfg_path):
+    global _P
+    _P = Params(cfg_path)
+
+
+def _w_scores(seeds, Rg, n_per, playoff):
+    """Sims of a block of games (one playoff flag): per-sim home points and total."""
+    r = simulate(seeds=seeds, params=_P, ratings=np.repeat(Rg, n_per, axis=0), playoff=playoff, log_sample=0,
+                 record_snaps=False, record_usage=False)
+    return r.score[:, 0].astype(float), r.total.astype(float)
+
+
+def _blocks(playoff, n_per: int, workers: int):
+    """Game index blocks, each with one playoff flag: about one block per worker (the engine runs 360 sims/s in
+    2,000-sim batches vs 565 in 16,000), at most MAX_BLOCK_SIMS sims each (memory)."""
+    playoff = np.asarray(playoff, bool)
+    target = max(n_per, min(MAX_BLOCK_SIMS, -(-len(playoff) * n_per // workers)))
+    out = []
+    for flag in (False, True):
+        g = np.flatnonzero(playoff == flag)
+        if len(g):
+            out += [(b, flag) for b in np.array_split(g, -(-len(g) * n_per // target)) if len(b)]
+    return out
+
+
+def par_scores(ex, R, n_per, seed, playoff) -> dict:
+    """Same per-game home_pts / total as S.run_games(..., keep=False), computed across the pool."""
+    G = len(R)
+    seeds = S.sim_seeds(seed, G * n_per)
+    hp, tot = np.zeros(G * n_per), np.zeros(G * n_per)
+    futs = []
+    for b, flag in _blocks(playoff, n_per, ex._max_workers):
+        sl = (b[:, None] * n_per + np.arange(n_per)).ravel()
+        futs.append((sl, ex.submit(_w_scores, seeds[sl], R[b], n_per, flag)))
+    for sl, f in futs:
+        hp[sl], tot[sl] = f.result()
+    return {"home_pts": hp.reshape(G, n_per).mean(1), "total": tot.reshape(G, n_per).mean(1)}
+
+
+def game_stats(PL: np.ndarray, TM: np.ndarray, side: int) -> dict:
+    """Per-sim stats of one team in one game. PL (sims, 2, slots, stats), TM (sims, 2, team stats)."""
+    v = {st: PL[:, side, 0, PS[st]] for st in QB_STATS}
+    v["rb_carries"] = PL[:, side, RB_SLOTS, PS["rush_att"]].sum(1)
+    v["dropbacks"] = TM[:, side, TS["dropbacks"]]
+    # the engine never fills TS["designed_runs"]; its team rush_att counts designed runs and
+    # scrambles (not kneels), so designed runs = rush_att - scrambles (the real data's definition)
+    v["designed_runs"] = TM[:, side, TS["rush_att"]] - TM[:, side, TS["scrambles"]]
+    v["pass_rate"] = v["dropbacks"] / np.maximum(v["dropbacks"] + v["designed_runs"], 1)
+    return v
+
+
+def _w_final(items, sims, flag):
+    """Final sims for a block of games (one playoff flag); items = [(game row, seeds, Rg)]. Returns per game the
+    summary and, per side and stat, the sim mean and percentiles."""
+    seeds = np.concatenate([it[1] for it in items])
+    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+    r = simulate(seeds=seeds, params=_P, ratings=Rr, playoff=flag, log_sample=0, record_snaps=False, record_usage=False)
+    out = []
+    for k, it in enumerate(items):
+        sl = slice(k * sims, (k + 1) * sims)
+        M, T_ = r.margin[sl].astype(float), r.total[sl].astype(float)
+        summ = {"wp": float((M > 0).mean() + 0.5 * (M == 0).mean()), "margin": float(M.mean()), "total": float(T_.mean())}
+        sides = []
+        for side in (0, 1):
+            v = game_stats(r.player[sl], r.team[sl], side)
+            sides.append({st: (float(x.mean()), np.percentile(x, PCT)) for st, x in v.items()})
+        out.append((it[0], summ, sides))
+    return out
+
+
+def make_pool(workers: int) -> ProcessPoolExecutor:
+    os.environ.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+    return ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(CFG,))
 
 
 def _hash(*parts) -> str:
@@ -182,7 +269,7 @@ def select(name: str, full_control: bool = False):
     return games, R, shift, gap
 
 
-def run_job(name: str, mode: str = "final", full_control: bool = False, log=print) -> pl.DataFrame | None:
+def run_job(name: str, mode: str = "final", full_control: bool = False, log=print, ex=None) -> pl.DataFrame | None:
     which, s3, anchored, rule = JOBS[name]
     M = MODES[mode]
     T = {"job": name, "mode": mode}
@@ -195,6 +282,7 @@ def run_job(name: str, mode: str = "final", full_control: bool = False, log=prin
     cfg_bytes = open(CFG, "rb").read()
     akey = _hash("anchor", R, gap, rule, list(games["game_id"]), sp, tl, po, cfg_bytes, SEED, M["solve_sims"], M["iters"])
     okey = _hash("out", akey, anchored, s3, shift, M["sims"], CHUNK, PCT, STATS, "designed_runs=rush_att-scrambles")
+    order = {g: i for i, g in enumerate(games["game_id"])}
     T["setup_s"] = round(time.time() - t, 1)
     out_dir = OUT / mode
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -215,7 +303,7 @@ def run_job(name: str, mode: str = "final", full_control: bool = False, log=prin
         else:
             T["anchor_iter_s"] = []
             d, W = anchor_split(P, R, (tl + sp) / 2, (tl - sp) / 2, gap, rule, M["solve_sims"], SEED, po, log,
-                                iters=M["iters"], times=T["anchor_iter_s"])
+                                iters=M["iters"], times=T["anchor_iter_s"], ex=ex)
             d = np.where(np.isfinite(d), d, 0.0)
             cf.parent.mkdir(parents=True, exist_ok=True)
             np.savez(cf, d=d, W=W)
@@ -224,30 +312,26 @@ def run_job(name: str, mode: str = "final", full_control: bool = False, log=prin
     rows = []
     sims = M["sims"]
     t = time.time()
-    for a in range(0, G, CHUNK):
-        idx = np.arange(a, min(G, a + CHUNK))
-        r, _, s = S.run_games(P, Ra[idx], sims, SEED + a, playoff=po[idx], keep=True)
-        n = len(idx)
-        PL = r.player.reshape(n, sims, 2, r.player.shape[2], r.player.shape[3])
-        TM = r.team.reshape(n, sims, 2, r.team.shape[2])
-        for k, gi in enumerate(idx):
+    # each game keeps the seeds S.run_games gave it in chunks of CHUNK games (SEED + chunk start); blocks of
+    # games (across chunks) go to the workers
+    seeds = np.concatenate([S.sim_seeds(SEED + a, (min(G, a + CHUNK) - a) * sims) for a in range(0, G, CHUNK)])
+    futs = []
+    for blk, flag in _blocks(po, sims, ex._max_workers if ex else 1):
+        items = [(int(k), seeds[k * sims:(k + 1) * sims], Ra[k]) for k in blk]
+        futs.append(_w_final(items, sims, flag) if ex is None else ex.submit(_w_final, items, sims, flag))
+    done = 0
+    for f in futs:
+        for gi, summ, sides in (f if ex is None else f.result()):
             for side in (0, 1):
-                v = {st: PL[k, :, side, 0, PS[st]] for st in QB_STATS}
-                v["rb_carries"] = PL[k, :, side, RB_SLOTS, PS["rush_att"]].sum(0)
-                v["dropbacks"] = TM[k, :, side, TS["dropbacks"]]
-                # the engine never fills TS["designed_runs"]; its team rush_att counts designed runs and
-                # scrambles (not kneels), so designed runs = rush_att - scrambles (the real data's definition)
-                v["designed_runs"] = TM[k, :, side, TS["rush_att"]] - TM[k, :, side, TS["scrambles"]]
-                v["pass_rate"] = v["dropbacks"] / np.maximum(v["dropbacks"] + v["designed_runs"], 1)
-                base = {"game_id": games["game_id"][int(gi)], "side": side,
-                        "team": games["home_team" if side == 0 else "away_team"][int(gi)],
-                        "wp": float(s["wp"][k]), "margin": float(s["margin"][k]), "total": float(s["total"][k]),
+                base = {"game_id": games["game_id"][gi], "side": side,
+                        "team": games["home_team" if side == 0 else "away_team"][gi], **summ,
                         "shift": float(d[gi, side]), "w_pass": float(W[gi, side]), "gap": float(gap[gi, side]),
                         "qb_term": float(shift[gi, side]) if s3 else 0.0}
-                for st, x in v.items():
-                    q = np.percentile(x, PCT)
-                    rows.append({**base, "stat": st, "mean": float(x.mean()), **{f"p{p:02d}": float(y) for p, y in zip(PCT, q)}})
-        log(f"  {name}: {min(G, a + CHUNK)}/{G} games ({time.time() - t:.0f} s)")
+                for st, (mu, q) in sides[side].items():
+                    rows.append({**base, "stat": st, "mean": mu, **{f"p{p:02d}": float(y) for p, y in zip(PCT, q)}})
+            done += 1
+        log(f"  {name}: {done}/{G} games ({time.time() - t:.0f} s)")
+    rows.sort(key=lambda r: (order[r["game_id"]], r["side"]))
     T["final_sims_s"] = round(time.time() - t, 1)
     T["games"], T["sims"] = G, sims
     out = pl.DataFrame(rows)
@@ -257,50 +341,33 @@ def run_job(name: str, mode: str = "final", full_control: bool = False, log=prin
     return out
 
 
-def _cost(name: str) -> float:
-    """Rough relative cost for longest-first scheduling."""
-    which, _, anchored, _ = JOBS[name]
-    return (CONTROL_GAMES if which == "regular" else 600) * (6 if anchored else 1)
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--job", choices=list(JOBS))
     ap.add_argument("--jobs", nargs="+", choices=list(JOBS), help=f"default: {' '.join(DEFAULT_JOBS)}")
     ap.add_argument("--all", action="store_true", help="every job, including the settled split variants")
-    ap.add_argument("--mode", choices=list(MODES), default="final")
+    ap.add_argument("--mode", choices=list(MODES), default="screen")
     ap.add_argument("--full-control", action="store_true")
     ap.add_argument("--workers", type=int, default=WORKERS)
     a = ap.parse_args(argv)
-    if a.job:
-        run_job(a.job, a.mode, a.full_control)
-        return 0
-    todo = sorted(list(JOBS) if a.all else (a.jobs or DEFAULT_JOBS), key=_cost, reverse=True)
+    todo = [a.job] if a.job else (list(JOBS) if a.all else (a.jobs or DEFAULT_JOBS))
     workers = max(1, min(a.workers, int(free_mem_gb() // MEM_PER_WORKER_GB)))
     if workers < a.workers:
         print(f"only {free_mem_gb():.1f} GB free: {workers} workers instead of {a.workers}", flush=True)
     out_dir = OUT / a.mode
     out_dir.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-    running, wall = [], {}
+    wall = {}
     t_all = time.time()
-    while todo or running:
-        while todo and len(running) < workers:
-            j = todo.pop(0)
-            f = open(out_dir / f"{j}.log", "w")
-            cmd = [sys.executable, "-u", "-m", "nflsim.pbp_stage3.backtest", "--job", j, "--mode", a.mode]
-            running.append((j, subprocess.Popen(cmd + (["--full-control"] if a.full_control else []),
-                                                stdout=f, stderr=subprocess.STDOUT, env=env), f, time.time()))
-            print(f"started {j}", flush=True)
-        time.sleep(5)
-        for item in list(running):
-            j, p, f, t0 = item
-            if p.poll() is not None:
-                f.close()
-                running.remove(item)
-                wall[j] = time.time() - t0
-                print(f"finished {j}: exit {p.returncode}", flush=True)
-    print(f"\nwall time {time.time() - t_all:.0f} s with {workers} workers ({a.mode})")
+    with make_pool(workers) as ex:
+        for j in todo:
+            t0 = time.time()
+            with open(out_dir / f"{j}.log", "w") as f:
+                def log(*x, f=f):
+                    print(*x, flush=True)
+                    print(*x, file=f, flush=True)
+                run_job(j, a.mode, a.full_control, log=log, ex=ex)
+            wall[j] = time.time() - t0
+    print(f"\nwall time {time.time() - t_all:.0f} s, jobs in sequence, {workers} workers each ({a.mode})")
     print("| job | games | setup s | anchor s | anchor iterations | final sims s | job wall s |")
     print("|---|---:|---:|---:|---:|---:|---:|")
     for j, w in wall.items():
