@@ -25,17 +25,36 @@ from . import forward_odds as FO
 from .ingest import ROOT
 
 MIN_FREE_GB = 1.5
+# the refresh peaks at 2.66 GiB on the VPS (2026-12-04), more than the ~2.4 GB free next to the app: it
+# pushes the app into swap. Also require RAM + swap free to cover that peak with a margin (no OOM kill).
+MIN_RAM_PLUS_SWAP_GB = 3.2
 SEASON = 2026
 
 
-def mem_available_gb() -> float | None:
+def _meminfo(key: str) -> float | None:
     try:
         for line in open("/proc/meminfo"):
-            if line.startswith("MemAvailable:"):
+            if line.startswith(key + ":"):
                 return int(line.split()[1]) / 2**20
     except OSError:
         return None
     return None
+
+
+def mem_available_gb() -> float | None:
+    return _meminfo("MemAvailable")
+
+
+def check_memory(log, when: str) -> None:
+    free, swap = _meminfo("MemAvailable"), _meminfo("SwapFree")
+    if free is None:
+        log(f"RAM available ({when}): unknown")
+        return
+    log(f"RAM available ({when}): {free:.2f} GB, swap free {swap or 0:.2f} GB")
+    if free < MIN_FREE_GB:
+        raise RuntimeError(f"skipped {when}: only {free:.2f} GB RAM available (< {MIN_FREE_GB})")
+    if free + (swap or 0) < MIN_RAM_PLUS_SWAP_GB:
+        raise RuntimeError(f"skipped {when}: RAM + swap free {free + (swap or 0):.2f} GB (< {MIN_RAM_PLUS_SWAP_GB})")
 
 
 def coming_week(season: int, now: pd.Timestamp) -> int | None:
@@ -70,15 +89,10 @@ def main(argv=None) -> int:
     log = lambda s: (lines.append(s), print(s, flush=True))  # noqa: E731
     py = sys.executable
     try:
-        free = mem_available_gb()
-        log(f"RAM available: {free:.2f} GB" if free is not None else "RAM available: unknown")
-        if free is not None and free < MIN_FREE_GB:
-            raise RuntimeError(f"skipped: only {free:.2f} GB RAM available (< {MIN_FREE_GB})")
+        check_memory(log, "before the refresh")
         if not a.dry_run and not a.no_refresh:
             _run([py, "-m", "nflsim.refresh"], log)
-            free = mem_available_gb()
-            if free is not None and free < MIN_FREE_GB:
-                raise RuntimeError(f"skipped after refresh: only {free:.2f} GB RAM available (< {MIN_FREE_GB})")
+            check_memory(log, "after the refresh")
         week = a.week or coming_week(a.season, pd.Timestamp.now(tz="UTC"))
         if week is None:
             log("no unplayed games left")
