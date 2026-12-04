@@ -192,3 +192,128 @@ Rates (completion, sacks, INTs) carry over fully. Two things fall short:
    with the end-of-half work, since it's probably late-game FG/tie decisions.
 
 Not rechecked here: OT drive length (backlog item; the OT rate itself passes).
+
+---
+
+# Addendum: fixes after your review (Dec 2026)
+
+Commits on `pbp-engine-stage2`, one change each: `934cbd3` (fix 1), `4be2b47` (fit window), `6c17a67` (2a),
+`c6533a7` (2b and 2c, together in one commit), `c34676b` (2d), `87951d8` (market anchor), `d8dd9d6` (final
+backtest and key-number check). 32 engine tests pass.
+
+## 1. The 2025 holdout totals
+
+The cause was not the 2025 kickoff tables. 2022 participation data has no pressure value on any sack or
+scramble, so the 2025 holdout config (fit on 2022-24) learned a sack rate of 4.6% (real 6.5%). Fewer sacks
+meant longer drives and more points. Seasons where under half of sacks carry a pressure value are now left out
+of the pressure and dropback fits, and logged in `[data_notes]`. My first version also dropped 2022 throws by
+mistake; that was corrected before the commit.
+
+The total bias on the 2025 holdout fell from +2.7 to +1.2 points. The rest comes from pace: 2025 games had
+fewer drives than any earlier season (points per drive sim 2.11, real 2.18, so the bias is not in drive
+quality). No pre-2025 data can predict that. A walk-forward in-season league pace adjustment would address it;
+it's in the backlog, not done.
+
+## 2. Option A
+
+All team terms are fitted on 2019-2024 plays only (`team_fit.py`, `DATA_BEFORE = 2025-03-01`; a test enforces
+it). Seasons used per term: pass terms and run yards 2022-24 (charting data starts in 2022), pressure and
+dropback 2023-24, play calling, 4th down and pace 2019-24. All development checks use 2022-24 games under the
+2025 holdout config (`diagnostics/stage2_dev.py`). The holdout was looked at once, at the end.
+
+| Per unit of matchup, 2022-24 dev games | Before | After | Real (SE) |
+|---|---:|---:|---:|
+| Points per unit of run matchup | 21.3 | 25.0 | 31.5 (7.3) |
+| Pass yards per attempt per unit of run matchup (b) | ~0 | 3.4 | 5.1 (1.4) |
+| Dropbacks per unit of pass matchup (c) | — | +12.9 | +10.0 (3.1) |
+| Dropbacks per unit of run matchup (c) | −16 | −41.8 | −47.4 (6.5) |
+| Home margin (points) | 1.46 | 1.79 | 2.19 |
+| Margin slope, corrected for sim noise (market 1.05 on these games) | 1.23 | 1.17 | — |
+
+- **(a) Yardage tilts:** each table (run, air yards, YAC) gets a shift plus a stretch, fitted so mean gains
+  and big-play rates (runs 10+, air 20+, YAC 10+) respond to ratings like real ones. Fitted by matching moments
+  exactly, with standard errors stored in the config.
+- **(b), (c):** pass type (play action, screen, RPO) and the pass/run call now take both matchups and home as
+  features. Every link is within about 1.4 SE of real.
+- **(d) Home field:** home defenses foul 10% less (log-ratio 0.100, SE 0.023) and home offenses 4% less
+  (0.039, SE 0.020). The engine applies these to pre-snap, live-ball and DPI rates. Returns showed no home
+  effect in yards (punts +0.3/game, SE 0.6; kickoffs +1.2, SE 1.3), so no return term was added. Nothing else
+  forces home field.
+- **Still short:** margins respond about 84% as much as real ones to the run-matchup gap (35.0 vs 47.4, SE
+  10.6) and the pass-matchup gap (31.5 vs 37.6, SE 4.5).
+
+## 3. The holdout backtest (2025 + 2026 to date, 464 games, 1000 sims, run once)
+
+Market anchor: each team's offense efficiency is shifted (same EPA/play on its pass and run ratings) until the
+sim's mean points equal (total ± spread) / 2. Average shift 0.036 EPA/play (0.029 with the regular starters,
+0.048 in QB-change games); mean remaining error 0.6 points per team.
+
+| All 464 games | Brier | Log loss | Margin MAE | Margin slope | Total MAE | Mean total − line |
+|---|---:|---:|---:|---:|---:|---:|
+| New engine, before these fixes | 0.2258 | 0.6428 | 10.11 | 1.35 | 11.04 | +2.67 |
+| New engine, anchor off | 0.2264 | 0.6439 | 10.12 | 1.26 | 10.90 | +1.94 |
+| New engine, anchor on | 0.2114 | 0.6101 | 9.55 | 1.15 | 10.40 | +0.04 |
+| Old engine | 0.2163 | 0.6214 | 9.85 | 1.09 | 10.79 | +1.10 |
+| Market | 0.2107 | 0.6079 | 9.53 | 1.17 | 10.44 | 0 |
+
+| Split | Games | New, anchor off | New, anchor on | Old | Market | Slope off / on / market |
+|---|---:|---:|---:|---:|---:|---|
+| Regular starters (Brier) | 288 | 0.2222 | 0.2125 | 0.2137 | 0.2118 | 1.32 / 1.11 / 1.14 |
+| QB-change games (Brier) | 176 | 0.2334 | 0.2095 | 0.2207 | 0.2090 | 1.19 / 1.21 / 1.21 |
+| 2025 (Brier) | 285 | 0.2283 | 0.2117 | 0.2206 | 0.2109 | 1.21 / 1.16 / 1.16 |
+| 2026 to date (Brier) | 179 | 0.2234 | 0.2109 | 0.2096 | 0.2104 | 1.39 / 1.15 / 1.19 |
+
+What this says:
+- **Slope:** 1.35 → 1.26, toward the market's 1.17 but not there. On 2025 it's 1.21 (market 1.16); 2026 to
+  date is noisier (179 games).
+- **Brier without the anchor did not improve** (0.2258 → 0.2264, well within noise for 464 games). The fixes
+  made the engine's response to ratings more realistic, but the ratings themselves carry less information than
+  the market's. The biggest gap is still the QB-change games (0.2334 vs 0.2090).
+- **With the anchor on, the engine matches the market** (0.2114 vs 0.2107) and beats the old engine (0.2163).
+  It's no better than the market, because it is built from the market's own spread and total. What it adds is
+  everything the market doesn't price directly (player lines, game script, distributions) on top of correct
+  means.
+- **Totals:** bias +2.67 → +1.94 overall; +2.43 on 2025 (the pace residual in section 1), +1.18 on 2026.
+
+## 4. Key numbers and late-game decisions (2022-24 dev games, 816 games × 30 sims)
+
+| Final margin | 1 | 2 | 3 | 4 | 6 | 7 | 8 | 10 | 14 | 17 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Real | 5.3% | 5.0% | **14.7%** | 5.2% | **7.9%** | 7.5% | 4.7% | 4.8% | **4.7%** | 3.8% |
+| Sim | 5.1% | 4.1% | **10.3%** | 5.7% | **5.9%** | 7.5% | 3.8% | 5.7% | **3.9%** | 4.2% |
+
+7 is right; 3 is short by 4.4 points (about a third), and 6 and 14 are a little short.
+
+Where the missing 3s come from (score state with 5:00 left in Q4):
+
+| State at 5:00 | Share real / sim | Ends at 3, real / sim | Ends at 7, real / sim |
+|---|---:|---:|---:|
+| Tied | 5.3% / 4.5% | 63% / 38% | 12% / 30% |
+| 1-3 points | 16.9% / 16.7% | 37% / 23% | 2% / 6% |
+| 4-8 points | 28.5% / 26.7% | 13% / 12% | 15% / 14% |
+
+The game states are right going into the last 5 minutes; how close games finish is wrong. Close games end on
+a touchdown when real ones end on a field goal: fewer FGs after the last snap (2.3% of games vs 5.2%) and fewer
+overtimes (4.2% vs 6.0%).
+
+The cause is clear:
+
+| 4th down in FG range (inside the opp 40), Q4 last 2:00 | Real kicks | Sim kicks | Sim goes for it |
+|---|---:|---:|---:|
+| Down 1-3 | 98% (57 plays) | 51% | 49% |
+| Tied | 93% (28 plays) | 86% | 11% |
+
+The 4th-down model (Stage 1) has no feature for "a field goal ties or takes the lead late", so trailing
+teams in field-goal range go for it half the time. That pushes those games to 7-point or larger finishes,
+or a loss on downs. It's a Stage 1 situational gap rather than a Stage 2 one, so I have not changed it. The
+fix is small: a late-game feature (or a rule) for "a FG ties or wins with under ~2:00 left", fitted on
+2019-24 like everything else. Then rerun this check and the backtest. Spikes stay in the backlog as asked.
+
+## Decisions for you
+
+1. Fix the late-game 4th-down decision (above), then rerun the key-number check? Recommended: yes, as Stage 2
+   fix 3, before Stage 3.
+2. The 2025 pace residual (+1.2 total): add a walk-forward in-season pace adjustment now, or leave it in the
+   backlog?
+3. Remaining compression (slope 1.26 vs 1.17, mostly the regular-starter games: 1.32 vs 1.14): accept for now
+   and move on, or look further?
