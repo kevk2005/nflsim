@@ -617,6 +617,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     # ---------------- kickoffs (current rules: seasons since the 2025 kickoff change) --------
     k_as_of = max(as_of, kickoff_before) if kickoff_before else as_of
     kd = _load_cols(k_as_of, range(2025, k_as_of.year + 1), KICK_COLS)
+    k_events = kd
     kd = _next_possession(kd.sort(["game_id", "play_id"]))
     prev_safety = kd["safety"].shift(1).fill_null(0).to_numpy() == 1
     ko = kd.filter((pl.col("kind") == "kickoff") & ~pl.Series(prev_safety))
@@ -675,6 +676,9 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     # ---------------- clock -----------------------------------------------------------------
     cfg["out_of_bounds"] = _fit_oob(d)
     cfg["clock"] = _fit_clock(d)
+    if kickoff_before:   # holdout fits: kickoff clock time from the same 2025+ kickoffs as the kickoff tables
+        cfg["clock"]["duration"]["kickoff"] = _event_duration(k_events, "kickoff")
+        cfg["clock"]["duration"]["kickoff"]["data_before"] = k_as_of.isoformat()
     d = d.sort(["game_id", "play_id"])
     cfg["timeouts"] = _fit_timeouts(d)
     cfg["endgame"] = _fit_endgame(d)
@@ -766,6 +770,22 @@ MAX_PLAY_SECS = 15  # no real scrimmage play lasts longer; snap-to-snap gaps abo
 RUNOFF_GROUPS = ["run_or_scramble", "complete", "sack", "kneel"]
 
 
+def _event_duration(d: pl.DataFrame, kind: str) -> dict:
+    """Seconds from a field goal or kickoff to the next event (kickoff or snap) in the same quarter.
+    Kickoffs: 2025+ rules only."""
+    ev = d.filter(pl.col("kind").is_in(SNAP_KINDS + ["kickoff"])).sort(["game_id", "play_id"]).with_columns(
+        nclock=pl.col("clock").shift(-1).over(["game_id", "qtr"]))
+    ev = ev.filter(pl.col("nclock").is_not_null())
+    gap = _np(ev, "clock") - _np(ev, "nclock")
+    m = (gap >= 0) & (gap < 60) & (ev["kind"].to_numpy() == kind)
+    if kind == "kickoff":
+        m &= _np(ev, "season") >= 2025
+    out = fit_table(gap[m], np.zeros((m.sum(), 0)), [], 30)
+    if kind == "kickoff":
+        out["note"] = "2025+ kickoff rules"
+    return out
+
+
 def _fit_clock(d: pl.DataFrame) -> dict:
     s = _snaps_with_next(d)
     s = s.filter(pl.col("next_clock").is_not_null())
@@ -835,17 +855,8 @@ def _fit_clock(d: pl.DataFrame) -> dict:
     t_pre = fit_table(runoff[pre_m], to_time_bucket(qtr, cl)[pre_m][:, None], [5], 40)
     t_pre["key"] = "timeout time bucket (<=30s, 31-60, 61-120, 121-300 Q4/OT, other)"
     # field goals and kickoffs: time to the next event (kickoff or snap)
-    ev = d.filter(pl.col("kind").is_in(SNAP_KINDS + ["kickoff"])).sort(["game_id", "play_id"]).with_columns(
-        nclock=pl.col("clock").shift(-1).over(["game_id", "qtr"]))
-    ev = ev.filter(pl.col("nclock").is_not_null())
-    gap = _np(ev, "clock") - _np(ev, "nclock")
-    ek = ev["kind"].to_numpy()
-    good = (gap >= 0) & (gap < 60)
-    m = good & (ek == "fg")
-    dur["fg"] = fit_table(gap[m], np.zeros((m.sum(), 0)), [], 30)
-    m = good & (ek == "kickoff") & (_np(ev, "season") >= 2025)
-    dur["kickoff"] = fit_table(gap[m], np.zeros((m.sum(), 0)), [], 30)
-    dur["kickoff"]["note"] = "2025+ kickoff rules"
+    dur["fg"] = _event_duration(d, "fg")
+    dur["kickoff"] = _event_duration(d, "kickoff")
     return {"duration": dur, "runoff": t_run, "runoff_oob": t_oob, "runoff_before_timeout": t_pre,
             "runoff_end_half": t_end,
             "recency": {"r": RECENCY_R, "applies_to": ["runoff", "runoff_oob"],

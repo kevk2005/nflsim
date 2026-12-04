@@ -173,3 +173,19 @@ def test_usage_record_matches_box_score(P):
     on = S["on"].sum(0)
     assert on[2] > on[4] and on[6] > on[9] and on[11] > on[13]   # RB1 > RB3, WR1 > WR4, TE1 > TE3
     assert np.isclose(on[2:].sum() / S["snaps"].sum(), 5.0)       # 5 skill players every snap
+
+
+def test_every_config_has_nonempty_clock_duration_tables():
+    """Each clock-duration table in every engine config is fitted on real plays (an empty table makes the
+    event take 0 seconds: the 2025 holdout config once had no kickoff clock time)."""
+    import tomllib
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "config"
+    for p in [root / "pbp_engine.toml", *sorted((root / "holdout").glob("pbp_engine_*.toml"))]:
+        dur = tomllib.load(open(p, "rb"))["clock"]["duration"]
+        for nm, t in dur.items():
+            if not isinstance(t, dict) or "q" not in t:
+                continue
+            n = t.get("n")
+            total = sum(n) if isinstance(n, list) else n
+            assert total and total > 0, f"{p.name}: clock.duration.{nm} has no data"
