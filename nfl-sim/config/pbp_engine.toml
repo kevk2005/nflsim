@@ -607,3 +607,50 @@ season_carry = 0.3
 garbage_w = 1.0
 skill = 0.04385
 n_games = 3350
+
+[team_terms]
+features = ["rating", "home"]
+note = "rating = offense + defense rating (pass or run, EPA/play); home = +1 offense at home, -1 away, 0 neutral. Fitted with the Stage 1 model held fixed as an offset."
+
+[team_terms.pressure]
+features = ["rating", "home"]
+beta = [[0.0, 0.0], [-0.53782, -0.02133]]
+se = [[0.0, 0.0], [0.12873, 0.0093]]
+n = 58708
+
+[team_terms.dropback]
+features = ["rating", "home"]
+beta = [[0.0, 0.0], [-1.62362, 0.00439], [-0.32603, 0.02171], [-1.38962, -0.04486]]
+se = [[0.0, 0.0], [0.26373, 0.01907], [0.26392, 0.01906], [0.30112, 0.02171]]
+n = 58708
+
+[team_terms.throw]
+features = ["rating", "home"]
+beta = [[0.0, 0.0], [-1.27426, -0.0267], [-1.35284, -0.02802]]
+se = [[0.0, 0.0], [0.14997, 0.01082], [0.43708, 0.03113]]
+n = 49147
+
+[team_terms.air_yards]
+features = ["rating", "home"]
+gamma = [0.15366, -0.00476]
+se = [0.06244, 0.0045]
+intercept_info = -0.01
+n = 50607
+
+[team_terms.yac]
+features = ["rating", "home"]
+gamma = [0.5128, 0.00767]
+se = [0.07553, 0.00543]
+intercept_info = 0.0046
+n = 34563
+
+[team_terms.run_yards]
+features = ["rating", "home"]
+gamma = [1.44213, 0.00457]
+se = [0.14594, 0.0051]
+intercept_info = -0.0029
+n = 39152
+
+[team_terms.coverage]
+dropbacks_rated = 1.0
+runs_rated = 1.0

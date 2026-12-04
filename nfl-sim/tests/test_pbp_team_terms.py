@@ -1,0 +1,47 @@
+"""Stage 2 team strength in the engine: zero ratings = Stage 1 exactly; ratings move results the right way."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from nflsim.pbp_engine.engine import CONFIG, Params, simulate
+from nflsim.pbp_engine.team_terms import tilt
+
+pytestmark = pytest.mark.skipif(not CONFIG.exists(), reason="run python -m nflsim.pbp_engine.fit first")
+
+
+@pytest.fixture(scope="module")
+def P():
+    return Params()
+
+
+def test_zero_ratings_identical_to_stage1(P):
+    a = simulate(400, seed=21, params=P, log_sample=3)
+    b = simulate(400, seed=21, params=P, log_sample=3, ratings=np.zeros((2, 5)))
+    assert np.array_equal(a.score, b.score)
+    assert np.array_equal(a.team, b.team) and np.array_equal(a.player, b.player)
+    assert a.logs == b.logs
+
+
+def test_tilt_zero_shift_is_exact():
+    u = np.random.default_rng(1).uniform(size=1000)
+    assert np.array_equal(tilt(u, np.zeros(1000)), u)
+    up = tilt(u, np.full(1000, 0.3))
+    assert (up >= u).all() and (up > u).mean() > 0.99
+
+
+def test_better_offense_scores_more(P):
+    base = np.zeros((2, 5))
+    good = base.copy()
+    good[0, 0] = good[0, 2] = 0.10          # home offense +0.10 EPA/play pass and run
+    a = simulate(1500, seed=3, params=P, ratings=base + 1e-12)
+    b = simulate(1500, seed=3, params=P, ratings=good)
+    assert b.score[:, 0].mean() > a.score[:, 0].mean() + 3
+    assert abs(b.score[:, 1].mean() - a.score[:, 1].mean()) < 1.5
+
+
+def test_ratings_replay_from_seed(P):
+    R = np.array([[0.05, -0.02, 0.01, 0.0, 1], [-0.03, 0.04, -0.02, 0.01, 0]])
+    a = simulate(200, seed=9, params=P, ratings=R)
+    one = simulate(seeds=a.seeds[[17]], params=P, ratings=R, log_sample=1)
+    assert np.array_equal(one.score[0], a.score[17])

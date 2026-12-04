@@ -25,6 +25,7 @@ from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, LATE_SECS, PASS_TY
                   need_fg, needs_clock, score_state, shot_state, tempo, to_time_bucket, zone3, zone4, zone7)
 from .exits import CAUSES, ExitModel, margin_bin
 from .qtable import QTable
+from .team_terms import TeamTerms, tilt
 from .rng import StreamRNG, sim_seeds
 
 # ----------------------------------------------------------------------------------------------
@@ -153,6 +154,7 @@ class Params:
         share2 = pat["n_2pt"] / (pat["n_2pt"] + pat["n_xp"])
         p_fail = (1 - share2) * (1 - pat["xp_make"]) + share2 * (1 - pat["two_pt_success"])
         self.def_ret_per_fail = pat["def_return_rate"] / p_fail
+        self.tt = TeamTerms(c.get("team_terms"))   # Stage 2: team strength terms (zeros if absent)
 
 
 @dataclass
@@ -182,8 +184,12 @@ class Game:
     """Vectorized state for N simulated games of one matchup (home = team 0, away = team 1)."""
 
     def __init__(self, P: Params, n: int, seed: int = 0, seeds: np.ndarray | None = None, playoff: bool = False,
-                 log_sample: int = 20, trace: bool = False):
+                 log_sample: int = 20, trace: bool = False, ratings=None):
         self.P = P
+        # Stage 2 team strength: ratings[team] = (off_pass, def_pass, off_run, def_run, home) with home 1 for
+        # the home team at a non-neutral site. None (or all zero) = league-average teams, exactly Stage 1.
+        self.R = None if ratings is None else np.asarray(ratings, float).reshape(2, 5)
+        self.has_r = self.R is not None and bool(np.any(self.R != 0))
         self.n = n
         self.seeds = sim_seeds(seed, n) if seeds is None else np.asarray(seeds, np.uint64)
         self.rng = StreamRNG(self.seeds)
@@ -241,6 +247,19 @@ class Game:
     # ------------------------------------------------------------------ helpers
     def u(self, i, k=1):
         return self.rng.uniform(i, k)
+
+    def team_F(self, i, kind):
+        """[matchup rating, home] for the offense at each sim in i (kind 'pass' or 'run')."""
+        o = self.pos[i].astype(int)
+        R = self.R
+        c = 0 if kind == "pass" else 2
+        r = R[o, c] + R[1 - o, c + 1]
+        hm = R[o, 4] - R[1 - o, 4]
+        if self.trace_on:
+            self.tr(i, f"team_{kind}", None, None, None,
+                    extra=[f"matchup {r[k]:+.3f} EPA/play (off {R[o[k], c]:+.3f}, def {R[1 - o[k], c + 1]:+.3f}), "
+                           f"home {hm[k]:+.0f}" for k in range(len(i))])
+        return np.column_stack([r, hm])
 
     def tadd(self, i, team, stat, v=1.0):
         np.add.at(self.T, (i, team, TS[stat]), v)
@@ -1095,7 +1114,8 @@ class Game:
         self.rec_usage(i, 1, car)
         zone = zone7(yl)
         short = (self.togo[i] <= 2).astype(int)
-        gain = P.q["run"].draw(u[:, 2], rt, zone, short).astype(int)
+        u_run = tilt(u[:, 2], P.tt.shift("run_yards", self.team_F(i, "run"))) if self.has_r else u[:, 2]
+        gain = P.q["run"].draw(u_run, rt, zone, short).astype(int)
         self.trace_on and self.tr(i, "run_yards", None, u[:, 2], gain, extra=[f"table run[{RUN_TYPES[a]},z{b},s{c}]" for a, b, c in zip(rt, zone, short)])
         fam = np.where(rt == 0, "rb_run", np.where(rt == 3, "wr_te_run", "qb_run"))
         pf = np.array([P.fum[f]["fumble_rate"] for f in fam])
@@ -1135,10 +1155,17 @@ class Game:
                 [f"{'BLITZ' if b else 'no blitz'}, {'man' if m_ else 'zone'}, {'1-high' if s_ else '2-high'} "
                  f"(draws {u[k, 1]:.3f}/{u[k, 2]:.3f}/{u[k, 3]:.3f})" for k, (b, m_, s_) in enumerate(zip(blitz, man, sh))])
         PT = onehot(pt, 4)
-        ppr = _sig(np.column_stack([X, blitz, man, sh, PT]) @ P.coef["pressure"][0])
+        zpr = np.column_stack([X, blitz, man, sh, PT]) @ P.coef["pressure"][0]
+        if self.has_r:
+            Fp = self.team_F(i, "pass")
+            zpr = zpr + P.tt.logit_add("pressure", Fp, 2)[:, 1]
+        ppr = _sig(zpr)
         pres = (u[:, 4] < ppr).astype(float)
         self.trace_on and self.tr(i, "pressure", np.column_stack([1 - ppr, ppr]), u[:, 4], np.where(pres > 0, "PRESSURE", "clean"))
-        Pdb = _softmax(np.column_stack([X, pres, blitz, man, PT]) @ P.coef["dropback"].T)
+        Zdb = np.column_stack([X, pres, blitz, man, PT]) @ P.coef["dropback"].T
+        if self.has_r:
+            Zdb = Zdb + P.tt.logit_add("dropback", Fp, Zdb.shape[1])
+        Pdb = _softmax(Zdb)
         dbo = _choose(Pdb, u[:, 5])
         self.trace_on and self.tr(i, "dropback", Pdb, u[:, 5], np.array(["throw", "sack", "scramble", "throwaway"])[dbo])
         for st, v in [("dropbacks", 1), ("pressures", pres), ("blitzes_faced", blitz), ("man_faced", man),
@@ -1199,9 +1226,10 @@ class Game:
         # throws
         m = dbo == 0
         if m.any():
-            self.throw(i[m], X[m], on[m], pt[m], pres[m], blitz[m], man[m], sh[m], qb[m], u[m])
+            self.throw(i[m], X[m], on[m], pt[m], pres[m], blitz[m], man[m], sh[m], qb[m], u[m],
+                       Fp[m] if self.has_r else None)
 
-    def throw(self, i, X, on, pt, pres, blitz, man, sh, qb, u):
+    def throw(self, i, X, on, pt, pres, blitz, man, sh, qb, u, Fp=None):
         P = self.P
         p = self.pos[i]
         yl = self.yl[i].astype(int)
@@ -1215,7 +1243,8 @@ class Game:
         self.trace_on and self.tr(i, "target", W / W.sum(1, keepdims=True), u[:, 6], np.array(SLOTS)[tgt])
         sg = SLOT_GROUP[tgt]
         need = need_bucket(self.down[i], self.togo[i])
-        ay = P.q["air"].draw(u[:, 7], sg, pt, zone4(yl), need).astype(int)
+        u_air = tilt(u[:, 7], P.tt.shift("air_yards", Fp)) if Fp is not None else u[:, 7]
+        ay = P.q["air"].draw(u_air, sg, pt, zone4(yl), need).astype(int)
         sh_st = self.shot[i]
         if (sh_st > 0).any():
             m_ = sh_st > 0
@@ -1226,7 +1255,10 @@ class Game:
         ay = np.maximum(ay, -(100 - yl) + 1)
         self.trace_on and self.tr(i, "air_yards", None, u[:, 7], ay)
         Xt = np.column_stack([X, air_feats(ay, yl), pres, blitz, man, sh, onehot(pt, 4), onehot(sg, 6)])
-        Pt = _softmax(Xt @ P.coef["throw"].T)
+        Zt = Xt @ P.coef["throw"].T
+        if Fp is not None:
+            Zt = Zt + P.tt.logit_add("throw", Fp, Zt.shape[1])
+        Pt = _softmax(Zt)
         if (sh_st > 0).any():
             # shot throws: completion and interception rates from real end-of-half shots
             m_ = sh_st > 0
@@ -1250,7 +1282,8 @@ class Game:
         if m.any():
             j = i[m]
             room = yl[m] - ay[m]
-            yac = P.q["yac"].draw(u[m, 9], sg[m], pt[m], ay_bucket(ay[m])).astype(int)
+            u_yac = tilt(u[m, 9], P.tt.shift("yac", Fp[m])) if Fp is not None else u[m, 9]
+            yac = P.q["yac"].draw(u_yac, sg[m], pt[m], ay_bucket(ay[m])).astype(int)
             yac = np.where(room <= 0, 0, yac)
             gain = ay[m] + yac
             self.trace_on and self.tr(j, "yac", None, u[m, 9], yac)
@@ -1820,10 +1853,12 @@ def _spot(yl) -> str:
 
 def simulate(n: int = 10000, seed: int = 0, params: Params | None = None, seeds=None, playoff=False,
              log_sample: int = 20, trace: bool = False, record_snaps: bool = False,
-             record_usage: bool = False) -> SimResult:
+             record_usage: bool = False, ratings=None) -> SimResult:
+    """``ratings``: optional (2, 5) array, one row per team (home = 0, away = 1):
+    off_pass, def_pass, off_run, def_run (EPA per play vs average) and home (1 = home team, non-neutral)."""
     P = params or Params()
     g = Game(P, n if seeds is None else len(seeds), seed=seed, seeds=seeds, playoff=playoff,
-             log_sample=log_sample, trace=trace)
+             log_sample=log_sample, trace=trace, ratings=ratings)
     if record_snaps:
         g.snap_rec = []
     if record_usage:
