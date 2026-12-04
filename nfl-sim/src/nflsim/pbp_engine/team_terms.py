@@ -155,14 +155,110 @@ def fit_tilt(spec: dict, keys: np.ndarray, y: np.ndarray, F: np.ndarray, censore
             "intercept_info": round(float(coef[0]), 4), "n": int(keep.sum())}
 
 
+GH_NODES = 48
+
+
+def _gh():
+    from numpy.polynomial.hermite_e import hermegauss
+    z, w = hermegauss(GH_NODES)
+    return z, w / w.sum()
+
+
+def _model_values(spec: dict, keys: np.ndarray, shift: np.ndarray, logscale: np.ndarray, cap, floor,
+                  integer: bool = False) -> tuple:
+    """Yards the engine would produce for each play at each Gauss-Hermite node (n, K) and the node weights:
+    u' = Phi(z * exp(logscale) + shift), drawn from the play's table cell, rounded, then capped like the engine
+    (the goal line for runs / YAC, end-zone depth for air yards)."""
+    from .qtable import QTable
+    z, w = _gh()
+    t = QTable(spec)
+    n = len(shift)
+    zz = z[None, :] * np.exp(logscale)[:, None] + shift[:, None]
+    u = np.clip(ndtr(zz), 1e-9, 1 - 1e-9).ravel()
+    kk = [np.repeat(np.asarray(keys[:, j], int), len(z)) for j in range(keys.shape[1])]
+    v = t.draw(u, *kk, integer=integer).reshape(n, len(z))   # unrounded by default: smooth in the parameters
+    if cap is not None:
+        v = np.minimum(v, np.asarray(cap, float)[:, None])
+    if floor is not None:
+        v = np.maximum(v, np.asarray(floor, float)[:, None])
+    return v, w
+
+
+def tilt_moments(spec, keys, y, F, cap, floor, tail, gamma, delta, own=0):
+    """Mean over plays of F_j * (y - E[y]) (j = each feature) and F_own * (1{y >= tail} - P(y >= tail)),
+    each divided by its standard error: all zero when the tilt reproduces how real mean gains and big-play
+    rates move with the ratings."""
+    shift = F @ np.asarray(gamma, float)
+    ls = F[:, own] * delta
+    v, w = _model_values(spec, keys, shift, ls, cap, floor)
+    m = v @ w
+    p = (v >= tail - 0.5).astype(float) @ w        # = P(rounded gain >= tail)
+    r1 = F * (y - m)[:, None]
+    b = (y >= tail).astype(float)
+    r2 = F[:, own] * (b - p)
+    g = np.concatenate([r1.mean(0), [r2.mean()]])
+    se = np.concatenate([r1.std(0), [r2.std()]]) / np.sqrt(len(y))
+    return g / se, g, se
+
+
+def fit_tilt_mean(spec: dict, keys: np.ndarray, y: np.ndarray, F: np.ndarray, cap=None, floor=None, tail: float = 10,
+                  names=None, start=None) -> dict:
+    """Shift + stretch tilt fitted by matching moments (exactly identified): the shift (one coefficient per
+    feature) makes mean gains respond to each feature like real gains, capped at the goal line like the
+    engine; the stretch (own matchup only: exp(delta * own) scales the normal score) makes the big-play rate
+    (gain >= tail) respond like the real one. Tails and big plays therefore move as in real games, not just
+    the middle of the distribution."""
+    keep = np.isfinite(F).all(1) & np.isfinite(y)
+    keys, y, F = keys[keep], np.asarray(y, float)[keep], F[keep]
+    cap = None if cap is None else np.asarray(cap, float)[keep]
+    floor = None if floor is None else np.asarray(floor, float)[keep]
+    m = F.shape[1]
+    x = np.zeros(m + 1) if start is None else np.asarray(start, float).copy()
+
+    def fun(x_):
+        return tilt_moments(spec, keys, y, F, cap, floor, tail, x_[:m], x_[m])[0]
+
+    # Gauss-Newton on the exactly identified moments, central differences with a fixed absolute step (the
+    # moments are nearly linear in the parameters)
+    h = 0.05
+    f = fun(x)
+    J = None
+    for _ in range(15):
+        J = np.column_stack([(fun(x + h * e) - fun(x - h * e)) / (2 * h) for e in np.eye(m + 1)])
+        step = np.linalg.lstsq(J, -f, rcond=None)[0]
+        big = np.abs(step).max()
+        if big > 0.5:                      # trust region: no parameter moves more than 0.5 per iteration
+            step *= 0.5 / big
+        lam, moved = 1.0, False
+        while lam > 1 / 32:
+            f_new = fun(x + lam * step)
+            if np.abs(f_new).max() < np.abs(f).max():
+                x, f, moved = x + lam * step, f_new, True
+                break
+            lam /= 2
+        if not moved or np.abs(f).max() < 0.05:
+            break
+    # standard errors: moments are in standard-error units, so cov(x) = (J'J)^-1
+    try:
+        se = np.sqrt(np.clip(np.diag(np.linalg.inv(J.T @ J)), 0, None))
+    except np.linalg.LinAlgError:
+        se = np.full(m + 1, np.nan)
+    return {"features": names or FEATS, "gamma": np.round(x[:m], 5).tolist(), "se": np.round(se[:m], 5).tolist(),
+            "stretch": round(float(x[m]), 5), "stretch_se": round(float(se[m]), 5), "stretch_feature": (names or FEATS)[0],
+            "tail": tail, "method": "moments: mean gain and big-play rate (gain >= tail) vs features",
+            "max_abs_moment_z": round(float(np.abs(f).max()), 3), "n": int(len(y))}
+
+
 # --------------------------------------------------------------------------- engine side
-def tilt(u: np.ndarray, shift: np.ndarray) -> np.ndarray:
-    """Quantile tilt used by the engine: u' = Phi(Phi^-1(u) + shift); u unchanged where shift == 0."""
+def tilt(u: np.ndarray, shift: np.ndarray, logscale: np.ndarray | None = None) -> np.ndarray:
+    """Quantile tilt used by the engine: u' = Phi(Phi^-1(u) * exp(logscale) + shift) (shift moves the whole
+    distribution, logscale stretches it around its middle); u unchanged where both are 0."""
     out = u.copy()
-    m = shift != 0
+    m = shift != 0 if logscale is None else (shift != 0) | (logscale != 0)
     if m.any():
         uu = np.clip(u[m], 1e-9, 1 - 1e-9)
-        out[m] = ndtr(ndtri(uu) + shift[m])
+        z = ndtri(uu) if logscale is None else ndtri(uu) * np.exp(logscale[m])
+        out[m] = ndtr(z + shift[m])
     return out
 
 
@@ -174,6 +270,8 @@ class TeamTerms:
         self.beta = {k: np.asarray(c[k]["beta"], float) for k in ("pressure", "dropback", "throw", "call_pass",
                                                                    "fourth_down") if k in c}
         self.gamma = {k: np.asarray(c[k]["gamma"], float) for k in ("air_yards", "yac", "run_yards", "runoff") if k in c}
+        # stretch: coefficient on the table's own matchup (feature 0) for the log-scale of the normal score
+        self.stretch = {k: float(c[k]["stretch"]) for k in ("air_yards", "yac", "run_yards") if k in c and "stretch" in c[k]}
 
     def logit_add(self, name: str, F: np.ndarray, n_classes: int) -> np.ndarray:
         B = self.beta.get(name)
@@ -184,3 +282,11 @@ class TeamTerms:
     def shift(self, name: str, F: np.ndarray) -> np.ndarray:
         g = self.gamma.get(name)
         return np.zeros(len(F)) if g is None else F @ g
+
+    def logscale(self, name: str, F: np.ndarray) -> np.ndarray | None:
+        d = self.stretch.get(name)
+        return None if not d else F[:, 0] * d
+
+    def apply(self, name: str, u: np.ndarray, F: np.ndarray) -> np.ndarray:
+        """Tilted uniform draws for a yardage table (shift and stretch)."""
+        return tilt(u, self.shift(name, F), self.logscale(name, F))

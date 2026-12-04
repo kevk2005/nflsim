@@ -74,3 +74,11 @@ def test_team_terms_fit_window_excludes_holdout():
         assert t["fit_window"] == [2019, 2024], p
         for name, seasons in t["seasons_used"].items():
             assert seasons and min(seasons) >= 2019 and max(seasons) <= 2024, (p, name)
+
+
+def test_tilt_stretch_keeps_median_and_widens_tails():
+    u = np.array([0.5, 0.1, 0.9, 0.01])
+    out = tilt(u, np.zeros(4), np.full(4, 0.5))
+    assert out[0] == 0.5
+    assert out[1] < 0.1 and out[2] > 0.9 and out[3] < 0.01
+    assert np.array_equal(tilt(u, np.zeros(4), np.zeros(4)), u)

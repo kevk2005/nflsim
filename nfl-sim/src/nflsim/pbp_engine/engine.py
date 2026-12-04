@@ -1137,7 +1137,7 @@ class Game:
         self.rec_usage(i, 1, car)
         zone = zone7(yl)
         short = (self.togo[i] <= 2).astype(int)
-        u_run = tilt(u[:, 2], P.tt.shift("run_yards", self.team_F(i, "run"))) if self.has_r else u[:, 2]
+        u_run = P.tt.apply("run_yards", u[:, 2], self.team_F(i, "run")) if self.has_r else u[:, 2]
         gain = P.q["run"].draw(u_run, rt, zone, short).astype(int)
         self.trace_on and self.tr(i, "run_yards", None, u[:, 2], gain, extra=[f"table run[{RUN_TYPES[a]},z{b},s{c}]" for a, b, c in zip(rt, zone, short)])
         fam = np.where(rt == 0, "rb_run", np.where(rt == 3, "wr_te_run", "qb_run"))
@@ -1266,7 +1266,7 @@ class Game:
         self.trace_on and self.tr(i, "target", W / W.sum(1, keepdims=True), u[:, 6], np.array(SLOTS)[tgt])
         sg = SLOT_GROUP[tgt]
         need = need_bucket(self.down[i], self.togo[i])
-        u_air = tilt(u[:, 7], P.tt.shift("air_yards", Fp)) if Fp is not None else u[:, 7]
+        u_air = P.tt.apply("air_yards", u[:, 7], Fp) if Fp is not None else u[:, 7]
         ay = P.q["air"].draw(u_air, sg, pt, zone4(yl), need).astype(int)
         sh_st = self.shot[i]
         if (sh_st > 0).any():
@@ -1305,7 +1305,7 @@ class Game:
         if m.any():
             j = i[m]
             room = yl[m] - ay[m]
-            u_yac = tilt(u[m, 9], P.tt.shift("yac", Fp[m])) if Fp is not None else u[m, 9]
+            u_yac = P.tt.apply("yac", u[m, 9], Fp[m]) if Fp is not None else u[m, 9]
             yac = P.q["yac"].draw(u_yac, sg[m], pt[m], ay_bucket(ay[m])).astype(int)
             yac = np.where(room <= 0, 0, yac)
             gain = ay[m] + yac

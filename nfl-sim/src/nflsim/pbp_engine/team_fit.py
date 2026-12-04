@@ -30,6 +30,7 @@ from .features import SITU_NAMES, URG_NAMES, air_feats, urgency  # noqa: F401
 from .fit import (N_SG, SLOT_GROUP, _np, ay_bucket, need_bucket, onehot, prepare_season, situ_of, zone4, zone7)
 
 TERM_SEASONS = list(range(2019, 2025))
+TAIL = {"run_yards": 10, "air_yards": 20, "yac": 10}   # big-play thresholds the tilt's stretch is matched on
 DATA_BEFORE = dt.date(2025, 3, 1)          # end of the 2024 season: no 2025 game reaches any input
 
 
@@ -188,9 +189,18 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
         used[nm] = sorted(set(a["season"].tolist()))
     for nm in ("air_yards", "yac", "run_yards"):
         a = data[nm]
-        spec = cfg[nm]
-        terms[nm] = TT.fit_tilt(spec, a["keys"], a["y"], a["F"], censored=a.get("censored"),
-                                names=TT.FEATS_RUN if nm == "run_yards" else None)
+        # caps as in the engine: air yards at most 9 yards deep in the end zone (and not behind the own goal
+        # line); YAC and runs stop at the goal line. YAC rows with no room (catch at/over the goal line) drop.
+        if nm == "air_yards":
+            cap, floor = a["yl"] + 9, -(100 - a["yl"]) + 1
+        else:
+            cap, floor = a["cap"], None
+        k = cap > 0
+        # start from the normal-score least-squares tilt (no stretch), then match the moments
+        g0 = TT.fit_tilt(cfg[nm], a["keys"][k], a["y"][k], a["F"][k], censored=a.get("censored")[k] if "censored" in a else None)
+        terms[nm] = TT.fit_tilt_mean(cfg[nm], a["keys"][k], a["y"][k].astype(float), a["F"][k], cap=cap[k],
+                                     floor=None if floor is None else floor[k], tail=TAIL[nm],
+                                     names=TT.FEATS_RUN if nm == "run_yards" else None, start=g0["gamma"] + [0.0])
         used[nm] = sorted(set(a["season"].tolist()))
     a = data["call_pass"]
     terms["call_pass"] = TT.fit_logit_offset(a["X"], cfg["call_pass"]["coef"], a["y"], a["proe"][:, None], names=["proe"])

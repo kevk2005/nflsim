@@ -260,7 +260,7 @@ def transmission(g: pl.DataFrame, R: np.ndarray, r: SimResult, gidx: np.ndarray,
         pass_att=((pl.col("kind") == "pass") & (pl.col("sack").fill_null(0) == 0) & (pl.col("qb_scramble").fill_null(0) == 0)).sum(),
         pass_cmp=(pl.col("complete_pass").fill_null(0) == 1).sum(), ints=(pl.col("interception").fill_null(0) == 1).sum(),
         pass_yds=pl.col("passing_yards").fill_null(0).sum(), rush_yds=pl.col("rushing_yards").fill_null(0).sum(),
-        rush_att=((pl.col("kind") == "run") & (pl.col("qb_scramble").fill_null(0) == 0)).sum())
+        rush_att=(pl.col("kind") == "run").sum())
     real = {k: np.zeros((g.height, 2)) for k in keys}
     for s_, col in ((0, "home_team"), (1, "away_team")):
         j = g.select("game_id", pl.col(col).alias("posteam")).join(agg, on=["game_id", "posteam"], how="left")

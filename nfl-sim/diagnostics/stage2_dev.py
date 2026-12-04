@@ -40,7 +40,7 @@ def real_team_games(g: pl.DataFrame) -> dict:
         pass_att=((pl.col("kind") == "pass") & nos).sum(),
         pass_cmp=(pl.col("complete_pass").fill_null(0) == 1).sum(), ints=(pl.col("interception").fill_null(0) == 1).sum(),
         pass_yds=pl.col("passing_yards").fill_null(0).sum(), rush_yds=pl.col("rushing_yards").fill_null(0).sum(),
-        rush_att=((pl.col("kind") == "run") & (pl.col("qb_scramble").fill_null(0) == 0)).sum(),
+        rush_att=(pl.col("kind") == "run").sum(),
         plays=pl.len(),
         cmp20=((pl.col("complete_pass").fill_null(0) == 1) & (pl.col("passing_yards").fill_null(0) >= 20)).sum(),
         run10=((pl.col("kind") == "run") & (pl.col("qb_scramble").fill_null(0) == 0) & (pl.col("rushing_yards").fill_null(0) >= 10)).sum())

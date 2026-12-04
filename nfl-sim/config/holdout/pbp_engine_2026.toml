@@ -675,23 +675,38 @@ n = 49853
 
 [team_terms.air_yards]
 features = ["pass_matchup", "run_matchup", "home"]
-gamma = [0.02618, 0.34859, -0.00746]
-se = [0.06692, 0.14252, 0.00448]
-intercept_info = 0.0056
+gamma = [0.05131, 0.45922, -0.00903]
+se = [0.17391, 0.17598, 0.00505]
+stretch = -0.23523
+stretch_se = 0.40592
+stretch_feature = "pass_matchup"
+tail = 20
+method = "moments: mean gain and big-play rate (gain >= tail) vs features"
+max_abs_moment_z = 0.014
 n = 51308
 
 [team_terms.yac]
 features = ["pass_matchup", "run_matchup", "home"]
-gamma = [0.50801, 0.0265, 0.00568]
-se = [0.08099, 0.17227, 0.00542]
-intercept_info = 0.0068
-n = 34948
+gamma = [-0.61884, 0.32386, 0.01264]
+se = [0.44554, 0.24624, 0.0067]
+stretch = 1.76261
+stretch_se = 0.52708
+stretch_feature = "pass_matchup"
+tail = 10
+method = "moments: mean gain and big-play rate (gain >= tail) vs features"
+max_abs_moment_z = 0.004
+n = 33687
 
 [team_terms.run_yards]
 features = ["run_matchup", "pass_matchup", "home"]
-gamma = [1.00447, 0.37987, 0.00158]
-se = [0.15977, 0.07662, 0.00511]
-intercept_info = 0.0014
+gamma = [1.56826, 0.36593, 0.00485]
+se = [0.48732, 0.10995, 0.00637]
+stretch = -0.61646
+stretch_se = 0.55463
+stretch_feature = "run_matchup"
+tail = 10
+method = "moments: mean gain and big-play rate (gain >= tail) vs features"
+max_abs_moment_z = 0.028
 n = 39492
 
 [team_terms.call_pass]
