@@ -175,3 +175,106 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------- end of half / game
+KICK_LABELS = ["1-3 s", "4-7 s", "8-12 s", "13-20 s"]
+COMP_LABELS = ["1-10 s", "11-20 s", "21-30 s", "31-45 s"]
+
+
+def _real_endgame(d: pl.DataFrame) -> dict:
+    from .fit import (FG_RANGE_YL, LATE_SECS, _np, _snaps_with_next, kick_now_bucket, need_fg, needs_clock,
+                      shot_state)
+    ng = d["game_id"].n_unique()
+    s = _snaps_with_next(d).filter(pl.col("kind").is_in(["pass", "run", "spike", "fg", "kneel", "punt", "np_pass",
+                                                         "np_run", "np_pre"]) & ~pl.col("two_pt"))
+    q, c, sd, yl = _np(s, "qtr"), _np(s, "clock"), _np(s, "sd"), _np(s, "yl")
+    k, dn, to = s["kind"].to_numpy(), _np(s, "down"), _np(s, "to_off")
+    last = s["next_clock"].is_null().to_numpy()
+    td, tov = _np(s, "touchdown") == 1, (_np(s, "interception") == 1) | (_np(s, "fumble_lost") == 1)
+    out = {}
+    # kick / spike / play on 1st-3rd down in range, last 20 s
+    m = need_fg(q, sd) & (dn <= 3) & (yl <= FG_RANGE_YL) & (c <= LATE_SECS) & np.isin(k, ["pass", "run", "spike", "fg"])
+    cls = np.where(k == "fg", 0, np.where(k == "spike", 1, 2))
+    tab = np.zeros((4, 2, 3))
+    np.add.at(tab, (kick_now_bucket(c[m]), (to[m] > 0).astype(int), cls[m]), 1)
+    out["late_kick"] = tab
+    out["fg_downs13_per_game"] = (m & (k == "fg")).sum() / ng
+    # time expired in field-goal range (offense still has the ball, no kick or kneel)
+    yla = yl - _np(s, "yards_gained")
+    ex = last & ((q == 2) | (q >= 4)) & need_fg(q, sd) & np.isin(k, ["pass", "run", "spike"]) & ~td & ~tov \
+        & (yla <= FG_RANGE_YL)
+    out["expired_fg"] = np.array([ex.sum(), (ex & (to > 0)).sum()]) / ng
+    # in-bounds completions in the final seconds with a timeout left: timeout / next snap / period ended
+    comp = (k == "pass") & (_np(s, "complete_pass") == 1) & (_np(s, "out_of_bounds") == 0) & ~td \
+        & (_np(s, "penalty") == 0) & needs_clock(q, sd) & (to > 0) & (c <= 45)
+    offto = s["to_by_off"].fill_null(False).to_numpy() & (s["to_any"].to_numpy() > 0)
+    ct = np.zeros((4, 3))
+    o = np.where(offto, 0, np.where(last, 2, 1))
+    np.add.at(ct, (np.digitize(c[comp], [10.5, 20.5, 30.5]), o[comp]), 1)
+    out["comp_to"] = ct
+    # shot throws
+    st = shot_state(q, sd, c, to)
+    thr = (k == "pass") & (_np(s, "sack") == 0) & s["air_yards"].is_not_null().to_numpy() & (st > 0)
+    ay, cp, ob = _np(s, "air_yards"), _np(s, "complete_pass") == 1, _np(s, "out_of_bounds") == 1
+    sh = np.zeros((2, 2, 6))
+    for a in (1, 2):
+        for z in (0, 1):
+            mm = thr & (st == a) & ((yl <= FG_RANGE_YL) == z)
+            cc = mm & cp & ~td
+            sh[a - 1, z] = [mm.sum(), cp[mm].sum(), ay[mm].sum(), cc.sum(), (cc & ob).sum(), (ay[mm] >= yl[mm]).sum()]
+    out["shot"] = sh
+    out["games"] = ng
+    return out
+
+
+def endgame_report(d: pl.DataFrame, r) -> tuple[list[str], list[str]]:
+    R = _real_endgame(d)
+    ng = len(r.score)
+    S = {k: r.diag[k] for k in ("late_kick", "comp_to", "shot")}
+    flags = []
+    out = ["\n### End of half / game (real / sim)\n",
+           "Field-goal range = ball inside the opponent 40. 'A kick helps' = Q2 at any score, or Q4/OT down 3 or less "
+           "or tied.\n",
+           "#### Kick, spike or play on 1st-3rd down in field-goal range when a kick helps (share of snaps)\n",
+           "| Clock at the snap | Timeout left | Kick | Spike | Play | Real snaps |", "|---|---|---:|---:|---:|---:|"]
+    for b in range(4):
+        for t in (0, 1):
+            a, s = R["late_kick"][b, t], S["late_kick"][b, t]
+            if a.sum() < 20:
+                continue
+            ra, rs = a / a.sum(), s / max(s.sum(), 1)
+            if a.sum() >= 80 and abs(ra[0] - rs[0]) > 0.15:
+                flags.append(f"kick share {KICK_LABELS[b]}, timeout {'yes' if t else 'no'}: real {ra[0]:.0%}, sim {rs[0]:.0%}")
+            out.append(f"| {KICK_LABELS[b]} | {'yes' if t else 'no'} | " +
+                       " | ".join(f"{x:.0%} / {y:.0%}" for x, y in zip(ra, rs)) + f" | {int(a.sum())} |")
+    se = r.diag["expired_fg"] / ng
+    out += [f"\nTime ran out with the offense in field-goal range (no kick) per game: real {R['expired_fg'][0]:.3f}, "
+            f"sim {se[0]:.3f}; with a timeout still left: real {R['expired_fg'][1]:.3f}, sim {se[1]:.3f} "
+            "(with a timeout left, it's the play itself that used up the last seconds)."]
+    if abs(se[0] - R["expired_fg"][0]) > 0.03:
+        flags.append(f"time ran out in field-goal range: real {R['expired_fg'][0]:.3f}, sim {se[0]:.3f} per game")
+    out += ["\n#### After an in-bounds completion, offense needs the clock and has a timeout\n",
+            "| Clock at the completion's snap | Timeout | Next snap, no timeout | Period ended | Real plays |",
+            "|---|---:|---:|---:|---:|"]
+    for b in range(4):
+        a, s = R["comp_to"][b], S["comp_to"][b]
+        ra, rs = a / max(a.sum(), 1), s / max(s.sum(), 1)
+        if a.sum() >= 100 and abs(ra[0] - rs[0]) > 0.15:
+            flags.append(f"timeout after in-bounds completion {COMP_LABELS[b]}: real {ra[0]:.0%}, sim {rs[0]:.0%}")
+        out.append(f"| {COMP_LABELS[b]} | " + " | ".join(f"{x:.0%} / {y:.0%}" for x, y in zip(ra, rs)) + f" | {int(a.sum())} |")
+    out += ["\n#### Shot plays (offense needs the clock: one play left at 6 s or less, or no timeout with 7-20 s)\n",
+            "| Situation | Ball | Throws per game | Air yards | Thrown into end zone | Completion | Out of bounds (completions) |",
+            "|---|---|---:|---:|---:|---:|---:|"]
+    for a in range(2):
+        for z in (1, 0):
+            x, y = R["shot"][a, z], S["shot"][a, z]
+            if x[0] < 20:
+                continue
+            lab = ["one play left", "no timeout, 7-20 s"][a]
+            out.append(f"| {lab} | {'in range' if z else 'outside range'} | {x[0] / R['games']:.3f} / {y[0] / ng:.3f} | "
+                       f"{x[2] / x[0]:.1f} / {y[2] / max(y[0], 1):.1f} | {x[5] / x[0]:.0%} / {y[5] / max(y[0], 1):.0%} | "
+                       f"{x[1] / x[0]:.0%} / {y[1] / max(y[0], 1):.0%} | {x[4] / max(x[3], 1):.0%} / {y[4] / max(y[3], 1):.0%} |")
+    out.append("\nOne play left outside range: real throws include Hail Marys; the sim's Hail Marys are a separate play "
+               "(not in this row).")
+    return out, flags

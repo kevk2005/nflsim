@@ -118,3 +118,20 @@ def test_situational_report_runs(P):
     text = "\n".join(lines)
     assert "Dropback rate on 1st & 10" in text and "Team pass attempts by final margin" in text
     assert set(summ) == {"dropback_all", "dropback_1st10", "pace"}
+
+
+# ---------------------------------------------------------------- end of half / game
+def test_endgame_states():
+    from nflsim.pbp_engine.fit import need_fg, needs_clock, shot_state
+    assert list(need_fg([2, 4, 4, 4, 5], [10, 0, -3, -4, 0])) == [True, True, True, False, True]
+    assert list(needs_clock([2, 4, 4, 4], [10, -16, -17, 3])) == [True, True, False, False]
+    # one play left / no timeout with 7-20 s / timeout left with 15 s / Q4 leading
+    assert list(shot_state([2, 2, 2, 4], [0, 0, 0, 7], [5, 15, 15, 5], [2, 0, 1, 0])) == [1, 2, 0, 0]
+
+
+def test_field_goals_happen_on_early_downs_late(P):
+    r = simulate(3000, seed=21, params=P, log_sample=0)
+    lk = r.diag["late_kick"]
+    assert lk[0, :, 0].sum() > 0                      # kicks on 1st-3rd down with 1-3 s left
+    assert lk[0, 0, 2].sum() <= 0.1 * lk[0, 0].sum()  # almost never a normal play with 1-3 s and no timeout
+    assert r.diag["expired_fg"][0] / 3000 < 0.08      # time rarely runs out in field-goal range

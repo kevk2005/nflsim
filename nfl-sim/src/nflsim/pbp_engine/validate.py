@@ -359,6 +359,10 @@ def main(argv=None):
     sit_lines, sit_flags, sit_summary = situational_report(D.load_pbp(dt.date.fromisoformat(a.as_of), 3), r)
     S.update({f"situational_worst_{k}": v for k, v in sit_summary.items()})
     misses += [f"Situational: {f}" for f in sit_flags]
+    from .situational import endgame_report
+    eg_lines, eg_flags = endgame_report(D.load_pbp(dt.date.fromisoformat(a.as_of), 3), r)
+    sit_lines += eg_lines
+    misses += [f"End of half: {f}" for f in eg_flags]
     body = [f"# Play-by-play engine, Stage 1 checks\n",
             f"{a.sims:,} simulated games of two league-average teams (seed {a.seed}) vs {T['_games']} real regular-season games "
             f"(2023-2025). Config fit {P.meta['fit_date']} on seasons {P.meta['seasons']}.\n",

@@ -578,6 +578,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     cfg["clock"] = _fit_clock(d)
     d = d.sort(["game_id", "play_id"])
     cfg["timeouts"] = _fit_timeouts(d)
+    cfg["endgame"] = _fit_endgame(d)
     cfg["end_of_half"] = _fit_end_half(d)
     cfg["qb_exit"] = _fit_qb_exit(d, rk)
     return cfg
@@ -634,6 +635,7 @@ def stops_clock(kind, incomplete, oob, qtr, clock_after, td, turnover, penalty, 
             | (td == 1) | (turnover == 1) | (penalty == 1))
 
 
+MAX_PLAY_SECS = 15  # no real scrimmage play lasts longer; snap-to-snap gaps above this on stopped-clock plays are glitches
 RUNOFF_GROUPS = ["run_or_scramble", "complete", "sack", "kneel"]
 
 
@@ -668,7 +670,7 @@ def _fit_clock(d: pl.DataFrame) -> dict:
                   ("complete", (kind == "pass") & (comp == 1) & late_oob & (pen == 0)),
                   ("scramble", (scr == 1) & late_oob & (pen == 0)),
                   ("spike", kind == "spike"), ("punt", kind == "punt")]:
-        mm = m & clean
+        mm = m & clean & (dt_ <= MAX_PLAY_SECS)  # longer gaps are clock-log glitches (reviews, stoppages)
         dur[nm] = fit_table(dt_[mm], np.zeros((mm.sum(), 0)), [], 30)
         dur[nm]["n"] = int(mm.sum())
         dur[nm]["mean"] = round(float(dt_[mm].mean()), 3)
@@ -756,15 +758,86 @@ def _fit_end_half_runoff(d: pl.DataFrame, mean_dur: dict) -> dict:
     m &= after >= 1
     share = np.where(ended, 1.0, np.clip(np.nan_to_num(_np(s, "clock") - nc) - kd, 0, None) / np.maximum(after, 1))
     share = np.minimum(share, 1.0)
-    keys = np.column_stack([end_half_bucket(after), (yl_after <= FG_RANGE_YL).astype(int)])
-    t = fit_table(share[m], keys[m], [3, 2], 25, censored=ended[m], km={"top": 9.0, "step": 1e-3, "integer": False})
+    keys = np.column_stack([end_half_bucket(after), (yl_after <= FG_RANGE_YL).astype(int),
+                            (_np(s, "to_off") > 0).astype(int)])
+    t = fit_table(share[m], keys[m], [3, 2, 2], 25, censored=ended[m], km={"top": 9.0, "step": 1e-3, "integer": False})
     # values are shares of the clock left after the play; the top (9) means "never snapped again"
     t["key"] = (f"share of the remaining clock used before the next snap: [clock after the play <=5s, 6-15s, "
-                f"16-{END_HALF_SECS}s][field-goal range: ball inside opp {FG_RANGE_YL}]; Q2 any score or Q4/OT trailing "
+                f"16-{END_HALF_SECS}s][field-goal range: ball inside opp {FG_RANGE_YL}][offense still has a timeout]; Q2 any score or Q4/OT trailing "
                 "by 16 or less/tied, running clock, no timeout. Censored (>= 1) when the period ended first.")
     t["ran_out_share"] = [round(float(ended[m & (keys[:, 0] == b)].mean()), 4) if (m & (keys[:, 0] == b)).any() else None
                           for b in range(3)]
+    t["ran_out_share_with_timeout"] = [round(float(ended[m & (keys[:, 0] == b) & (keys[:, 2] == 1)].mean()), 4)
+                                       if (m & (keys[:, 0] == b) & (keys[:, 2] == 1)).any() else None for b in range(3)]
     return t
+
+
+LATE_SECS = 20          # "final seconds": end-of-half kick / shot-play window
+
+
+def need_fg(qtr, sd):
+    """A field goal helps: end of the 1st half (any score), or Q4/OT trailing by 3 or less or tied."""
+    qtr, sd = np.asarray(qtr), np.asarray(sd)
+    return (qtr == 2) | ((qtr >= 4) & (sd <= 0) & (sd >= -3))
+
+
+def kick_now_bucket(clock):
+    return np.digitize(np.asarray(clock, float), [4, 8, 13])  # 1-3s, 4-7s, 8-12s, 13-20s
+
+
+def shot_state(qtr, sd, clock, to_off):
+    """End-of-half/game shot play: the offense needs the clock and either one play is left (<=6 s)
+    or it has no timeout with 20 s or less. Returns 0 none, 1 last play, 2 no timeout 7-20 s."""
+    qtr, clock, to_off = map(np.asarray, (qtr, clock, to_off))
+    nc = needs_clock(qtr, sd)
+    st = np.zeros(qtr.shape, int)
+    st[nc & (clock > 6) & (clock <= LATE_SECS) & (to_off <= 0)] = 2
+    st[nc & (clock <= 6)] = 1
+    return st
+
+
+def _fit_endgame(d: pl.DataFrame) -> dict:
+    """Final-seconds decisions and shot throws (Q2, or Q4/OT when the offense needs the clock)."""
+    s = d.filter(pl.col("kind").is_in(["pass", "run", "spike", "fg"]) & ~pl.col("two_pt") & pl.col("down").is_not_null())
+    q, c, sd, yl = _np(s, "qtr"), _np(s, "clock"), _np(s, "sd"), _np(s, "yl")
+    k, dn, to = s["kind"].to_numpy(), _np(s, "down"), _np(s, "to_off")
+    out = {}
+    # 1) kick now / spike / run a play, on 1st-3rd down in field-goal range in the last 20 s
+    m = need_fg(q, sd) & (dn <= 3) & (yl <= FG_RANGE_YL) & (c <= LATE_SECS)
+    cls = np.where(k == "fg", 0, np.where(k == "spike", 1, 2))
+    cb = kick_now_bucket(c)
+    tab = np.zeros((4, 2, 3))
+    for b in range(4):
+        for t in range(2):
+            mm = m & (cb == b) & ((to > 0) == t)
+            prior = np.bincount(cls[m & (cb == b)], minlength=3) / max((m & (cb == b)).sum(), 1)
+            tab[b, t] = (np.bincount(cls[mm], minlength=3) + 10 * prior) / (mm.sum() + 10)
+    out["kick_now"] = {"classes": ["kick", "spike", "play"], "p": np.round(tab, 5).tolist(),
+                       "key": f"[clock at the snap 1-3s, 4-7s, 8-12s, 13-20s][offense has a timeout]; 1st-3rd down, "
+                              f"ball inside opp {FG_RANGE_YL}, Q2 any score or Q4/OT down 3 or less/tied",
+                       "n": int(m.sum())}
+    # 2) shot throws: depth and out-of-bounds rate
+    st = shot_state(q, sd, c, to)
+    thr = (k == "pass") & (_np(s, "sack") == 0) & s["air_yards"].is_not_null().to_numpy() & (st > 0)
+    ay = _np(s, "air_yards")
+    zone = np.digitize(yl, [21, 41])  # <=20, 21-40, 41+
+    out["shot_air_yards"] = fit_table(ay[thr], np.column_stack([st[thr] - 1, zone[thr]]), [2, 3], 40)
+    out["shot_air_yards"]["key"] = "[last play <=6s, no timeout 7-20s][ball at opp <=20, 21-40, 41+]"
+    cp = _np(s, "complete_pass") == 1
+    it = _np(s, "interception") == 1
+    comp = cp & (_np(s, "touchdown") == 0) & thr
+    oob = _np(s, "out_of_bounds") == 1
+    inr = yl <= FG_RANGE_YL
+    res = np.zeros((2, 2, 3))   # [state][in range]: P(complete), P(interception), P(out of bounds | non-TD catch)
+    for a in (1, 2):
+        for z in (0, 1):
+            mm = thr & (st == a) & (inr == z)
+            res[a - 1, z] = [cp[mm].mean(), it[mm].mean(), oob[comp & (st == a) & (inr == z)].mean()]
+    out["shot_result"] = {"p": np.round(res, 5).tolist(),
+                          "key": "[last play <=6s, no timeout 7-20s][ball outside / inside opp 40]: "
+                                 "[P(complete), P(interception), P(out of bounds | caught short of the goal line)]",
+                          "n": [[int((thr & (st == a) & (inr == z)).sum()) for z in (0, 1)] for a in (1, 2)]}
+    return out
 
 
 def gain_bucket(g):

@@ -20,9 +20,9 @@ import numpy as np
 
 from .data import PERSONNEL, PERSONNEL_NAMES
 from .features import SCORE_BAND_NAMES, TIME_BAND_NAMES, air_feats, onehot, score_band, situation, urgency
-from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, PASS_TYPES, POS_SLOTS, RUN_TYPES, SLOT_GROUP, SLOTS,
-                  ay_bucket, dist_bucket, end_half_bucket, gain_bucket, hurry, need_bucket, needs_clock, score_state,
-                  tempo, to_time_bucket, zone3, zone4, zone7)
+from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, LATE_SECS, PASS_TYPES, POS_SLOTS, RUN_TYPES, SLOT_GROUP,
+                  SLOTS, ay_bucket, dist_bucket, end_half_bucket, gain_bucket, hurry, kick_now_bucket, need_bucket,
+                  need_fg, needs_clock, score_state, shot_state, tempo, to_time_bucket, zone3, zone4, zone7)
 from .qtable import QTable
 from .rng import StreamRNG, sim_seeds
 
@@ -39,8 +39,6 @@ RULES = {
     "missed_fg_spot_yards": 8,    # missed FG: ball to the spot of the kick (or the 20, whichever is better)
     "fg_max_yl": 47,              # never attempt beyond a 65-yard kick
     "last_play_secs": 6,          # one play left in the half
-    "fg_now_secs_no_to": 15,      # kick a FG now if this little time and no timeouts
-    "fg_now_secs": 8,
     "fg_range_yl": 40,            # end-of-half FG range (<=58-yard kick)
     "hail_mary_max_yl": 70,
     "kneel_play_secs": 1.0,
@@ -136,6 +134,10 @@ class Params:
         self.to_fresh_def = np.asarray(c["timeouts"]["fresh_defense"])
         self.to_def = np.asarray(c["timeouts"]["defense"])
         self.to_end_half = np.asarray(c["timeouts"]["end_half_offense"])
+        eg = c["endgame"]
+        self.kick_now = np.asarray(eg["kick_now"]["p"])
+        self.q["shot_air"] = QTable(eg["shot_air_yards"])
+        self.shot_res = np.asarray(eg["shot_result"]["p"])
         self.oob = np.asarray(c["out_of_bounds"]["rate"])
         self.eoh = c["end_of_half"]
         self.kneel_tab = np.asarray(self.eoh["kneel_rate"])
@@ -220,6 +222,11 @@ class Game:
         self.to_since = np.zeros(n, bool)
         self.prev_grp = np.zeros(n, np.int8)
         self.rz_flag = np.zeros(n, bool)
+        self.shot = np.zeros(n, np.int8)       # shot-play state of the current snap (0 none, 1 last play, 2 no TO)
+        self.ez_only = np.zeros(n, bool)       # look-ahead: the only safe play is a throw into the end zone
+        self.snap_pos = np.zeros(n, np.int8)   # offense at the current snap (to spot turnovers at period end)
+        self.diag.update({"late_kick": np.zeros((4, 2, 3)), "comp_to": np.zeros((4, 3)), "expired_fg": np.zeros(2),
+                          "shot": np.zeros((2, 2, 6)), "lookahead_to": 0.0})
         self.fresh = np.zeros(n, bool)
         self.steps = 0
         self.snap_rec = None  # set to [] to record every run/pass call (diagnostics only)
@@ -349,6 +356,16 @@ class Game:
         if len(i) == 0:
             return
         q = self.qtr[i]
+        # end-of-half diagnostics (validation only)
+        e = i[((q == 2) | (q >= 4)) & (self.phase[i] == SCRIM)]
+        if len(e):
+            pe = self.pos[e]
+            nf = need_fg(self.qtr[e], self.sd(e)) & (self.yl[e] <= FG_RANGE_YL) & (self.prev_grp[e] != 3) \
+                & (pe == self.snap_pos[e])
+            self.diag["expired_fg"] += [nf.sum(), (nf & (self.to[e, pe] > 0)).sum()]
+            cm = self.running[e] & (self.prev_grp[e] == 1) & needs_clock(self.qtr[e], self.sd(e)) \
+                & (self.to[e, pe] > 0) & (self.last_clock[e] <= 45) & (pe == self.snap_pos[e])
+            np.add.at(self.diag["comp_to"], (np.digitize(self.last_clock[e][cm], [10.5, 20.5, 30.5]), 2), 1)
         # drive ends at end of half / game
         endh = (q == 2) | (q >= 4)
         j = i[endh & (self.phase[i] == SCRIM)]
@@ -655,11 +672,14 @@ class Game:
             p_off = np.where(eh, P.to_end_half[h, end_half_bucket(self.clock[i]), fr], p_off)
         p_off = np.where(self.to[i, p] <= 0, 0.0, p_off)
         off_to = u[:, 0] < p_off
+        cm = (self.running[i] & ~fresh & (self.prev_grp[i] == 1) & needs_clock(q, sd) & (self.to[i, p] > 0)
+              & (self.last_clock[i] <= 45) & (self.phase[i] == SCRIM))
         p_def = np.where(fresh, P.to_fresh_def[h, tb], P.to_def[run, h, tb, ss])
         p_def = np.where(self.to[i, 1 - p] <= 0, 0.0, p_def)
         def_to = ~off_to & (u[:, 1] < p_def)
         self.trace_on and self.tr(i, "timeout_offense", np.column_stack([1 - p_off, p_off]), u[:, 0], np.where(off_to, "TIMEOUT", "no"))
         self.trace_on and self.tr(i, "timeout_defense", np.column_stack([1 - p_def, p_def]), u[:, 1], np.where(def_to, "TIMEOUT", "no"))
+        np.add.at(self.diag["comp_to"], (np.digitize(self.last_clock[i][cm & off_to], [10.5, 20.5, 30.5]), 0), 1)
         a = i[off_to]
         self.to[a, self.pos[a]] -= 1
         self.tadd(a, self.pos[a], "timeouts")
@@ -680,6 +700,7 @@ class Game:
         if t.any():
             k = i[t]
             pre = np.maximum(P.q["runoff_pre_to"].draw(u[t, 3], tb[t], integer=False), 0)
+            pre = np.minimum(pre, np.maximum(self.clock[k] - 1, 0))  # a timeout stops the clock before it expires
             self.run_clock(k, pre, between=True)
         self.running[a] = False
         self.running[b] = False
@@ -705,9 +726,35 @@ class Game:
             if eh.any():
                 ro_eh = self.clock[k] * P.q["runoff_end_half"].draw(u[j, 2], end_half_bucket(self.clock[k]),
                                                                     (self.yl[k] <= FG_RANGE_YL).astype(int),
+                                                                    (self.to[k, self.pos[k]] > 0).astype(int),
                                                                     integer=False)
                 ro = np.where(eh, ro_eh, ro)
             ro = np.maximum(ro, 0)
+            # look-ahead: the offense needs the clock and this runoff would end the period -> timeout instead
+            pk = self.pos[k]
+            # (a field goal is available, or it's Q4/OT and the offense still needs points)
+            worth = ((need_fg(self.qtr[k], self.sd(k)) & (self.yl[k] <= FG_RANGE_YL))
+                     | ((self.qtr[k] >= 4) & needs_clock(self.qtr[k], self.sd(k))))
+            save = (worth & (self.to[k, pk] > 0) & (ro >= self.clock[k]) & (self.phase[k] == SCRIM))
+            if save.any():
+                ks = k[save]
+                pre = np.minimum(np.maximum(P.q["runoff_pre_to"].draw(u[j, 3][save], np.zeros(save.sum(), int),
+                                                                      integer=False), 0),
+                                 np.maximum(self.clock[ks] - 1, 0))
+                ro = np.where(save, 0.0, ro)
+                self.run_clock(ks, pre, between=True)
+                self.to[ks, self.pos[ks]] -= 1
+                self.tadd(ks, self.pos[ks], "timeouts")
+                self.running[ks] = False
+                self.to_since[ks] = True
+                self.diag["lookahead_to"] += float(save.sum())
+                self.trace_on and self.tr(ks, "timeout_lookahead", None, None,
+                                          ["TIMEOUT (clock would run out)"] * len(ks))
+                cmk = cm[j][save]
+                np.add.at(self.diag["comp_to"], (np.digitize(self.last_clock[ks][cmk], [10.5, 20.5, 30.5]), 0), 1)
+            # completions in bounds followed by a snap without a timeout (if the clock lasts)
+            nxt = cm[j] & ~save & (ro < self.clock[k])
+            np.add.at(self.diag["comp_to"], (np.digitize(self.last_clock[k][nxt], [10.5, 20.5, 30.5]), 1), 1)
             self.trace_on and self.tr(k, "runoff_secs", None, u[j, 2], np.round(ro, 1),
                                       extra=[("end-of-half table" if e else f"tempo {TIME_BAND_NAMES[a]}, {SCORE_BAND_NAMES[b]}")
                                              for a, b, e in zip(tband, sband, eh)])
@@ -774,11 +821,34 @@ class Game:
         call[kneel] = 4
         u = self.u(i, 6)
         half_end = (q == 2) | (q >= 4)
-        need_fg = (q == 2) | ((q >= 4) & (sd <= 0) & (sd >= -3))
-        in_range = yl <= RULES["fg_range_yl"]
-        fg_now = (call < 0) & half_end & need_fg & in_range & (
-            (c <= RULES["fg_now_secs"]) | ((c <= RULES["fg_now_secs_no_to"]) & (to_off == 0) & self.running[i]))
-        call[fg_now] = 3
+        nfg = need_fg(q, sd)
+        in_range = yl <= FG_RANGE_YL
+        # final seconds in field-goal range: kick now / spike / run a play (fitted, by clock and timeouts),
+        # with look-ahead: no timeout and 7 s or less means no play that could let the clock run out
+        late_fg = (call < 0) & half_end & nfg & in_range & (c <= LATE_SECS)
+        decided = np.zeros(len(i), bool)
+        ez_only = np.zeros(len(i), bool)
+        if late_fg.any():
+            f4_ = late_fg & (down == 4)
+            call[f4_] = 3  # 4th down, last 20 s, a field goal helps: kick
+            lf = late_fg & (down <= 3)
+            cb_, tt_ = kick_now_bucket(c[lf]), (to_off[lf] > 0).astype(int)
+            Pk = P.kick_now[cb_, tt_]
+            ch = _choose(Pk, u[lf, 5])
+            # look-ahead: a play here could let the clock run out. Without a timeout that's any play with 7 s or
+            # less; with one, a play snapped with one play's worth of time left (<= 6 s) can still run it out.
+            # look-ahead: a play here could let the clock run out. Without a timeout that's any play with 7 s or
+            # less; with one, a play snapped with one play's worth of time left (<= 6 s). Then the only play is a
+            # throw into the end zone (a catch scores, a miss stops the clock), else the kick.
+            ez = (ch == 2) & (((tt_ == 0) & (c[lf] <= 7)) | (c[lf] <= RULES["last_play_secs"]))
+            ez_only[np.where(lf)[0][ez]] = True
+            np.add.at(self.diag["late_kick"], (cb_, tt_, ch), 1)
+            self.trace_on and self.tr(i[lf], "kick_now", Pk, u[lf, 5], np.array(["KICK", "SPIKE", "play"])[ch])
+            sub = np.full(lf.sum(), -1)
+            sub[ch == 0] = 3
+            sub[ch == 1] = 5
+            call[lf] = sub
+            decided[lf] = True
         last = (call < 0) & half_end & (c <= RULES["last_play_secs"])
         desperate = last & (((q == 2) & (yl > RULES["fg_range_yl"]) & (yl <= RULES["hail_mary_max_yl"]))
                             | ((q >= 4) & (sd < 0) & (sd >= -8) & (yl > RULES["fg_range_yl"]) )
@@ -790,7 +860,7 @@ class Game:
         # spike
         hurry = ((q == 2) & (c <= 120)) | ((q >= 4) & (sd <= 0) & (c <= 120))
         cb2 = np.digitize(c, [31, 61])
-        p_sp = np.where((call < 0) & hurry & self.running[i] & (down <= 3) & (c > RULES["last_play_secs"]),
+        p_sp = np.where((call < 0) & ~decided & hurry & self.running[i] & (down <= 3) & (c > RULES["last_play_secs"]),
                         P.spike_tab[cb2, (to_off > 0).astype(int)], 0.0)
         spike = u[:, 0] < p_sp
         ex = (call < 0) & hurry & self.running[i] & (down <= 3) & (c > RULES["last_play_secs"])
@@ -836,6 +906,14 @@ class Game:
                 j = i[rp]
                 self.snap_rec.append(np.column_stack([j, self.qtr[j], self.clock[j], self.sd(j), down[rp],
                                                       self.togo[j], self.pos[j], isp]).astype(float))
+        # ---- end-of-half/game shot plays: a pass at the end zone or the sideline, never a run
+        st = shot_state(q, sd, c, to_off)
+        st = np.where(ez_only & (call < 0), 1, st)
+        st = np.where(np.isin(call, [0, 1]) | (ez_only & (call < 0)), st, 0)
+        call[st > 0] = 1
+        self.ez_only[i] = ez_only & (st > 0)
+        self.shot[i] = st
+        self.snap_pos[i] = p
         # ---- pre-snap penalties (run/pass snaps only): replay the down
         rp = np.isin(call, [0, 1])
         pen = np.zeros(len(i), int)
@@ -1100,12 +1178,29 @@ class Game:
         sg = SLOT_GROUP[tgt]
         need = need_bucket(self.down[i], self.togo[i])
         ay = P.q["air"].draw(u[:, 7], sg, pt, zone4(yl), need).astype(int)
+        sh_st = self.shot[i]
+        if (sh_st > 0).any():
+            m_ = sh_st > 0
+            ay[m_] = P.q["shot_air"].draw(u[m_, 7], sh_st[m_] - 1, np.digitize(yl[m_], [21, 41])).astype(int)
+            ez_ = m_ & self.ez_only[i]
+            ay[ez_] = np.maximum(ay[ez_], yl[ez_] + np.minimum(ay[ez_] % 7, 9))  # into the end zone
         ay = np.minimum(ay, yl + 9)
         ay = np.maximum(ay, -(100 - yl) + 1)
         self.trace_on and self.tr(i, "air_yards", None, u[:, 7], ay)
         Xt = np.column_stack([X, air_feats(ay, yl), pres, blitz, man, sh, onehot(pt, 4), onehot(sg, 6)])
         Pt = _softmax(Xt @ P.coef["throw"].T)
+        if (sh_st > 0).any():
+            # shot throws: completion and interception rates from real end-of-half shots
+            m_ = sh_st > 0
+            sr = P.shot_res[sh_st[m_] - 1, (yl[m_] <= FG_RANGE_YL).astype(int)]
+            Pt[m_] = np.column_stack([sr[:, 0], 1 - sr[:, 0] - sr[:, 1], sr[:, 1]])
         res = _choose(Pt, u[:, 8])
+        if (sh_st > 0).any():
+            m_ = sh_st > 0
+            st_, ir_ = sh_st[m_] - 1, (yl[m_] <= FG_RANGE_YL).astype(int)
+            for col, v in [(0, 1.0), (1, (res[m_] == 0).astype(float)), (2, ay[m_].astype(float)),
+                           (5, (ay[m_] >= yl[m_]).astype(float))]:
+                np.add.at(self.diag["shot"], (st_, ir_, col), v)
         self.trace_on and self.tr(i, "throw_result", Pt, u[:, 8], np.array(["COMPLETE", "incomplete", "INTERCEPTED"])[res])
         self.tadd(i, p, "pass_att")
         self.padd(i, p, qb, "pass_att")
@@ -1132,8 +1227,10 @@ class Game:
             self.padd(j[fum], p[m][fum], tgt[m][fum], "fumbles")
             self.tadd(j[fum], p[m][fum], "fumbles")
             tg_, ay_, yac_ = tgt[m], ay[m], yac
+            sm = sh_st[m]
+            oob_p = np.where(sm > 0, P.shot_res[np.maximum(sm - 1, 0), (yl[m] <= FG_RANGE_YL).astype(int), 2], np.nan)
             self.resolve(j, gain, kind="complete", carrier=tgt[m], passer=qb[m], fumble_lost=lost, fam=1,
-                         u_extra=uu[:, 2], dpi_ok=True, ay=ay[m],
+                         u_extra=uu[:, 2], dpi_ok=True, ay=ay[m], oob_p=oob_p,
                          desc_fn=lambda k: f"pass complete to {SLOTS[tg_[k]]} ({ay_[k]} air + {yac_[k]} YAC)")
         m = res == 1
         if m.any():
@@ -1194,7 +1291,7 @@ class Game:
 
     # ---- shared result handling for run/pass outcomes
     def resolve(self, i, gain, kind, carrier, fumble_lost, fam, u_extra, desc_fn, passer=None, grounding=None,
-                dpi_ok=False, dpi_force=False, ay=None):
+                dpi_ok=False, dpi_force=False, ay=None, oob_p=None):
         """Apply a play's yardage, penalties, turnovers, scores, downs and clock."""
         P = self.P
         n = len(i)
@@ -1351,7 +1448,16 @@ class Game:
         hur = hurry(self.qtr[i], self.clock[i], self.sd(i))
         oob = np.zeros(n, bool)
         if fam >= 0:
-            oob = u_extra < P.oob[fam, gb, hur]
+            po = P.oob[fam, gb, hur]
+            if oob_p is not None:
+                po = np.where(np.isnan(oob_p), po, oob_p)
+            oob = u_extra < po
+            if oob_p is not None and kind == "complete":
+                sm_ = ~np.isnan(oob_p) & ~td
+                st_ = self.shot[i][sm_] - 1
+                ir_ = (self.yl[i][sm_] <= FG_RANGE_YL).astype(int)
+                np.add.at(self.diag["shot"], (st_, ir_, 3), 1)
+                np.add.at(self.diag["shot"], (st_, ir_, 4), oob[sm_])
         # log description (sampled sims)
         if self.log_mask[i].any():
             desc = [""] * n
