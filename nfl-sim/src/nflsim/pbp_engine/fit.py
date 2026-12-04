@@ -851,9 +851,14 @@ def _fit_clock(d: pl.DataFrame) -> dict:
     # (censored), so the fit reproduces how often real teams run out of time.
     t_end = _fit_end_half_runoff(d, mean_dur)
     # seconds that run off between a running-clock play and a timeout
+    # by who calls it: the defense stops the clock at once (2022-24 Q4 1:01-5:00: median 6 s), an offense
+    # that leads lets the play clock run down first (44 s)
     pre_m = ok & has_to & ~stops & np.isin(kind, ["run", "pass", "kneel"])
-    t_pre = fit_table(runoff[pre_m], to_time_bucket(qtr, cl)[pre_m][:, None], [5], 40)
-    t_pre["key"] = "timeout time bucket (<=30s, 31-60, 61-120, 121-300 Q4/OT, other)"
+    by_off = s["to_by_off"].fill_null(False).to_numpy()
+    caller = np.where(by_off, np.where(_np(s, "sd") >= 1, 2, 1), 0)
+    t_pre = fit_table(runoff[pre_m], np.column_stack([to_time_bucket(qtr, cl), caller])[pre_m], [5, 3], 40)
+    t_pre["key"] = ("timeout time bucket (<=30s, 31-60, 61-120, 121-300 Q4/OT, other) x caller (defense, "
+                    "offense tied or trailing, offense leading)")
     # field goals and kickoffs: time to the next event (kickoff or snap)
     dur["fg"] = _event_duration(d, "fg")
     dur["kickoff"] = _event_duration(d, "kickoff")
@@ -1010,8 +1015,16 @@ def _fit_oob(d: pl.DataFrame) -> dict:
                 parent = oob[(fam == f) & (gb == g)].mean()
                 # thin cells (< 300 plays) use the play-type x gain rate (overfitting check, Dec 2026)
                 tab[f, g, h] = parent if m.sum() < 300 else smooth_rate(oob[m].sum(), m.sum(), parent, 30)
+    # protecting a lead: Q4, last 5:00 (where going out of bounds stops the clock), offense up 1-16. Ball carriers
+    # stay in bounds: observed / table-expected out-of-bounds count on those plays.
+    lead = (fam >= 0) & (_np(s, "qtr") == 4) & (_np(s, "clock") <= 300) & (_np(s, "sd") >= 1) & (_np(s, "sd") <= 16)
+    exp = tab[fam[lead], gb[lead], hur[lead]].sum()
+    obs = oob[lead].sum()
     return {"rate": np.round(tab, 5).tolist(),
-            "key": "[run, completion, scramble][gain <=0,1-5,6-10,11-20,21+][hurry-up no/yes] (non-TD plays)"}
+            "key": "[run, completion, scramble][gain <=0,1-5,6-10,11-20,21+][hurry-up no/yes] (non-TD plays)",
+            "protect_lead_ratio": round(float(obs / exp), 4), "protect_lead_se": round(float(np.sqrt(obs) / exp), 4),
+            "protect_lead_n": int(lead.sum()),
+            "protect_lead_key": "multiplier on the rate when the offense is up 1-16 in Q4 with 5:00 or less"}
 
 
 def _fit_timeouts(d: pl.DataFrame) -> dict:
@@ -1030,18 +1043,42 @@ def _fit_timeouts(d: pl.DataFrame) -> dict:
     has_to = s["to_any"].to_numpy() > 0
     q2 = (qtr == 2).astype(int)
     out = {}
-    for who, called, avail in [("offense", has_to & to_by_off, _np(s, "to_off") > 0),
-                               ("defense", has_to & ~to_by_off, _np(s, "to_def") > 0)]:
+    # thin cells shrink toward the same side of the clock: score bands where the offense leads (up 1+) and
+    # where it trails or is tied need the clock in opposite ways, and the two halves differ (a prior pooled
+    # over both gave a leading offense in Q4 with 30 s left a 66% timeout rate from 4 real plays)
+    lead_band = np.arange(N_SB) >= 4
+    # plays that ran into the two-minute warning: the warning stopped the clock, nobody chose not to call one
+    c0 = _np(s, "clock")
+    warn = ((qtr == 2) | (qtr == 4)) & (c0 > 120) & (c0 - 6 <= 120)
+    kneel = kind == "kneel"
+    def_called = has_to & ~to_by_off
+    # the engine draws the defense's timeout first (it calls it at once; an offense lets the play clock run
+    # down first), so the offense's rate is among snaps where the defense did not call one; kneels have
+    # their own defense table (after a kneel the defense often concedes)
+    for who, called, avail in [("offense", has_to & to_by_off, (_np(s, "to_off") > 0) & ~warn & ~def_called),
+                               ("defense", def_called, (_np(s, "to_def") > 0) & ~warn & ~kneel)]:
         tab = np.zeros((2, 2, 5, N_SB))
         for r in range(2):
             for h in range(2):
                 for b in range(5):
-                    base = avail & (running == r) & (tb == b)
-                    prior = called[base].mean() if base.any() else 0.0
+                    base = avail & (running == r) & (tb == b) & (q2 == h)   # same half: end-of-half timeouts differ
                     for c in range(N_SB):
-                        m = base & (q2 == h) & (ss == c)
+                        side = base & (lead_band[ss] == lead_band[c])
+                        # no decisions at all on this side (e.g. a leading offense, Q4, <=30 s, running clock:
+                        # the defense called every real timeout first) -> none in the sim either
+                        prior = called[side].mean() if side.any() else 0.0
+                        m = base & (ss == c)
                         tab[r, h, b, c] = smooth_rate(called[m].sum(), m.sum(), prior, 15)
         out[who] = np.round(tab, 5).tolist()
+    km = (_np(s, "to_def") > 0) & ~warn & kneel & (running == 1)
+    tab = np.zeros((2, 5))
+    for h in range(2):
+        for b in range(5):
+            m = km & (q2 == h) & (tb == b)
+            tab[h, b] = smooth_rate(def_called[m].sum(), m.sum(), def_called[km & (tb == b)].mean() if (km & (tb == b)).any()
+                                    else def_called[km].mean(), 15)
+    out["defense_after_kneel"] = np.round(tab, 5).tolist()
+    out["defense_after_kneel_key"] = "[half: Q1/Q3/Q4/OT=0, Q2=1][time bucket]: P(defense timeout) after a kneel, clock running"
     # timeouts between a change of possession (punt, FG, score, turnover) and the new drive's first snap
     a = _snaps_with_next(d).filter(pl.col("next_clock").is_not_null()
                                    & ((pl.col("next_pos") != pl.col("posteam")) | pl.col("kind").is_in(["punt", "fg"])))

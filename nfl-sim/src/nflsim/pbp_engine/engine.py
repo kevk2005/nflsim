@@ -141,6 +141,7 @@ class Params:
         self.to_off = np.asarray(c["timeouts"]["offense"])
         self.to_fresh_off = np.asarray(c["timeouts"]["fresh_offense"])
         self.to_fresh_def = np.asarray(c["timeouts"]["fresh_defense"])
+        self.to_kneel_def = np.asarray(c["timeouts"]["defense_after_kneel"]) if "defense_after_kneel" in c["timeouts"] else None
         self.to_def = np.asarray(c["timeouts"]["defense"])
         self.to_end_half = np.asarray(c["timeouts"]["end_half_offense"])
         self.qb_exits = ExitModel(c["qb_exit"])
@@ -149,6 +150,8 @@ class Params:
         self.q["shot_air"] = QTable(eg["shot_air_yards"])
         self.shot_res = np.asarray(eg["shot_result"]["p"])
         self.oob = np.asarray(c["out_of_bounds"]["rate"])
+        self.pre_to_caller = "caller" in c["clock"]["runoff_before_timeout"].get("key", "")
+        self.oob_lead = float(c["out_of_bounds"].get("protect_lead_ratio", 1.0))
         self.eoh = c["end_of_half"]
         self.kneel_tab = np.asarray(self.eoh["kneel_rate"])
         self.spike_tab = np.asarray(self.eoh["spike_rate"])
@@ -740,12 +743,31 @@ class Game:
             fr = (self.yl[i] <= FG_RANGE_YL).astype(int)
             p_off = np.where(eh, P.to_end_half[h, end_half_bucket(self.clock[i]), fr], p_off)
         p_off = np.where(self.to[i, p] <= 0, 0.0, p_off)
-        off_to = u[:, 0] < p_off
         cm = (self.running[i] & ~fresh & (self.prev_grp[i] == 1) & needs_clock(q, sd) & (self.to[i, p] > 0)
               & (self.last_clock[i] <= 45) & (self.phase[i] == SCRIM))
         p_def = np.where(fresh, P.to_fresh_def[h, tb], P.to_def[run, h, tb, ss])
-        p_def = np.where(self.to[i, 1 - p] <= 0, 0.0, p_def)
-        def_to = ~off_to & (u[:, 1] < p_def)
+        if P.to_kneel_def is not None:   # newer configs: defense decides first, own table after a kneel
+            p_def = np.where(~fresh & (run == 1) & (self.prev_grp[i] == 3), P.to_kneel_def[h, tb], p_def)
+            p_def = np.where(self.to[i, 1 - p] <= 0, 0.0, p_def)
+            def_to = u[:, 1] < p_def
+            off_to = ~def_to & (u[:, 0] < p_off)
+        else:
+            off_to = u[:, 0] < p_off
+            p_def = np.where(self.to[i, 1 - p] <= 0, 0.0, p_def)
+            def_to = ~off_to & (u[:, 1] < p_def)
+        # diagnostics: leading offense (up 1-8), Q4 last 2:00, defense has a timeout ->
+        # [clock stopped, fresh drive, offense timeout, defense timeout, neither] counts
+        lm = (q == 4) & (self.clock[i] <= 120) & (sd >= 1) & (sd <= 8) & (self.to[i, 1 - p] > 0)
+        if lm.any():
+            dl = self.diag.setdefault("lead_to", np.zeros(5))
+            st = ~self.running[i] & ~fresh
+            dl += [(lm & st).sum(), (lm & fresh).sum(), (lm & ~st & ~fresh & off_to).sum(),
+                   (lm & ~st & ~fresh & def_to).sum(), (lm & ~st & ~fresh & ~off_to & ~def_to).sum()]
+            if (lm & ~st & ~fresh & ~off_to & ~def_to).any():
+                mm = lm & self.running[i] & ~fresh & ~off_to & ~def_to
+                dl2 = self.diag.setdefault("lead_to_miss", np.zeros((5, 2)))
+                np.add.at(dl2, (tb[mm], np.zeros(mm.sum(), int)), 1)
+                np.add.at(dl2, (tb[mm], np.ones(mm.sum(), int)), p_def[mm])
         self.trace_on and self.tr(i, "timeout_offense", np.column_stack([1 - p_off, p_off]), u[:, 0], np.where(off_to, "TIMEOUT", "no"))
         self.trace_on and self.tr(i, "timeout_defense", np.column_stack([1 - p_def, p_def]), u[:, 1], np.where(def_to, "TIMEOUT", "no"))
         np.add.at(self.diag["comp_to"], (np.digitize(self.last_clock[i][cm & off_to], [10.5, 20.5, 30.5]), 0), 1)
@@ -771,7 +793,11 @@ class Game:
         t = (off_to | def_to) & self.running[i]
         if t.any():
             k = i[t]
-            pre = np.maximum(P.q["runoff_pre_to"].draw(u[t, 3], tb[t], integer=False), 0)
+            if P.pre_to_caller:
+                caller = np.where(off_to[t], np.where(sd[t] >= 1, 2, 1), 0)
+                pre = np.maximum(P.q["runoff_pre_to"].draw(u[t, 3], tb[t], caller, integer=False), 0)
+            else:
+                pre = np.maximum(P.q["runoff_pre_to"].draw(u[t, 3], tb[t], integer=False), 0)
             pre = np.minimum(pre, np.maximum(self.clock[k] - 1, 0))  # a timeout stops the clock before it expires
             self.run_clock(k, pre, between=True)
         self.running[a] = False
@@ -812,8 +838,8 @@ class Game:
             save = (worth & (self.to[k, pk] > 0) & (ro >= self.clock[k]) & (self.phase[k] == SCRIM))
             if save.any():
                 ks = k[save]
-                pre = np.minimum(np.maximum(P.q["runoff_pre_to"].draw(u[j, 3][save], np.zeros(save.sum(), int),
-                                                                      integer=False), 0),
+                ix = (np.zeros(save.sum(), int),) + ((np.ones(save.sum(), int),) if P.pre_to_caller else ())
+                pre = np.minimum(np.maximum(P.q["runoff_pre_to"].draw(u[j, 3][save], *ix, integer=False), 0),
                                  np.maximum(self.clock[ks] - 1, 0))
                 ro = np.where(save, 0.0, ro)
                 self.run_clock(ks, pre, between=True)
@@ -1617,6 +1643,8 @@ class Game:
         oob = np.zeros(n, bool)
         if fam >= 0:
             po = P.oob[fam, gb, hur]
+            sdi = self.sd(i)
+            po = np.where((self.qtr[i] == 4) & (self.clock[i] <= 300) & (sdi >= 1) & (sdi <= 16), po * P.oob_lead, po)
             if oob_p is not None:
                 po = np.where(np.isnan(oob_p), po, oob_p)
             oob = u_extra < po
