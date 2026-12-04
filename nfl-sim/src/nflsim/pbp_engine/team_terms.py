@@ -270,6 +270,8 @@ class TeamTerms:
         self.beta = {k: np.asarray(c[k]["beta"], float) for k in ("pressure", "dropback", "throw", "call_pass",
                                                                    "fourth_down", "pass_type") if k in c}
         self.gamma = {k: np.asarray(c[k]["gamma"], float) for k in ("air_yards", "yac", "run_yards", "runoff") if k in c}
+        hp = c.get("home_penalties")
+        self.home_pen = None if hp is None else (float(hp["off_log_ratio"]), float(hp["def_log_ratio"]))
         # stretch: coefficient on the table's own matchup (feature 0) for the log-scale of the normal score
         self.stretch = {k: float(c[k]["stretch"]) for k in ("air_yards", "yac", "run_yards") if k in c and "stretch" in c[k]}
 

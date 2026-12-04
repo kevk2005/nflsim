@@ -260,6 +260,17 @@ class Game:
     def u(self, i, k=1):
         return self.rng.uniform(i, k)
 
+    def pen_mult(self, i):
+        """Home-field penalty multipliers (offensive fouls, defensive fouls) for the offense at each sim in i:
+        exp(+-log_ratio / 2) by whether the offense is at home (team_terms.home_penalties); 1 without ratings."""
+        n = len(i)
+        hp = self.P.tt.home_pen
+        if not self.has_r or hp is None:
+            return np.ones(n), np.ones(n)
+        o = self.pos[i].astype(int)
+        hm = self.R[i, o, 4] - self.R[i, 1 - o, 4]
+        return np.exp(hm * hp[0] / 2), np.exp(hm * hp[1] / 2)
+
     def team_F(self, i, kind):
         """[own-kind matchup, other matchup, home] for the offense at each sim in i (kind 'pass' or 'run'):
         pass plays get [pass, run, home], runs [run, pass, home] (team_terms.FEATS / FEATS_RUN)."""
@@ -973,11 +984,13 @@ class Game:
         rp = np.isin(call, [0, 1])
         pen = np.zeros(len(i), int)
         pre = P.pen["pre_snap"]
-        pen[rp & (u[:, 4] < pre["off_rate"])] = 1
-        pen[rp & (u[:, 4] >= pre["off_rate"]) & (u[:, 4] < pre["off_rate"] + pre["def_rate"])] = 2
+        mo, md = self.pen_mult(i)
+        r_off, r_def = pre["off_rate"] * mo, pre["def_rate"] * md
+        pen[rp & (u[:, 4] < r_off)] = 1
+        pen[rp & (u[:, 4] >= r_off) & (u[:, 4] < r_off + r_def)] = 2
         if pen.any():
-            self.trace_on and self.tr(i[rp], "pre_snap_penalty", np.column_stack([np.full(rp.sum(), 1 - pre["off_rate"] - pre["def_rate"]),
-                    np.full(rp.sum(), pre["off_rate"]), np.full(rp.sum(), pre["def_rate"])]), u[rp, 4],
+            self.trace_on and self.tr(i[rp], "pre_snap_penalty", np.column_stack([1 - r_off[rp] - r_def[rp],
+                    r_off[rp], r_def[rp]]), u[rp, 4],
                     np.array(["none", "offense -5", "defense +5"])[pen[rp]])
             self.pre_snap_penalty(i[pen == 1], offense=True)
             self.pre_snap_penalty(i[pen == 2], offense=False)
@@ -1350,7 +1363,7 @@ class Game:
         p = self.pos[i]
         yl = self.yl[i].astype(int)
         # DPI can wipe out an interception
-        dpi = u < P.p_dpi_inc
+        dpi = u < P.p_dpi_inc * self.pen_mult(i)[1]
         if dpi.any():
             self.resolve(i[dpi], np.zeros(dpi.sum(), int), kind="incomplete", carrier=qb[dpi],
                          fumble_lost=np.zeros(dpi.sum(), bool), fam=-1, u_extra=np.zeros(dpi.sum()),
@@ -1413,14 +1426,15 @@ class Game:
         is_pass = kind in ("complete", "incomplete", "sack", "scramble")
         rates = P.pen["pass"] if is_pass else P.pen["run"]
         cls = np.full(n, -1)
-        acc = 0.0
+        acc = np.zeros(n)
         names = ["def_5_auto", "def_15", "off_10", "off_5"]
+        mo, md = self.pen_mult(i)
         for ci, nm in enumerate(names):
-            r = rates[nm]
+            r = rates[nm] * (md if nm.startswith("def") else mo)
             cls[(cls < 0) & (uu[:, 0] >= acc) & (uu[:, 0] < acc + r)] = ci
-            acc += r
+            acc = acc + r
         if dpi_ok and kind == "incomplete":
-            dpi = uu[:, 1] < P.p_dpi_inc
+            dpi = uu[:, 1] < P.p_dpi_inc * md
             cls[dpi] = 4
         if dpi_force:
             cls[:] = 4

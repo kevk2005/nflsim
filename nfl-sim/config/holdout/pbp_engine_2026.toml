@@ -735,6 +735,14 @@ intercept_info = -0.0373
 n = 114015
 note = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
 
+[team_terms.home_penalties]
+off_log_ratio = -0.03941
+off_se = 0.02047
+def_log_ratio = 0.10047
+def_se = 0.02337
+seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+note = "log(foul rate with the offense at home / with it away): off = fouls by the offense, def = fouls by the defense (so home defenses foul less when def > 0). Pre-snap, live-ball and DPI rates."
+
 [team_terms.seasons_used]
 pass_type = [2022, 2023, 2024]
 pressure = [2023, 2024]
@@ -746,3 +754,4 @@ run_yards = [2022, 2023, 2024]
 call_pass = [2019, 2020, 2021, 2022, 2023, 2024]
 fourth_down = [2019, 2020, 2021, 2022, 2023, 2024]
 runoff = [2019, 2020, 2021, 2022, 2023, 2024]
+home_penalties = [2019, 2020, 2021, 2022, 2023, 2024]

@@ -178,6 +178,32 @@ def collect(cfg: dict, seasons=TERM_SEASONS, log=print) -> dict:
 
 
 # --------------------------------------------------------------------------- fitting
+def home_penalties(seasons=TERM_SEASONS) -> dict:
+    """Home-field effect on penalty rates (scrimmage snaps, non-neutral regular-season games): log of the rate
+    when the offense is at home over the rate when it is away, for fouls by the offense and by the defense.
+    The engine multiplies each foul rate by exp(+-log_ratio / 2), so the league average is unchanged."""
+    cols = ["game_id", "season_type", "home_team", "posteam", "defteam", "play_type", "penalty", "penalty_team", "down"]
+    fr = []
+    for s in seasons:
+        p = pl.read_parquet(D.RAW / "pbp" / f"{s}.parquet", columns=cols)
+        sch = pl.read_parquet(D.RAW / "schedules" / f"{s}.parquet", columns=["game_id", "location"])
+        fr.append(p.filter((pl.col("season_type") == "REG") & pl.col("play_type").is_in(["pass", "run", "no_play"])
+                           & pl.col("down").is_not_null()).join(sch, on="game_id"))
+    d = pl.concat(fr).filter(pl.col("location") != "Neutral")
+    pen, pt = pl.col("penalty").fill_null(0) == 1, pl.col("penalty_team").fill_null("")
+    d = d.with_columns(home=(pl.col("posteam") == pl.col("home_team")), o=(pen & (pt == pl.col("posteam"))).cast(int),
+                       df=(pen & (pt == pl.col("defteam"))).cast(int))
+    out = {}
+    for col, nm in (("o", "off"), ("df", "def")):
+        h, a = d.filter(pl.col("home"))[col], d.filter(~pl.col("home"))[col]
+        out[f"{nm}_log_ratio"] = round(float(np.log(h.mean() / a.mean())), 5)
+        out[f"{nm}_se"] = round(float(np.sqrt(1 / h.sum() + 1 / a.sum())), 5)
+    out["seasons"] = list(seasons)
+    out["note"] = ("log(foul rate with the offense at home / with it away): off = fouls by the offense, def = fouls by "
+                   "the defense (so home defenses foul less when def > 0). Pre-snap, live-ball and DPI rates.")
+    return out
+
+
 def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=print) -> dict:
     data = data or collect(cfg, seasons, log=log)
     terms: dict = {"features": TT.FEATS, "fit_window": [min(seasons), max(seasons)],
@@ -217,6 +243,8 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
     terms["runoff"]["note"] = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
     for nm in ("call_pass", "fourth_down", "runoff"):
         used[nm] = sorted(set(data[nm]["season"].tolist()))
+    terms["home_penalties"] = home_penalties(seasons)
+    used["home_penalties"] = list(seasons)
     terms["seasons_used"] = used
     terms["fit_date"] = dt.date.today().isoformat()
     return terms
