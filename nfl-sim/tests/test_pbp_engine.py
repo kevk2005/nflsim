@@ -152,3 +152,24 @@ def test_close_game_exits_are_injuries_only(P):
     ex = r.diag["qb_exit"]                     # [cause][margin bin][quarter]
     assert ex[[0, 2], 0].sum() == 0            # no rest or benching in close games
     assert ex[0, :3].sum() == 0                # rest only at 17+
+
+
+# ---------------------------------------------------------------- depth-slot usage
+def test_usage_situations():
+    from nflsim.pbp_engine.features import usage_situ
+    # early, 3rd down, goal line, red zone, Q2 two-minute, Q4 up 20 (blowout), 3rd & 1 at midfield
+    s = usage_situ([1, 1, 1, 1, 2, 4, 1], [900, 900, 900, 900, 100, 100, 900], [0, 0, 0, 0, 0, 20, 0],
+                   [1, 3, 1, 2, 1, 1, 3], [10, 7, 2, 8, 10, 10, 1], [60, 60, 2, 15, 60, 60, 50])
+    assert list(s) == [0, 1, 2, 3, 4, 5, 2]
+
+
+def test_usage_record_matches_box_score(P):
+    from nflsim.pbp_engine.usage import sim_usage
+    r = simulate(200, seed=8, params=P, log_sample=0, record_usage=True)
+    S = sim_usage(r.usage)
+    T = r.team
+    counted = T[..., TS["rush_att"]].sum() - T[..., TS["scrambles"]].sum() - T[..., TS["kneels"]].sum()
+    assert counted <= S["carries"].sum() <= 1.08 * counted   # the log also has runs wiped out by penalties
+    on = S["on"].sum(0)
+    assert on[2] > on[4] and on[6] > on[9] and on[11] > on[13]   # RB1 > RB3, WR1 > WR4, TE1 > TE3
+    assert np.isclose(on[2:].sum() / S["snaps"].sum(), 5.0)       # 5 skill players every snap

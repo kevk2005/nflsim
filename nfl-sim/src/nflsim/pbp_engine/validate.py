@@ -350,7 +350,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     P = Params()
     t0 = time.time()
-    r = simulate(a.sims, seed=a.seed, params=P, record_snaps=True)
+    r = simulate(a.sims, seed=a.seed, params=P, record_snaps=True, record_usage=True)
     secs = time.time() - t0
     S = sim_values(r)
     T = real_targets(dt.date.fromisoformat(a.as_of))
@@ -367,6 +367,10 @@ def main(argv=None):
     ex_lines, ex_flags = exits_report(P.c["qb_exit"], r)
     sit_lines += ex_lines
     misses += [f"QB exits: {f}" for f in ex_flags]
+    from .usage import real_usage, report as usage_report, sim_usage
+    us_lines, us_flags = usage_report(real_usage(dt.date.fromisoformat(a.as_of)), sim_usage(r.usage))
+    sit_lines += us_lines
+    misses += [f"Depth slots: {f}" for f in us_flags]
     body = [f"# Play-by-play engine, Stage 1 checks\n",
             f"{a.sims:,} simulated games of two league-average teams (seed {a.seed}) vs {T['_games']} real regular-season games "
             f"(2023-2025). Config fit {P.meta['fit_date']} on seasons {P.meta['seasons']}.\n",

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from .data import PERSONNEL, PERSONNEL_NAMES
-from .features import SCORE_BAND_NAMES, TIME_BAND_NAMES, air_feats, onehot, score_band, situation, urgency
+from .features import N_US, usage_situ, SCORE_BAND_NAMES, TIME_BAND_NAMES, air_feats, onehot, score_band, situation, urgency
 from .fit import (CONFIG, END_HALF_SECS, FG_RANGE_YL, FOURTH, LATE_SECS, PASS_TYPES, POS_SLOTS, RUN_TYPES, SLOT_GROUP,
                   SLOTS, ay_bucket, dist_bucket, end_half_bucket, gain_bucket, hurry, kick_now_bucket, need_bucket,
                   need_fg, needs_clock, score_state, shot_state, tempo, to_time_bucket, zone3, zone4, zone7)
@@ -121,10 +121,11 @@ class Params:
             "runoff_end_half": QTable(c["clock"]["runoff_end_half"]),
         }
         self.dur = {k: QTable(v) for k, v in c["clock"]["duration"].items()}
-        self.target_w = {k: np.asarray(c["target"][k]["weights"]) for k in
-                         ["screen_redzone", "screen_open", "other_redzone", "other_open"]}
-        self.carrier_w = {k: np.asarray(v["weights"]) for k, v in c["carrier"].items()}
-        self.on_field = c["on_field"]["odds_weights"]
+        self.target_w = {k: np.asarray(c["target"][k]["weights"]) for k in ["screen", "other"]}  # [situ, slot]
+        self.carrier_w = {k: np.asarray(v["weights"]) for k, v in c["carrier"].items() if isinstance(v, dict)}
+        self.carrier_rb = np.stack([self.carrier_w[f"rb_{k}"] for k in range(N_US)])
+        # position -> count -> [situ, slot]
+        self.on_field = {pos: {n: np.asarray(w) for n, w in t.items()} for pos, t in c["on_field"]["odds_weights"].items()}
         self.fum = c["fumble"]
         self.pen = c["penalty"]
         self.punt_rate = np.asarray(c["punt"]["category_rate"])
@@ -166,6 +167,7 @@ class SimResult:
     trace: dict = field(default_factory=dict)  # sim -> list of trace lines
     diag: dict = field(default_factory=dict)   # league tables for validation
     snaps: np.ndarray | None = None            # optional: one row per run/pass call (see SNAP_COLS)
+    usage: np.ndarray | None = None            # optional: [kind 0 snap/1 carry/2 target, situation, bitmask/slot]
 
     @property
     def margin(self):
@@ -234,6 +236,7 @@ class Game:
         self.fresh = np.zeros(n, bool)
         self.steps = 0
         self.snap_rec = None  # set to [] to record every run/pass call (diagnostics only)
+        self.usage_rec = None  # set to [] to record on-field slots, carriers and targets (diagnostics only)
 
     # ------------------------------------------------------------------ helpers
     def u(self, i, k=1):
@@ -1022,7 +1025,8 @@ class Game:
     # ---- personnel and on-field skill players
     def personnel(self, i, X, is_pass):
         P = self.P
-        Pm = _softmax(np.column_stack([X, is_pass]) @ P.coef["personnel"].T)
+        us = self.usit(i)
+        Pm = _softmax(np.column_stack([X, is_pass, onehot(us, N_US)[:, 1:]]) @ P.coef["personnel"].T)
         u = self.u(i)
         g = _choose(Pm, u)
         self.trace_on and self.tr(i, "personnel", Pm, u, np.array(PERSONNEL_NAMES)[g])
@@ -1044,12 +1048,20 @@ class Game:
                 if nv >= len(sl):
                     on[np.ix_(np.where(m)[0], sl)] = True
                     continue
-                w = np.asarray(P.on_field[pos].get(str(int(nv)), P.on_field[pos]["1"]))
-                keys = np.log(w)[None, :] + gg[m]
+                w = P.on_field[pos].get(str(int(nv)), P.on_field[pos]["1"])[us[m]]
+                keys = np.log(w) + gg[m]
                 top = np.argsort(-keys, axis=1)[:, :nv]
                 rows = np.where(m)[0]
                 on[rows[:, None], np.asarray(sl)[top]] = True
+        self.rec_usage(i, 0, (on.astype(np.int64) << np.arange(len(SLOTS))).sum(1))
         return g, on
+
+    def usit(self, i):
+        return usage_situ(self.qtr[i], self.clock[i], self.sd(i), self.down[i], self.togo[i], self.yl[i])
+
+    def rec_usage(self, i, kind, v):
+        if self.usage_rec is not None and len(i):
+            self.usage_rec.append(np.column_stack([np.full(len(i), kind), self.usit(i), v]))
 
     # ---- run
     def play_run(self, i):
@@ -1064,11 +1076,11 @@ class Game:
         # ball carrier
         car = self.qb_slot(i).copy()
         yl = self.yl[i].astype(int)
-        for code, key_open, key_goal in [(0, "rb_open", "rb_goal"), (3, "wr_te", "wr_te")]:
+        for code in (0, 3):
             m = rt == code
             if not m.any():
                 continue
-            w = np.where((yl[m] <= 5)[:, None], P.carrier_w[key_goal][None, :], P.carrier_w[key_open][None, :])
+            w = P.carrier_rb[self.usit(i[m])] if code == 0 else P.carrier_w["wr_te"][None, :]
             allowed = POS_SLOTS["RB"] if code == 0 else POS_SLOTS["WR"] + POS_SLOTS["TE"]
             mask = np.zeros(len(SLOTS), bool)
             mask[allowed] = True
@@ -1077,6 +1089,7 @@ class Game:
             W[none, allowed[0]] = 1.0
             car[m] = _choose(W, u[m, 1])
             self.trace_on and self.tr(i[m], "carrier", W / W.sum(1, keepdims=True), u[m, 1], np.array(SLOTS)[car[m]])
+        self.rec_usage(i, 1, car)
         zone = zone7(yl)
         short = (self.togo[i] <= 2).astype(int)
         gain = P.q["run"].draw(u[:, 2], rt, zone, short).astype(int)
@@ -1189,15 +1202,13 @@ class Game:
         P = self.P
         p = self.pos[i]
         yl = self.yl[i].astype(int)
-        rz = yl <= 20
         elig = np.zeros(len(SLOTS), bool)
         elig[2:] = True
-        W = np.zeros((len(i), len(SLOTS)))
-        for key, m in [("screen_redzone", (pt == 2) & rz), ("screen_open", (pt == 2) & ~rz),
-                       ("other_redzone", (pt != 2) & rz), ("other_open", (pt != 2) & ~rz)]:
-            W[m] = P.target_w[key][None, :]
+        us = self.usit(i)
+        W = np.where((pt == 2)[:, None], P.target_w["screen"][us], P.target_w["other"][us])
         W = W * on * elig[None, :]
         tgt = _choose(W, u[:, 6])
+        self.rec_usage(i, 2, tgt)
         self.trace_on and self.tr(i, "target", W / W.sum(1, keepdims=True), u[:, 6], np.array(SLOTS)[tgt])
         sg = SLOT_GROUP[tgt]
         need = need_bucket(self.down[i], self.togo[i])
@@ -1777,8 +1788,9 @@ class Game:
             self.end_periods()
             self.do_scrimmage(np.where(self.phase == SCRIM)[0])
         snaps = np.vstack(self.snap_rec).astype(np.float32) if self.snap_rec else None
+        usage = np.vstack(self.usage_rec).astype(np.int64) if self.usage_rec else None
         return SimResult(seeds=self.seeds, score=self.score.copy(), team=self.T, player=self.PL, ot=self.ot.copy(),
-                         steps=self.steps, logs=self.logs, trace=self.traces, diag=self.diag, snaps=snaps)
+                         steps=self.steps, logs=self.logs, trace=self.traces, diag=self.diag, snaps=snaps, usage=usage)
 
 
 probs_labels = {
@@ -1795,10 +1807,13 @@ probs_labels = {
 
 
 def simulate(n: int = 10000, seed: int = 0, params: Params | None = None, seeds=None, playoff=False,
-             log_sample: int = 20, trace: bool = False, record_snaps: bool = False) -> SimResult:
+             log_sample: int = 20, trace: bool = False, record_snaps: bool = False,
+             record_usage: bool = False) -> SimResult:
     P = params or Params()
     g = Game(P, n if seeds is None else len(seeds), seed=seed, seeds=seeds, playoff=playoff,
              log_sample=log_sample, trace=trace)
     if record_snaps:
         g.snap_rec = []
+    if record_usage:
+        g.usage_rec = []
     return g.run()

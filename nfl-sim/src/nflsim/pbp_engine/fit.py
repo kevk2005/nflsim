@@ -18,7 +18,7 @@ from sklearn.linear_model import LogisticRegression
 
 from . import data as D
 from .features import (AIR_NAMES, N_SB, N_TB, SCORE_BAND_NAMES, SITU_NAMES, TIME_BAND_NAMES, URG_NAMES, air_feats,
-                       onehot, score_band, situation, time_band, urgency)
+                       N_US, USAGE_SITU_NAMES, onehot, score_band, situation, time_band, urgency, usage_situ)
 from .exits import fit_qb_exits
 from .qtable import PROBS, fit_table
 from .tomlw import dumps
@@ -55,6 +55,18 @@ def slot_of(position: str | None, rank) -> int:
     if position == "TE":
         return [11, 12, 13][min(r, 3) - 1]
     return -1
+
+
+MIN_ONFIELD = 300   # plays in a (situation, position count) cell before it gets its own on-field weights
+MIN_TARGET = 300    # targets / carries in a situation before it gets its own weights
+
+
+def slot_ranks(roles: pl.DataFrame) -> dict:
+    """(game_id, player_id) -> slot, from pregame depth charts with ranks closed up within team-game and
+    position (a player ruled out leaves a gap in the chart: the next man up takes his rank)."""
+    r = roles.sort(["game_id", "team", "position", "rank"]).with_columns(
+        rk=pl.col("rank").rank("ordinal").over(["game_id", "team", "position"]))
+    return {(g, p): slot_of(pos, k) for g, p, pos, k in zip(r["game_id"], r["player_id"], r["position"], r["rk"])}
 
 
 def zone6(yl):
@@ -183,8 +195,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     part = D.load_participation(seasons)
     d = d.join(ftn, on=["game_id", "play_id"], how="left").join(part, on=["game_id", "play_id"], how="left")
     roles = pl.read_parquet(D.PROCESSED / "roles.parquet").filter(pl.col("game_id").is_in(d["game_id"].unique().to_list()))
-    rk = {(g, p): slot_of(pos, r) for g, p, pos, r in
-          zip(roles["game_id"], roles["player_id"], roles["position"], roles["rank"])}
+    rk = slot_ranks(roles)
     # players not on the pregame depth chart: last slot of their position
     pg = pl.read_parquet(D.PROCESSED / "player_games.parquet").select("player_id", "position").drop_nulls().unique("player_id")
     pos_of = dict(zip(pg["player_id"], pg["position"]))
@@ -232,34 +243,44 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     grp = D.personnel_group(pp["n_rb"].to_numpy(), pp["n_te"].to_numpy(), pp["n_wr"].to_numpy())
     is_db_p = np.where(pp["kind"].is_in(["np_pass"]).to_numpy(), 1,
                        np.where(pp["kind"].is_in(["np_run"]).to_numpy(), 0, _np(pp, "qb_dropback")))
-    Xp = np.column_stack([situ_of(pp), is_db_p])
-    cfg["personnel"] = logit(Xp, grp, SITU_NAMES + ["is_pass"], D.PERSONNEL_NAMES, C=2.0)
+    us_p = usage_situ(*(pp[c].to_numpy() for c in ("qtr", "clock", "sd", "down", "togo", "yl")))
+    Xp = np.column_stack([situ_of(pp), is_db_p, onehot(us_p, N_US)[:, 1:]])
+    cfg["personnel"] = logit(Xp, grp, SITU_NAMES + ["is_pass"] + [f"us_{k}" for k in range(1, N_US)],
+                             D.PERSONNEL_NAMES, C=2.0)
     cfg["personnel"]["counts"] = [list(x) for x in D.PERSONNEL]
     log("personnel", cfg["personnel"]["observed_share"])
 
-    # on-field slot weights per position and count (Plackett-Luce odds weights)
-    on_field = {}
+    # on-field slot weights per usage situation, position and count (Plackett-Luce odds weights);
+    # a situation's cell with fewer than MIN_ONFIELD plays uses the all-situation weights
     pp2 = pp.select("game_id", "posteam", "offense_players", "n_rb", "n_te", "n_wr")
     slot_lists = []
     for g, ids in zip(pp2["game_id"], pp2["offense_players"]):
         slot_lists.append([rk.get((g, p), -1) for p in (ids or "").split(";")])
+    us_pp = usage_situ(*(pp[c].to_numpy() for c in ("qtr", "clock", "sd", "down", "togo", "yl")))
+
+    def onfield_w(sl, rows, n):
+        freq = np.zeros(len(sl))
+        for r in rows:
+            for x in slot_lists[r]:
+                if x in sl:
+                    freq[sl.index(x)] += 1
+        p = np.clip(freq / max(len(rows), 1), 0.002, 0.998)
+        return np.round(_pl_calibrate(p, n), 5).tolist()
+
+    on_field = {}
     for pos, sl in POS_SLOTS.items():
-        ncol = {"RB": "n_rb", "TE": "n_te", "WR": "n_wr"}[pos]
-        nv = pp2[ncol].to_numpy()
+        nv = pp2[{"RB": "n_rb", "TE": "n_te", "WR": "n_wr"}[pos]].to_numpy()
         tab = {}
         for n in sorted(set(nv.tolist())):
             if n <= 0 or n >= len(sl):
                 continue
-            rows = np.where(nv == n)[0]
-            freq = np.zeros(len(sl))
-            for r in rows:
-                for s in slot_lists[r]:
-                    if s in sl:
-                        freq[sl.index(s)] += 1
-            p = np.clip(freq / max(len(rows), 1), 0.002, 0.998)
-            tab[str(n)] = np.round(_pl_calibrate(p, n), 5).tolist()
+            pooled = onfield_w(sl, np.where(nv == n)[0], n)
+            tab[str(n)] = [onfield_w(sl, np.where((nv == n) & (us_pp == k))[0], n)
+                           if ((nv == n) & (us_pp == k)).sum() >= MIN_ONFIELD else pooled for k in range(N_US)]
         on_field[pos] = tab
-    cfg["on_field"] = {"slots": {k: [SLOTS[i] for i in v] for k, v in POS_SLOTS.items()}, "odds_weights": on_field}
+    cfg["on_field"] = {"slots": {k: [SLOTS[i] for i in v] for k, v in POS_SLOTS.items()}, "odds_weights": on_field,
+                       "key": "position -> count on the field -> [usage situation] -> slot weights",
+                       "situations": USAGE_SITU_NAMES}
 
     # ---------------- dropbacks: pass type, defensive call, pressure, outcome -----------------
     db = d.filter((pl.col("qb_dropback") == 1) & pl.col("kind").is_in(["pass", "run"]) & pl.col("down").is_not_null()
@@ -312,19 +333,28 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     thr = thr.filter((pl.col("sack") == 0) & (pl.col("qb_scramble") == 0) & ~pl.Series(taway)
                      & pl.col("air_yards").is_not_null() & (pl.col("rec_slot") >= 2))
     tgt = {}
+    us_thr = usage_situ(*(thr[c].to_numpy() for c in ("qtr", "clock", "sd", "down", "togo", "yl")))
+    gids, ids, rs = thr["game_id"].to_list(), thr["offense_players"].to_list(), thr["rec_slot"].to_numpy()
+
+    def target_w(mask):
+        sets, ch = [], []
+        for r in np.where(mask)[0]:
+            ss = sorted({rk.get((gids[r], p), -1) for p in (ids[r] or "").split(";")} - {-1, 0, 1})
+            if rs[r] in ss:
+                sets.append(np.array(ss))
+                ch.append(rs[r])
+        return luce(sets, np.array(ch, int), len(SLOTS)), len(ch)
+
     for nm, cond in [("screen", thr["ptype"].to_numpy() == 2), ("other", thr["ptype"].to_numpy() != 2)]:
-        for zn, zc in [("redzone", thr["yl"].to_numpy() <= 20), ("open", thr["yl"].to_numpy() > 20)]:
-            rows = np.where(cond & zc)[0]
-            sets, ch = [], []
-            gids, ids, rs = thr["game_id"].to_list(), thr["offense_players"].to_list(), thr["rec_slot"].to_numpy()
-            for r in rows:
-                s = sorted({rk.get((gids[r], p), -1) for p in (ids[r] or "").split(";")} - {-1, 0, 1})
-                if rs[r] in s:
-                    sets.append(np.array(s))
-                    ch.append(rs[r])
-            w = luce(sets, np.array(ch, int), len(SLOTS))
-            tgt[f"{nm}_{zn}"] = {"weights": np.round(w, 5).tolist(), "n": len(ch)}
-    cfg["target"] = {"slots": SLOTS, **tgt}
+        wp, npool = target_w(cond)
+        ws, ns = [], []
+        for k in range(N_US):
+            w, n_ = target_w(cond & (us_thr == k)) if (cond & (us_thr == k)).sum() >= MIN_TARGET else (wp, 0)
+            ws.append(np.round(w if n_ >= MIN_TARGET else wp, 5).tolist())
+            ns.append(n_)
+        tgt[nm] = {"weights": ws, "n": ns, "n_pooled": npool}
+    cfg["target"] = {"slots": SLOTS, "key": "screen/other -> [usage situation] -> slot weights (Luce, among "
+                     "on-field receivers)", "situations": USAGE_SITU_NAMES, **tgt}
 
     # ---------------- air yards, throw result, YAC --------------------------------------------
     ay = _np(thr, "air_yards")
@@ -370,9 +400,10 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     carr = {}
     gids, ids = runs["game_id"].to_list(), runs["offense_players"].to_list()
     ylr = _np(runs, "yl")
-    for nm, tmask, allowed in [("rb_goal", (rtype == 0) & (ylr <= 5), POS_SLOTS["RB"]),
-                               ("rb_open", (rtype == 0) & (ylr > 5), POS_SLOTS["RB"]),
-                               ("wr_te", rtype == 3, POS_SLOTS["WR"] + POS_SLOTS["TE"])]:
+    us_r = usage_situ(*(runs[c].to_numpy() for c in ("qtr", "clock", "sd", "down", "togo", "yl")))
+    for nm, tmask, allowed in ([(f"rb_{k}", (rtype == 0) & (us_r == k), POS_SLOTS["RB"]) for k in range(N_US)]
+                               + [("rb", rtype == 0, POS_SLOTS["RB"]),
+                                  ("wr_te", rtype == 3, POS_SLOTS["WR"] + POS_SLOTS["TE"])]):
         sets, ch = [], []
         for r in np.where(tmask)[0]:
             s = sorted({rk.get((gids[r], p), -1) for p in (ids[r] or "").split(";")} & set(allowed))
@@ -380,6 +411,10 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
                 sets.append(np.array(s))
                 ch.append(rs_[r])
         carr[nm] = {"weights": np.round(luce(sets, np.array(ch, int), len(SLOTS)), 5).tolist(), "n": len(ch)}
+    for k in range(N_US):  # thin situations fall back to all RB runs
+        if carr[f"rb_{k}"]["n"] < MIN_TARGET:
+            carr[f"rb_{k}"]["weights"] = carr["rb"]["weights"]
+    carr["key"] = "rb_<usage situation 0-5> (see on_field.situations); wr_te pooled"
     cfg["carrier"] = carr
 
     # ---------------- sacks, scrambles, fumbles, returns --------------------------------------

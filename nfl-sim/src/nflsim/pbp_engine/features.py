@@ -112,3 +112,26 @@ def urgency(sd, qtr, clock, down) -> np.ndarray:
     cell = np.where(tb > 0, (tb - 1) * N_SB + sb, -1)
     U = (cell[:, None] == np.arange((N_TB - 1) * N_SB)[None, :]).astype(float)
     return np.column_stack([U, U * (np.asarray(down) == 1)[:, None]])
+
+
+# ---------------------------------------------------------------- depth-slot usage situations
+USAGE_SITU_NAMES = ["early downs", "3rd/4th down", "goal line / short yardage", "red zone", "two-minute drill",
+                    "blowout"]
+N_US = len(USAGE_SITU_NAMES)
+
+
+def usage_situ(qtr, clock, sd, down, togo, yl) -> np.ndarray:
+    """One situation per snap, first match wins: blowout (Q4/OT, margin 17+, or 2nd half 24+) > two-minute
+    drill (last 2:00 of Q2, or of Q4/OT down 1-16 or tied) > goal line / short yardage (ball at the 2 or
+    closer, or 3rd/4th & 1) > red zone (inside the 20) > 3rd/4th down > early downs."""
+    qtr, clock, sd, down, togo, yl = (np.asarray(x, float) for x in (qtr, clock, sd, down, togo, yl))
+    blow = ((qtr >= 4) & (np.abs(sd) >= 17)) | ((qtr >= 3) & (np.abs(sd) >= 24))
+    two = (clock <= 120) & ((qtr == 2) | ((qtr >= 4) & (sd <= 0) & (sd >= -16)))
+    gl = (yl <= 2) | ((down >= 3) & (togo <= 1))
+    out = np.zeros(len(qtr), int)
+    out[down >= 3] = 1
+    out[yl <= 20] = 3
+    out[gl] = 2
+    out[two] = 4
+    out[blow] = 5
+    return out
