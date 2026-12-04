@@ -945,7 +945,10 @@ class Game:
             Xr = np.column_stack([X[rp], urgency(self.sd(ir), self.qtr[ir], self.clock[ir], self.down[ir])])
             zp = Xr @ P.coef["call_pass"][0]
             if self.has_r:
-                zp = zp + P.tt.logit_add("call_pass", self.R[i[rp], p[rp].astype(int), 5][:, None], 2)[:, 1]
+                Fc = self.R[i[rp], p[rp].astype(int), 5][:, None]          # pass rate over expected
+                if P.tt.n_features("call_pass") > 1:                         # + [pass matchup, run matchup, home]
+                    Fc = np.column_stack([Fc, self.team_F(ir, "pass")])
+                zp = zp + P.tt.logit_add("call_pass", Fc, 2)[:, 1]
             pp = _sig(zp)
             isp = u[rp, 3] < pp
             call[rp] = isp.astype(int)
@@ -1165,7 +1168,12 @@ class Game:
         g, on = self.personnel(i, X, np.ones(n))
         u = self.u(i, 12)
         G = onehot(g, 7)
-        Ppt = _softmax(np.column_stack([X, G]) @ P.coef["pass_type"].T)
+        Zpt = np.column_stack([X, G]) @ P.coef["pass_type"].T
+        Fp = None
+        if self.has_r:
+            Fp = self.team_F(i, "pass")
+            Zpt = Zpt + P.tt.logit_add("pass_type", Fp, Zpt.shape[1])
+        Ppt = _softmax(Zpt)
         pt = _choose(Ppt, u[:, 0])
         self.trace_on and self.tr(i, "pass_type", Ppt, u[:, 0], np.array(PASS_TYPES)[pt])
         pb = _sig(np.column_stack([X, G]) @ P.coef["blitz"][0])
@@ -1180,7 +1188,6 @@ class Game:
         PT = onehot(pt, 4)
         zpr = np.column_stack([X, blitz, man, sh, PT]) @ P.coef["pressure"][0]
         if self.has_r:
-            Fp = self.team_F(i, "pass")
             zpr = zpr + P.tt.logit_add("pressure", Fp, 2)[:, 1]
         ppr = _sig(zpr)
         pres = (u[:, 4] < ppr).astype(float)

@@ -268,7 +268,7 @@ class TeamTerms:
     def __init__(self, c: dict | None):
         c = c or {}
         self.beta = {k: np.asarray(c[k]["beta"], float) for k in ("pressure", "dropback", "throw", "call_pass",
-                                                                   "fourth_down") if k in c}
+                                                                   "fourth_down", "pass_type") if k in c}
         self.gamma = {k: np.asarray(c[k]["gamma"], float) for k in ("air_yards", "yac", "run_yards", "runoff") if k in c}
         # stretch: coefficient on the table's own matchup (feature 0) for the log-scale of the normal score
         self.stretch = {k: float(c[k]["stretch"]) for k in ("air_yards", "yac", "run_yards") if k in c and "stretch" in c[k]}
@@ -278,6 +278,10 @@ class TeamTerms:
         if B is None:
             return np.zeros((len(F), n_classes))
         return F @ B.T
+
+    def n_features(self, name: str) -> int:
+        B = self.beta.get(name)
+        return 0 if B is None else B.shape[1]
 
     def shift(self, name: str, F: np.ndarray) -> np.ndarray:
         g = self.gamma.get(name)

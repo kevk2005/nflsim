@@ -103,11 +103,14 @@ def extract(d: pl.DataFrame, cfg: dict, rtab: pl.DataFrame, ttab: pl.DataFrame) 
     man = (mz == "MAN_COVERAGE").astype(int)
     has_sh = np.isin(cov, list(D.SINGLE_HIGH | D.TWO_HIGH))
     sh = np.isin(cov, list(D.SINGLE_HIGH)).astype(int)
+    pgrp = D.personnel_group(dbf["n_rb"].fill_null(1).to_numpy(), dbf["n_te"].fill_null(1).to_numpy(),
+                             dbf["n_wr"].fill_null(3).to_numpy())
+    F_db, ok_db = _rating_F(dbf, rtab)
+    out["pass_type"] = {"X": np.column_stack([Xs, onehot(pgrp, 7)]), "y": ptype, "F": F_db, "ok": ok_db}
     sk = dbf.filter(pl.col("sack") == 1)
     pr_ok = sk.height > 0 and sk["was_pressure"].is_not_null().mean() >= 0.5
     has_pr = dbf["was_pressure"].is_not_null().to_numpy() & has_mz & has_sh & pr_ok
     pres = dbf["was_pressure"].fill_null(False).to_numpy().astype(int)
-    F_db, ok_db = _rating_F(dbf, rtab)
     Xpr = np.column_stack([Xs, blitz, man, sh, onehot(ptype, 4)])
     out["pressure"] = {"X": Xpr, "y": pres, "F": F_db, "ok": has_pr & ok_db}
     sack = _np(dbf, "sack") == 1
@@ -183,7 +186,7 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
                            "-1 away, 0 neutral. Fitted on 2019-2024 plays (seasons with the needed data) with the Stage 1 "
                            "model held fixed as an offset."}
     used = {}
-    for nm in ("pressure", "dropback", "throw"):
+    for nm in ("pass_type", "pressure", "dropback", "throw"):
         a = data[nm]
         terms[nm] = TT.fit_logit_offset(a["X"], cfg[nm]["coef"], a["y"], a["F"])
         used[nm] = sorted(set(a["season"].tolist()))
@@ -203,7 +206,10 @@ def fit_terms(cfg: dict, data: dict | None = None, seasons=TERM_SEASONS, log=pri
                                      names=TT.FEATS_RUN if nm == "run_yards" else None, start=g0["gamma"] + [0.0])
         used[nm] = sorted(set(a["season"].tolist()))
     a = data["call_pass"]
-    terms["call_pass"] = TT.fit_logit_offset(a["X"], cfg["call_pass"]["coef"], a["y"], a["proe"][:, None], names=["proe"])
+    # play call: the team's pass-rate tendency plus the game's matchups (teams lean toward the play type the
+    # matchup favors), fitted jointly; game script is in the Stage 1 offset (score, clock, situation)
+    terms["call_pass"] = TT.fit_logit_offset(a["X"], cfg["call_pass"]["coef"], a["y"],
+                                             np.column_stack([a["proe"], a["F"]]), names=["proe"] + TT.FEATS)
     a = data["fourth_down"]
     terms["fourth_down"] = TT.fit_logit_offset(a["X"], cfg["fourth_down"]["coef"], a["y"], a["F"], names=["fourth"])
     a = data["runoff"]

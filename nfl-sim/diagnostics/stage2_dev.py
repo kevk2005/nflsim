@@ -89,12 +89,19 @@ def main(argv=None):
             "pass_yds": (real["pass_yds"], sim["pass_yds"]), "rush_yds": (real["rush_yds"], sim["rush_yds"]),
             "dropbacks": (real["dropbacks"], sim["dropbacks"]), "plays": (real["plays"], sim["plays"])}
     res = {"tag": a.tag, "config": a.config, "per": per, "games": G, "secs": round(time.time() - t0)}
-    print(f"{'team-game stat':18s} {'pass: real':>10s} {'sim':>8s} {'run: real':>10s} {'sim':>8s} {'home: real':>10s} {'sim':>8s}")
+    XtXi = np.linalg.inv(X.T @ X)
+
+    def se_real(y):
+        y = np.asarray(y, float).ravel()
+        b = np.linalg.lstsq(X, y, rcond=None)[0]
+        return np.sqrt(np.diag(XtXi) * np.var(y - X @ b))[1:]
+
+    print(f"{'team-game stat':18s} {'pass: real (se)':>17s} {'sim':>8s} {'run: real (se)':>17s} {'sim':>8s} {'home: real':>10s} {'sim':>8s}")
     tr = {}
     for nm, (ra, sa) in rows.items():
-        ca, cb = coef(ra), coef(sa)
-        tr[nm] = {"real": ca.round(4).tolist(), "sim": cb.round(4).tolist()}
-        print(f"{nm:18s} {ca[0]:10.3f} {cb[0]:8.3f} {ca[1]:10.3f} {cb[1]:8.3f} {ca[2]:10.3f} {cb[2]:8.3f}")
+        ca, cb, se = coef(ra), coef(sa), se_real(ra)
+        tr[nm] = {"real": ca.round(4).tolist(), "real_se": se.round(4).tolist(), "sim": cb.round(4).tolist()}
+        print(f"{nm:18s} {ca[0]:9.3f} ({se[0]:5.3f}) {cb[0]:8.3f} {ca[1]:9.3f} ({se[1]:5.3f}) {cb[1]:8.3f} {ca[2]:10.3f} {cb[2]:8.3f}")
     res["transmission"] = tr
     # levels
     lv = {"points_per_team": (rpts.mean(), pts.mean()), "dropbacks": (real["dropbacks"].mean(), sim["dropbacks"].mean()),
@@ -122,6 +129,16 @@ def main(argv=None):
                      "home_margin_real": round(float(ym[g["neutral"].to_numpy() == 0].mean()), 3),
                      "home_margin_sim": round(float(sm[g["neutral"].to_numpy() == 0].mean()), 3)}
     print("margin:", res["margin"])
+    # game margin on rating differences (home minus away) + home: real vs sim mean margin
+    Xm = np.column_stack([np.ones(G), rp[:, 0] - rp[:, 1], rr[:, 0] - rr[:, 1], hm[:, 0]])
+    bm_r = np.linalg.lstsq(Xm, ym, rcond=None)[0]
+    bm_s = np.linalg.lstsq(Xm, sm, rcond=None)[0]
+    se_m = np.sqrt(np.diag(np.linalg.inv(Xm.T @ Xm)) * np.var(ym - Xm @ bm_r))
+    lin_s = Xm[:, 1:3] @ bm_s[1:3]
+    res["margin_on_ratings"] = {"real": bm_r.round(3).tolist(), "real_se": se_m.round(3).tolist(), "sim": bm_s.round(3).tolist(),
+                                "slope_real_on_sim_rating_part": round(float(np.polyfit(lin_s, ym - bm_r[3] * hm[:, 0], 1)[0]), 3),
+                                "resid_sd_sim_beyond_ratings": round(float(np.sqrt(max(np.var(sm - Xm @ bm_s) - noise, 0))), 3)}
+    print("margin on [const, pass diff, run diff, home]:", res["margin_on_ratings"])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT, "a") as f:
         f.write(json.dumps(res) + "\n")

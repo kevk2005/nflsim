@@ -658,6 +658,12 @@ fit_window = [2019, 2024]
 note = "pass / run matchup = offense + defense rating (EPA/play); pass models see [pass matchup, run matchup, home], run yards [run matchup, pass matchup, home]; home = +1 offense at home, -1 away, 0 neutral. Fitted on 2019-2024 plays (seasons with the needed data) with the Stage 1 model held fixed as an offset."
 fit_date = "2026-12-03"
 
+[team_terms.pass_type]
+features = ["pass_matchup", "run_matchup", "home"]
+beta = [[0.0, 0.0, 0.0], [-1.27833, 1.12318, -0.00064], [-1.0369, -0.5853, -0.05309], [-2.7031, 4.80263, -0.01789]]
+se = [[0.0, 0.0, 0.0], [0.18258, 0.38795, 0.01234], [0.21865, 0.46541, 0.01468], [0.48201, 1.03175, 0.03241]]
+n = 61019
+
 [team_terms.pressure]
 features = ["pass_matchup", "run_matchup", "home"]
 beta = [[0.0, 0.0, 0.0], [-0.3977, -0.19747, -0.02347]]
@@ -713,9 +719,9 @@ max_abs_moment_z = 0.005
 n = 39492
 
 [team_terms.call_pass]
-features = ["proe"]
-beta = [[0.0], [0.98945]]
-se = [[0.0], [0.02523]]
+features = ["proe", "pass_matchup", "run_matchup", "home"]
+beta = [[0.0, 0.0, 0.0, 0.0], [0.84109, 0.98061, -1.37709, 0.03846]]
+se = [[0.0, 0.0, 0.0, 0.0], [0.02815, 0.08436, 0.17005, 0.00518]]
 n = 207207
 
 [team_terms.fourth_down]
@@ -733,6 +739,7 @@ n = 114015
 note = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
 
 [team_terms.seasons_used]
+pass_type = [2022, 2023, 2024]
 pressure = [2023, 2024]
 dropback = [2023, 2024]
 throw = [2022, 2023, 2024]
