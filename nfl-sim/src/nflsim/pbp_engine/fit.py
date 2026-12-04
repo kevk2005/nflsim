@@ -234,6 +234,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     seasons = sorted(d["season"].unique().to_list())
     log(f"plays {d.height} seasons {seasons}")
     roles = pl.read_parquet(D.PROCESSED / "roles.parquet").filter(pl.col("game_id").is_in(d["game_id"].unique().to_list()))
+    rk = slot_ranks(roles)   # depth-slot ranks for the on-field fit (lost in the cache rework, 0537d60)
     meta = {"fit_date": dt.date.today().isoformat(), "as_of": as_of.isoformat(), "seasons": seasons,
             "n_plays": int(d.height), "n_games": int(d["game_id"].n_unique())}
     cfg: dict = {"meta": meta}
@@ -645,6 +646,10 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     cfg["endgame"] = _fit_endgame(d)
     cfg["end_of_half"] = _fit_end_half(d)
     cfg["qb_exit"] = fit_qb_exits(d, roles)
+    # ---------------- Stage 2: team ratings settings (tuned on 2019-2024 only) --------------
+    from . import team_ratings as TR
+    cfg["team_ratings"] = TR.config_section(TR.tune_all(as_of, log=lambda *a: None), as_of)
+    log("team ratings", cfg["team_ratings"]["pass"], cfg["team_ratings"]["run"])
     return cfg
 
 

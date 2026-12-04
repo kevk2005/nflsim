@@ -21,3 +21,10 @@ each value, so a change to the data or that code recomputes it. Results are iden
 
 Timing: every fit and validate run logs its steps to `data/cache/pbp_engine/timing_log.csv`;
 `python -m nflsim.pbp_engine.cache [n]` prints the last n runs with the idle time between them.
+
+Stage 2 team ratings (`src/nflsim/pbp_engine/team_ratings.py`):
+
+    python -m nflsim.pbp_engine.team_ratings --as-of <date>    # tune (cached) + write data/processed/pbp_team_ratings.parquet
+    python -m pytest -q tests/test_pbp_team_ratings.py         # walk-forward tests
+
+The fitter also writes the tuned settings to `[team_ratings]` in `config/pbp_engine.toml` (tuned on 2019-2024 only).

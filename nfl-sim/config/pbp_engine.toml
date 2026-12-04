@@ -579,3 +579,31 @@ turnovers = ["1 turnover", "2+ turnovers"]
 exits = [1, 5, 14, 21]
 snaps = [2813, 1419, 1995, 1420]
 note = "per offensive snap; 2nd half only"
+
+[team_ratings]
+fit_date = "2026-12-03"
+data_before = "2026-12-03"
+tune_seasons = [2019, 2024]
+unit = "EPA per play vs league average, opponent-adjusted"
+league_window_days = 380
+regular_qb_window = 8
+passes = 3
+
+[team_ratings.pass]
+K_off = 150.0
+K_def = 450.0
+halflife = 14.0
+season_carry = 0.45
+garbage_w = 1.0
+backup_w = 0.75
+skill = 0.08791
+n_games = 2675
+
+[team_ratings.run]
+K_off = 200.0
+K_def = 450.0
+halflife = 14.0
+season_carry = 0.3
+garbage_w = 1.0
+skill = 0.04385
+n_games = 3350
