@@ -948,6 +948,10 @@ class Game:
             sub[ch == 2] = 3
             call[f4] = sub
             np.add.at(self.diag["fourth_by_yl"], (np.minimum(yl[f4] // 10, 9), ch), 1)
+            # late-game 4th downs in FG range (Q4, last 2:00, ball inside the opp 40): down 1-3 / tied x go/punt/kick
+            sd4 = sd[f4]
+            lt = (q[f4] == 4) & (c[f4] <= 120) & (yl[f4] <= 40) & (sd4 >= -3) & (sd4 <= 0)
+            np.add.at(self.diag.setdefault("fourth_late", np.zeros((2, 3))), ((sd4[lt] == 0).astype(int), ch[lt]), 1)
             self.tadd(i[f4], p[f4], "fourth_decisions")
             self.tadd(i[f4][ch == 0], p[f4][ch == 0], "fourth_go")
         rp = call < 0
