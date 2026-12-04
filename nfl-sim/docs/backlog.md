@@ -42,3 +42,14 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
    - Check the kneel continuation rule when the defense still has timeouts.
 10. **`designed_runs` team stat is never filled in** (always 0). Nothing reads it yet; fill it in or remove it.
 11. **Defensive timeout after a run with 1:57 left** (close-game trace): about 24 s ran before the timeout. The pre-timeout runoff is fitted, but for a defense that wants the ball back it looks long. Check the real pre-timeout runoff for defenses that need the clock.
+
+## Data quality (requested 2026-12-03; needed before Stage 3)
+
+- **Depth-chart source differs by season.**
+  - 2023-24 slots come from the published pregame depth charts. 2025+ slots come from the snap-based chart (players.py switches source at 2025).
+  - Effect: slot definitions shift between seasons. Example: RB1's real on-field share is 54% in 2023-24 and 62% in 2025. Part of the measured 2025 usage "drift" in the overfitting check is this switch, not league change.
+  - Fix: build one slot definition for every season (e.g. the snap-based chart for 2023-24 too, or a published-chart rank kept consistent for 2025+). Then refit usage and on-field weights, and redo overfitting fix 3 (blowout, two-minute and red-zone on-field cells).
+- **FTN charting definitions that may have shifted in 2025.**
+  - Screen share of dropbacks is 18% lower in real 2025 than in 2023-24 (FTN `is_screen_pass`), with no matching change in other pass data. This looks like a charting change.
+  - Audit every FTN field the fitter uses for a season-to-season break: `is_screen_pass`, `is_play_action`, `is_rpo`, `is_throw_away`, `is_qb_sneak`, `n_blitzers`, `n_pass_rushers`.
+  - Compare each season's rate, and its relation to non-FTN fields (e.g. screens vs air yards <= 0 and YAC share), to flag the fields whose definitions moved. Then decide per field: restrict to consistent seasons, or recalibrate.

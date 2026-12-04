@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from . import cache
 from . import data as D
 from .engine import TOGO_BINS, TS, Params, simulate
 
@@ -329,9 +330,13 @@ WHY = {
 }
 
 
-def compare(T, S) -> tuple[list[str], list[str]]:
+def compare(T, S, words=None) -> tuple[list[str], list[str]]:
     lines, misses = [], []
     for sec, items in CHECKS:
+        if words:
+            items = [it for it in items if any(w in it[1].lower() or w in it[0].lower() for w in words)]
+            if not items:
+                continue
         lines.append(f"\n### {sec}\n\n| Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |\n"
                      f"|---|---:|---:|---:|---:|:--:|")
         for key, lab, tol in items:
@@ -372,49 +377,97 @@ def pass_rate_table(T, S) -> list[str]:
     return rows
 
 
+SECTIONS = ("core", "situational", "endgame", "exits", "usage")
+QUICK_OUT = cache.DIR / "quick_checks.md"
+
+
+def _real_key(as_of: dt.date, *mods) -> str:
+    raw = [f for sub in ("pbp", "ftn", "participation") for f in (D.RAW / sub).glob("*.parquet")]
+    raw += [D.PROCESSED / "roles.parquet", D.PROCESSED / "player_games.parquet"]
+    return cache.value_key(str(as_of), cache.files_key(raw), cache.src_key(D, *mods))
+
+
+def cached_real_targets(as_of: dt.date) -> dict:
+    import sys
+    return cache.get_or_make("real_targets", _real_key(as_of, sys.modules[__name__]), lambda: real_targets(as_of))
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--sims", type=int, default=20000)
+    ap = argparse.ArgumentParser(description="Stage 1 checks. Full run (default): 20,000 sims, every check, writes "
+                                 "diagnostics/pbp_stage1.md. While iterating use --quick and --only/--match.")
+    ap.add_argument("--sims", type=int, default=None, help="default 20000 (3000 with --quick)")
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--as-of", default=dt.date.today().isoformat())
-    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--quick", action="store_true", help="3,000 sims; report to data/cache/pbp_engine/quick_checks.md")
+    ap.add_argument("--only", default=",".join(SECTIONS), help=f"comma list of sections: {','.join(SECTIONS)}")
+    ap.add_argument("--match", default="", help="core table: keep only checks whose name contains one of these "
+                    "comma-separated words (case-insensitive)")
     a = ap.parse_args(argv)
+    sims = a.sims or (3000 if a.quick else 20000)
+    only = {x.strip() for x in a.only.split(",") if x.strip()}
+    bad = only - set(SECTIONS)
+    if bad:
+        ap.error(f"unknown section(s): {bad}")
+    full = not a.quick and only == set(SECTIONS) and not a.match and sims >= 20000
+    out = Path(a.out) if a.out else (OUT if full else QUICK_OUT)
+    as_of = dt.date.fromisoformat(a.as_of)
+    info = {"sims": sims, "only": "+".join(sorted(only)), "match": a.match or "-"}
     P = Params()
-    t0 = time.time()
-    r = simulate(a.sims, seed=a.seed, params=P, record_snaps=True, record_usage=True)
-    secs = time.time() - t0
+    with cache.step("simulate", **info):
+        t0 = time.time()
+        r = simulate(sims, seed=a.seed, params=P, record_snaps=True, record_usage="usage" in only)
+        secs = time.time() - t0
     S = sim_values(r)
-    T = real_targets(dt.date.fromisoformat(a.as_of))
-    lines, misses = compare(T, S)
-    from .situational import report as situational_report
-    sit_lines, sit_flags, sit_summary = situational_report(D.load_pbp(dt.date.fromisoformat(a.as_of), 3), r)
-    S.update({f"situational_worst_{k}": v for k, v in sit_summary.items()})
-    misses += [f"Situational: {f}" for f in sit_flags]
-    from .situational import endgame_report
-    eg_lines, eg_flags = endgame_report(D.load_pbp(dt.date.fromisoformat(a.as_of), 3), r)
-    sit_lines += eg_lines
-    misses += [f"End of half: {f}" for f in eg_flags]
-    from .exits import exits_report
-    ex_lines, ex_flags = exits_report(P.c["qb_exit"], r)
-    sit_lines += ex_lines
-    misses += [f"QB exits: {f}" for f in ex_flags]
-    from .usage import real_usage, report as usage_report, sim_usage
-    us_lines, us_flags = usage_report(real_usage(dt.date.fromisoformat(a.as_of)), sim_usage(r.usage))
-    sit_lines += us_lines
-    misses += [f"Depth slots: {f}" for f in us_flags]
+    T: dict = {"_games": "?"}
+    lines, misses, sit_lines = [], [], []
+    with cache.step("checks", **info):
+        if "core" in only:
+            T = cached_real_targets(as_of)
+            words = [w.strip().lower() for w in a.match.split(",") if w.strip()]
+            lines, misses = compare(T, S, words)
+            if not words:
+                lines += pass_rate_table(T, S)
+        if "situational" in only:
+            from .situational import report as situational_report
+            sit_l, sit_flags, sit_summary = situational_report(D.load_pbp(as_of, 3), r)
+            sit_lines += sit_l
+            S.update({f"situational_worst_{k}": v for k, v in sit_summary.items()})
+            misses += [f"Situational: {f}" for f in sit_flags]
+        if "endgame" in only:
+            from .situational import endgame_report
+            eg_lines, eg_flags = endgame_report(D.load_pbp(as_of, 3), r)
+            sit_lines += eg_lines
+            misses += [f"End of half: {f}" for f in eg_flags]
+        if "exits" in only:
+            from .exits import exits_report
+            ex_lines, ex_flags = exits_report(P.c["qb_exit"], r)
+            sit_lines += ex_lines
+            misses += [f"QB exits: {f}" for f in ex_flags]
+        if "usage" in only:
+            from . import usage as U
+            ru = cache.get_or_make("real_usage", _real_key(as_of, U), lambda: U.real_usage(as_of))
+            us_lines, us_flags = U.report(ru, U.sim_usage(r.usage))
+            sit_lines += us_lines
+            misses += [f"Depth slots: {f}" for f in us_flags]
+    scope = "" if full else (f" **Quick run** (sections: {', '.join(sorted(only))}"
+                             + (f"; core checks matching: {a.match}" if a.match else "") + "). Not for reports or commits.")
     body = [f"# Play-by-play engine, Stage 1 checks\n",
-            f"{a.sims:,} simulated games of two league-average teams (seed {a.seed}) vs {T['_games']} real regular-season games "
-            f"(2023-2025). Config fit {P.meta['fit_date']} on seasons {P.meta['seasons']}.\n",
-            f"Run time: {secs:.1f} s for {a.sims:,} games ({secs / a.sims * 1e4:.1f} s per 10,000).\n",
+            f"{sims:,} simulated games of two league-average teams (seed {a.seed}) vs {T['_games']} real regular-season games "
+            f"(2023-2025). Config fit {P.meta['fit_date']} on seasons {P.meta['seasons']}.{scope}\n",
+            f"Run time: {secs:.1f} s for {sims:,} games ({secs / sims * 1e4:.1f} s per 10,000).\n",
             "*Real game-level spread includes real team-strength differences; Stage 1 teams are identical, so smaller SDs are expected.\n"]
-    body += lines + pass_rate_table(T, S) + sit_lines
-    body += ["\n### Not in the real-data table", f"- Onside recovery rate (sim): {S['onside_recovery']:.1%}",
-             f"- Starting-QB exits per team-game (sim): {S['qb_exits_per_team']:.3f}"]
+    body += lines + sit_lines
+    if full:
+        body += ["\n### Not in the real-data table", f"- Onside recovery rate (sim): {S['onside_recovery']:.1%}",
+                 f"- Starting-QB exits per team-game (sim): {S['qb_exits_per_team']:.3f}"]
     body += ["\n### Checks outside tolerance\n"] + ([f"- {m}" for m in misses] or ["- none"])
-    Path(a.out).write_text("\n".join(body) + "\n", encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(body) + "\n", encoding="utf-8")
     print("\n".join(body))
-    json.dump({k: (float(v) if np.ndim(v) == 0 else None) for k, v in S.items()},
-              open(Path(a.out).with_suffix(".json"), "w"), indent=1)
+    if full or a.out:
+        json.dump({k: (float(v) if np.ndim(v) == 0 else None) for k, v in S.items()},
+                  open(out.with_suffix(".json"), "w"), indent=1)
 
 
 if __name__ == "__main__":

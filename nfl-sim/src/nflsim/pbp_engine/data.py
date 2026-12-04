@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +77,14 @@ def load_pbp(as_of: dt.date, n_seasons: int = 3, include_current: bool = False,
         cur = as_of.year if as_of.month >= 3 else as_of.year - 1
         # A season counts as completed once its regular season is over (Jan of next year).
         seasons = list(range(cur - n_seasons, cur)) + ([cur] if include_current else [])
+    seasons = list(seasons)
+    from . import cache
+    key = cache.value_key(str(as_of), seasons, cache.files_key([RAW / "pbp" / f"{s}.parquet" for s in seasons]),
+                          cache.src_key(sys.modules[__name__]))
+    return cache.get_or_make("pbp_labeled", key, lambda: _read_label(as_of, seasons), kind="parquet")
+
+
+def _read_label(as_of: dt.date, seasons: list[int]) -> pl.DataFrame:
     frames = []
     for s in seasons:
         f = RAW / "pbp" / f"{s}.parquet"
@@ -151,6 +160,13 @@ def scrimmage(d: pl.DataFrame) -> pl.DataFrame:
 
 
 def load_ftn(seasons) -> pl.DataFrame:
+    from . import cache
+    seasons = list(seasons)
+    key = cache.value_key(seasons, cache.files_key([RAW / "ftn" / f"{s}.parquet" for s in seasons]), cache.src_key(sys.modules[__name__]))
+    return cache.get_or_make("ftn", key, lambda: _ftn(seasons), kind="parquet")
+
+
+def _ftn(seasons) -> pl.DataFrame:
     fr = [pl.read_parquet(RAW / "ftn" / f"{s}.parquet") for s in seasons if (RAW / "ftn" / f"{s}.parquet").exists()]
     if not fr:
         return pl.DataFrame()
@@ -164,6 +180,14 @@ def load_ftn(seasons) -> pl.DataFrame:
 
 
 def load_participation(seasons) -> pl.DataFrame:
+    from . import cache
+    seasons = list(seasons)
+    key = cache.value_key(seasons, cache.files_key([RAW / "participation" / f"{s}.parquet" for s in seasons]),
+                          cache.src_key(sys.modules[__name__]))
+    return cache.get_or_make("participation", key, lambda: _participation(seasons), kind="parquet")
+
+
+def _participation(seasons) -> pl.DataFrame:
     fr = [pl.read_parquet(RAW / "participation" / f"{s}.parquet") for s in seasons
           if (RAW / "participation" / f"{s}.parquet").exists()]
     if not fr:

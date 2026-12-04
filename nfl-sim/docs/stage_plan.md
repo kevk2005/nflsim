@@ -23,6 +23,11 @@ Besides the design doc's market and backtest checks:
 
 ## Stage 3 additions (player ratings)
 
+0. **First task, before any usage ratings: rebuild depth-chart slots from snap counts for every season.**
+   2023-24 slots currently come from published pregame depth charts, while 2025+ come from the snap-based
+   chart. Use snap-based slots for all seasons, then refit usage, on-field and carrier weights. The overfitting
+   check's held fix 3 (blowout, two-minute and red-zone on-field cells) gets redone here. See `docs/backlog.md`,
+   "Data quality".
 1. **Non-QB in-game injuries**, built on the fix-3 exit structure in `pbp_engine/exits.py`:
    - exposure snaps
    - involvement types per position: RB carries and catches, WR/TE catches and hits after the catch
@@ -36,3 +41,9 @@ Besides the design doc's market and backtest checks:
    - gadget QB2 packages (real QB2s get 3.5% of goal-line carries)
    - games where the depth chart's QB2 starts
    - fullback use
+
+## Required before Stage 4
+
+- **FTN charting audit.** Check every FTN field the fitter uses (screen, play action, RPO, throwaway, QB sneak,
+  blitzers, pass rushers) for season-to-season definition breaks, e.g. the 18% drop in screen share in 2025.
+  Restrict or recalibrate any field whose definition moved. See `docs/backlog.md`, "Data quality".
