@@ -99,6 +99,10 @@ def _choose(P, u):
     return np.minimum((c < u[:, None] * c[:, -1:]).sum(axis=1), P.shape[1] - 1)
 
 
+RCOLS = ["off_pass", "def_pass", "off_run", "def_run", "home", "proe", "fourth", "pace"]
+N_RCOLS = len(RCOLS)
+
+
 class Params:
     def __init__(self, path: Path | str = CONFIG):
         with open(path, "rb") as f:
@@ -186,9 +190,13 @@ class Game:
     def __init__(self, P: Params, n: int, seed: int = 0, seeds: np.ndarray | None = None, playoff: bool = False,
                  log_sample: int = 20, trace: bool = False, ratings=None):
         self.P = P
-        # Stage 2 team strength: ratings[team] = (off_pass, def_pass, off_run, def_run, home) with home 1 for
-        # the home team at a non-neutral site. None (or all zero) = league-average teams, exactly Stage 1.
-        self.R = None if ratings is None else np.asarray(ratings, float).reshape(2, 5)
+        # Stage 2 team strength: ratings[team] = (off_pass, def_pass, off_run, def_run, home, proe, fourth, pace)
+        # with home 1 for the home team at a non-neutral site; a (2, 5) array means no tendencies.
+        # None (or all zero) = league-average teams, exactly Stage 1.
+        if ratings is not None:
+            ratings = np.asarray(ratings, float)
+            ratings = np.hstack([ratings, np.zeros((2, N_RCOLS - ratings.shape[1]))]) if ratings.shape[1] < N_RCOLS else ratings
+        self.R = None if ratings is None else ratings.reshape(2, N_RCOLS)
         self.has_r = self.R is not None and bool(np.any(self.R != 0))
         self.n = n
         self.seeds = sim_seeds(seed, n) if seeds is None else np.asarray(seeds, np.uint64)
@@ -749,8 +757,10 @@ class Game:
         k = i[j]
         if len(k):
             tband, sband = tempo(self.qtr[k], self.clock[k], self.sd(k))
+            u_ro = (tilt(u[j, 2], P.tt.shift("runoff", self.R[self.pos[k].astype(int), 7][:, None]))
+                    if self.has_r else u[j, 2])
             ro = np.where(self.oob_restart[k], P.q["runoff_oob"].draw(u[j, 2], tband, sband, integer=False),
-                          P.q["runoff"].draw(u[j, 2], tband, sband, self.prev_grp[k], integer=False))
+                          P.q["runoff"].draw(u_ro, tband, sband, self.prev_grp[k], integer=False))
             eh = self.end_half_state(k) & ~self.oob_restart[k]
             if eh.any():
                 ro_eh = self.clock[k] * P.q["runoff_end_half"].draw(u[j, 2], end_half_bucket(self.clock[k]),
@@ -902,7 +912,10 @@ class Game:
         if f4.any():
             dist = yl[f4] + RULES["fg_snap_yards"]
             X4 = np.column_stack([X[f4], np.clip(dist - 50, 0, None) / 10, dist >= 60])
-            P4 = _softmax(X4 @ P.coef["fourth_down"].T)
+            Z4 = X4 @ P.coef["fourth_down"].T
+            if self.has_r:
+                Z4 = Z4 + P.tt.logit_add("fourth_down", self.R[p[f4].astype(int), 6][:, None], Z4.shape[1])
+            P4 = _softmax(Z4)
             ch = _choose(P4, u[f4, 1])
             ch = np.where((ch == 2) & (yl[f4] > RULES["fg_max_yl"]), 1, ch)
             self.trace_on and self.tr(i[f4], "fourth_down", P4, u[f4, 1], np.array(FOURTH)[ch])
@@ -923,7 +936,10 @@ class Game:
         if rp.any():
             ir = i[rp]
             Xr = np.column_stack([X[rp], urgency(self.sd(ir), self.qtr[ir], self.clock[ir], self.down[ir])])
-            pp = _sig(Xr @ P.coef["call_pass"][0])
+            zp = Xr @ P.coef["call_pass"][0]
+            if self.has_r:
+                zp = zp + P.tt.logit_add("call_pass", self.R[p[rp].astype(int), 5][:, None], 2)[:, 1]
+            pp = _sig(zp)
             isp = u[rp, 3] < pp
             call[rp] = isp.astype(int)
             self.trace_on and self.tr(i[rp], "call_pass", np.column_stack([1 - pp, pp]), u[rp, 3], np.where(isp, "PASS", "RUN"))
@@ -1854,8 +1870,9 @@ def _spot(yl) -> str:
 def simulate(n: int = 10000, seed: int = 0, params: Params | None = None, seeds=None, playoff=False,
              log_sample: int = 20, trace: bool = False, record_snaps: bool = False,
              record_usage: bool = False, ratings=None) -> SimResult:
-    """``ratings``: optional (2, 5) array, one row per team (home = 0, away = 1):
-    off_pass, def_pass, off_run, def_run (EPA per play vs average) and home (1 = home team, non-neutral)."""
+    """``ratings``: optional (2, 5) or (2, 8) array, one row per team (home = 0, away = 1), columns RCOLS:
+    off_pass, def_pass, off_run, def_run (EPA per play vs average), home (1 = home team, non-neutral), and
+    the tendencies proe, fourth (log-odds) and pace (runoff normal score)."""
     P = params or Params()
     g = Game(P, n if seeds is None else len(seeds), seed=seed, seeds=seeds, playoff=playoff,
              log_sample=log_sample, trace=trace, ratings=ratings)

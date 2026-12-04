@@ -56,7 +56,7 @@ def _base_logits(X: np.ndarray, coef: np.ndarray) -> np.ndarray:
     return X @ coef.T
 
 
-def fit_logit_offset(X: np.ndarray, coef, y: np.ndarray, F: np.ndarray, l2: float = 1e-3) -> dict:
+def fit_logit_offset(X: np.ndarray, coef, y: np.ndarray, F: np.ndarray, l2: float = 1e-3, names=None) -> dict:
     """beta[k, f] added to class k (k >= 1; class 0 is the reference) on top of the fixed base logits."""
     keep = np.isfinite(X).all(1) & np.isfinite(F).all(1)
     Z0 = _base_logits(X[keep], coef)
@@ -80,7 +80,7 @@ def fit_logit_offset(X: np.ndarray, coef, y: np.ndarray, F: np.ndarray, l2: floa
     B = np.vstack([np.zeros(m), r.x.reshape(K - 1, m)])
     # standard errors from the observed information (diagonal blocks are enough for reporting)
     se = _se_logit(Z0, F, B)
-    return {"features": FEATS, "beta": np.round(B, 5).tolist(), "se": np.round(se, 5).tolist(), "n": int(len(y))}
+    return {"features": names or FEATS, "beta": np.round(B, 5).tolist(), "se": np.round(se, 5).tolist(), "n": int(len(y))}
 
 
 def _se_logit(Z0, F, B):
@@ -136,7 +136,7 @@ def table_pit(spec: dict, keys: np.ndarray, y: np.ndarray, censored: np.ndarray 
     return np.clip(u, 1e-6, 1 - 1e-6)
 
 
-def fit_tilt(spec: dict, keys: np.ndarray, y: np.ndarray, F: np.ndarray, censored=None, seed: int = 7) -> dict:
+def fit_tilt(spec: dict, keys: np.ndarray, y: np.ndarray, F: np.ndarray, censored=None, seed: int = 7, names=None) -> dict:
     """gamma: least-squares slope of the normal score of each play's in-cell position on F (with an
     intercept, reported but not used: the table itself is the Stage 1 fit)."""
     keep = np.isfinite(F).all(1) & np.isfinite(y)
@@ -148,7 +148,7 @@ def fit_tilt(spec: dict, keys: np.ndarray, y: np.ndarray, F: np.ndarray, censore
     resid = z - A @ coef
     s2 = resid.var()
     cov = s2 * np.linalg.inv(A.T @ A)
-    return {"features": FEATS, "gamma": np.round(coef[1:], 5).tolist(), "se": np.round(np.sqrt(np.diag(cov))[1:], 5).tolist(),
+    return {"features": names or FEATS, "gamma": np.round(coef[1:], 5).tolist(), "se": np.round(np.sqrt(np.diag(cov))[1:], 5).tolist(),
             "intercept_info": round(float(coef[0]), 4), "n": int(keep.sum())}
 
 
@@ -168,8 +168,9 @@ class TeamTerms:
 
     def __init__(self, c: dict | None):
         c = c or {}
-        self.beta = {k: np.asarray(c[k]["beta"], float) for k in ("pressure", "dropback", "throw") if k in c}
-        self.gamma = {k: np.asarray(c[k]["gamma"], float) for k in ("air_yards", "yac", "run_yards") if k in c}
+        self.beta = {k: np.asarray(c[k]["beta"], float) for k in ("pressure", "dropback", "throw", "call_pass",
+                                                                   "fourth_down") if k in c}
+        self.gamma = {k: np.asarray(c[k]["gamma"], float) for k in ("air_yards", "yac", "run_yards", "runoff") if k in c}
 
     def logit_add(self, name: str, F: np.ndarray, n_classes: int) -> np.ndarray:
         B = self.beta.get(name)

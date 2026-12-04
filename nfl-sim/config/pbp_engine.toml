@@ -608,6 +608,36 @@ garbage_w = 1.0
 skill = 0.04385
 n_games = 3350
 
+[team_tendencies]
+fit_date = "2026-12-03"
+tune_seasons = [2019, 2024]
+first_season = 2018
+note = "proe / fourth: log-odds vs the Stage 1 model; pace: normal score in the runoff table cell. coach_carry: weight kept by games under a different head coach."
+
+[team_tendencies.proe]
+K = 15.0
+halflife = 3.0
+season_carry = 0.4
+coach_carry = 0.15
+skill = 0.20962
+n_games = 3198
+
+[team_tendencies.fourth]
+K = 4.0
+halflife = 34.0
+season_carry = 0.6
+coach_carry = 0.3
+skill = 0.04351
+n_games = 3197
+
+[team_tendencies.pace]
+K = 35.0
+halflife = 3.0
+season_carry = 0.4
+coach_carry = 0.15
+skill = 0.31126
+n_games = 3198
+
 [team_terms]
 features = ["rating", "home"]
 note = "rating = offense + defense rating (pass or run, EPA/play); home = +1 offense at home, -1 away, 0 neutral. Fitted with the Stage 1 model held fixed as an offset."
@@ -654,3 +684,23 @@ n = 39152
 [team_terms.coverage]
 dropbacks_rated = 1.0
 runs_rated = 1.0
+
+[team_terms.call_pass]
+features = ["proe"]
+beta = [[0.0], [0.86509]]
+se = [[0.0], [0.04059]]
+n = 104027
+
+[team_terms.fourth_down]
+features = ["fourth"]
+beta = [[0.0], [-1.00921], [-0.90142]]
+se = [[0.0], [0.1328], [0.13582]]
+n = 12161
+
+[team_terms.runoff]
+features = ["pace"]
+gamma = [0.97595]
+se = [0.02564]
+intercept_info = -0.0015
+n = 58559
+note = "normal running-clock runoff only (not out of bounds or the end-of-half table)"

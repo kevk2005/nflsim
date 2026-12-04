@@ -17,7 +17,7 @@ def P():
 
 def test_zero_ratings_identical_to_stage1(P):
     a = simulate(400, seed=21, params=P, log_sample=3)
-    b = simulate(400, seed=21, params=P, log_sample=3, ratings=np.zeros((2, 5)))
+    b = simulate(400, seed=21, params=P, log_sample=3, ratings=np.zeros((2, 8)))
     assert np.array_equal(a.score, b.score)
     assert np.array_equal(a.team, b.team) and np.array_equal(a.player, b.player)
     assert a.logs == b.logs

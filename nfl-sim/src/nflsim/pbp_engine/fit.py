@@ -659,9 +659,17 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
                                                       np.zeros(((ons & ~rec).sum(), 0)), [], 5),
                      "seasons": sorted(od["season"].unique().to_list())}
     # free kicks after a safety (all seasons on disk; rare)
-    fd = _next_possession(D.load_pbp(as_of, seasons=list(range(2016, as_of.year + 1))).sort(["game_id", "play_id"]))
-    ps = fd["safety"].shift(1).fill_null(0).to_numpy() == 1
-    fk = fd.filter(pl.Series(ps) & (pl.col("kind").is_in(["kickoff", "punt"])))
+    # one season at a time (all seasons at once can exhaust memory); only the free-kick rows are kept
+    fks = []
+    for s_ in range(2016, as_of.year + 1):
+        fd = D.load_pbp(as_of, seasons=[s_])
+        if fd.height == 0:
+            continue
+        fd = _next_possession(fd.sort(["game_id", "play_id"]))
+        ps = fd["safety"].shift(1).fill_null(0).to_numpy() == 1
+        fks.append(fd.filter(pl.Series(ps) & (pl.col("kind").is_in(["kickoff", "punt"]))).select("next_yl"))
+        del fd
+    fk = pl.concat(fks)
     cfg["free_kick"] = {"receiving_yl": fit_table(_np(fk, "next_yl", 60), np.zeros((fk.height, 0)), [], 5), "n": fk.height}
     log("kickoff", {k: v for k, v in cfg["kickoff"].items() if not isinstance(v, dict)}, "onside rec", cfg["onside"]["recovery_rate"])
 
@@ -675,6 +683,23 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True) -> dict:
     cfg["qb_exit"] = fit_qb_exits(d, roles)
     # ---------------- Stage 2: team ratings settings (tuned on 2019-2024 only) and terms ----
     cfg["team_ratings"] = TR.config_section(tuned, as_of)
+    # ---------------- Stage 2: team tendencies (play calling, 4th downs, pace; head-coach resets) ---
+    from . import team_tendencies as TN
+    tobs = TN.load_observations(as_of, cfg)
+    ttuned = TN.tune_all(tobs, log=lambda *a: None)
+    ttab = TN.build_table(tobs, ttuned)
+    tc, ok_c = TN.attach(calls, ttab)
+    terms["call_pass"] = TT.fit_logit_offset(Xc[ok_c], cfg["call_pass"]["coef"], is_db.astype(int)[ok_c],
+                                             tc["proe"][ok_c, None], names=["proe"])
+    t4, ok_4 = TN.attach(f4, ttab)
+    terms["fourth_down"] = TT.fit_logit_offset(X4[ok_4], cfg["fourth_down"]["coef"], y4[ok_4], t4["fourth"][ok_4, None],
+                                               names=["fourth"])
+    pf, pkeys, prun = TN.pace_frame(d, cfg)
+    tp, ok_p = TN.attach(pf, ttab)
+    terms["runoff"] = TT.fit_tilt(cfg["clock"]["runoff"], pkeys[ok_p], prun[ok_p], tp["pace"][ok_p, None], names=["pace"])
+    terms["runoff"]["note"] = "normal running-clock runoff only (not out of bounds or the end-of-half table)"
+    cfg["team_tendencies"] = TN.config_section(ttuned)
+    log("tendency terms", {k: terms[k].get("beta", terms[k].get("gamma")) for k in ("call_pass", "fourth_down", "runoff")})
     cfg["team_terms"] = terms
     log("team ratings", cfg["team_ratings"]["pass"], cfg["team_ratings"]["run"])
     return cfg
