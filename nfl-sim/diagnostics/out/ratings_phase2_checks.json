@@ -1,0 +1,939 @@
+{
+ "mccord": {
+  "player": "Kyle McCord",
+  "draft": "round 6.0, pick 181.0",
+  "draft_group": "r4_7",
+  "games": 3,
+  "attempts": 104,
+  "raw_cpoe_all_attempts_pts": -11.345496716407629,
+  "raw_cpoe_garbage_weighted_pts": -11.876712497323751,
+  "n_eff_after_decay_and_garbage": 78.39789684874151,
+  "K": 100.0,
+  "trust_in_own_data": 0.4394552751662361,
+  "prior_pts": -5.86,
+  "change_detection_z": 0.0,
+  "rating_pts": -8.46148875252014,
+  "scaled_rating_used_pts": -7.3022647934248806,
+  "log_odds_shift": -0.32663375786540094,
+  "by_game": [
+   {
+    "game_id": "2026_10_MIA_IND",
+    "att": 31,
+    "cpoe_pts": -12.8
+   },
+   {
+    "game_id": "2026_11_MIA_BUF",
+    "att": 33,
+    "cpoe_pts": -26.6
+   },
+   {
+    "game_id": "2026_12_NYJ_MIA",
+    "att": 40,
+    "cpoe_pts": -1.4
+   }
+  ]
+ },
+ "shrink": [
+  {
+   "rating": "QB accuracy (scaled)",
+   "trust": "<.10",
+   "player_games": 245,
+   "rating_sd_pts": 1.512743599875021,
+   "slope": 0.558909158044331,
+   "slope_se": 0.7815395773902722
+  },
+  {
+   "rating": "QB accuracy (scaled)",
+   "trust": ".10-.25",
+   "player_games": 111,
+   "rating_sd_pts": 1.902428475505002,
+   "slope": 0.9698595733169386,
+   "slope_se": 0.5158015474434318
+  },
+  {
+   "rating": "QB accuracy (scaled)",
+   "trust": ".25-.50",
+   "player_games": 291,
+   "rating_sd_pts": 2.476533123502113,
+   "slope": 1.1553273150004983,
+   "slope_se": 0.24120908121920254
+  },
+  {
+   "rating": "QB accuracy (scaled)",
+   "trust": ".50-.75",
+   "player_games": 712,
+   "rating_sd_pts": 2.4716347868849597,
+   "slope": 0.8018973884153348,
+   "slope_se": 0.14355133063983763
+  },
+  {
+   "rating": "QB accuracy (scaled)",
+   "trust": ">.75",
+   "player_games": 3599,
+   "rating_sd_pts": 1.739785743527215,
+   "slope": 0.7943261142610925,
+   "slope_se": 0.08622340399760865
+  },
+  {
+   "rating": "Receiver catch skill (scaled)",
+   "trust": "<.10",
+   "player_games": 7005,
+   "rating_sd_pts": 0.8832816252016571,
+   "slope": 1.555679682471158,
+   "slope_se": 0.3879167207513869
+  },
+  {
+   "rating": "Receiver catch skill (scaled)",
+   "trust": ".10-.25",
+   "player_games": 8654,
+   "rating_sd_pts": 1.40465721631845,
+   "slope": 0.8699144000483336,
+   "slope_se": 0.1952189282387259
+  },
+  {
+   "rating": "Receiver catch skill (scaled)",
+   "trust": ".25-.50",
+   "player_games": 13223,
+   "rating_sd_pts": 1.5940973273889496,
+   "slope": 0.7912600522529003,
+   "slope_se": 0.11698542722140029
+  },
+  {
+   "rating": "Receiver catch skill (scaled)",
+   "trust": ".50-.75",
+   "player_games": 4480,
+   "rating_sd_pts": 2.039430879229578,
+   "slope": 1.107844498334958,
+   "slope_se": 0.13211299114317918
+  }
+ ],
+ "qb_extremes": [
+  {
+   "player": "Kyle McCord",
+   "rating_pts": -8.463054833436422,
+   "n_eff": 78.0,
+   "trust": 0.44
+  },
+  {
+   "player": "Athan Kaliakmanis",
+   "rating_pts": -7.1380218271097515,
+   "n_eff": 22.0,
+   "trust": 0.18
+  },
+  {
+   "player": "Anthony Richardson",
+   "rating_pts": -7.126292718224021,
+   "n_eff": 253.0,
+   "trust": 0.72
+  },
+  {
+   "player": "Josh Johnson",
+   "rating_pts": -6.389641842908785,
+   "n_eff": 158.0,
+   "trust": 0.61
+  },
+  {
+   "player": "Cooper Rush",
+   "rating_pts": -5.996830097793859,
+   "n_eff": 358.0,
+   "trust": 0.78
+  },
+  {
+   "player": "Stetson Bennett",
+   "rating_pts": -5.854867070247755,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "DJ Uiagalelei",
+   "rating_pts": -5.638467590193312,
+   "n_eff": 18.0,
+   "trust": 0.15
+  },
+  {
+   "player": "Shedeur Sanders",
+   "rating_pts": -5.530049789895468,
+   "n_eff": 171.0,
+   "trust": 0.63
+  },
+  {
+   "player": "Bradley Pinion",
+   "rating_pts": -5.460122656114031,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Cade Klubnik",
+   "rating_pts": -5.362275352216747,
+   "n_eff": 10.0,
+   "trust": 0.09
+  },
+  {
+   "player": "Tommy Doman Jr.",
+   "rating_pts": -5.137669612865637,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Malik Washington",
+   "rating_pts": -5.121432953541822,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Michael Penix Jr.",
+   "rating_pts": -3.716820552042732,
+   "n_eff": 420.0,
+   "trust": 0.81
+  },
+  {
+   "player": "Joe Fagnano",
+   "rating_pts": -3.638331025776949,
+   "n_eff": 26.0,
+   "trust": 0.21
+  },
+  {
+   "player": "Andy Dalton",
+   "rating_pts": -3.5285280786595616,
+   "n_eff": 984.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Tanner McKee",
+   "rating_pts": -3.2576237688197036,
+   "n_eff": 157.0,
+   "trust": 0.61
+  },
+  {
+   "player": "Case Keenum",
+   "rating_pts": -3.193823625757372,
+   "n_eff": 804.0,
+   "trust": 0.89
+  },
+  {
+   "player": "Jalon Daniels",
+   "rating_pts": -3.1280916748870804,
+   "n_eff": 82.0,
+   "trust": 0.45
+  },
+  {
+   "player": "Carson Beck",
+   "rating_pts": -3.004084149909489,
+   "n_eff": 14.0,
+   "trust": 0.12
+  },
+  {
+   "player": "Fernando Mendoza",
+   "rating_pts": -3.002811241463228,
+   "n_eff": 55.0,
+   "trust": 0.35
+  },
+  {
+   "player": "Jack Strand",
+   "rating_pts": -2.981771100546427,
+   "n_eff": 4.0,
+   "trust": 0.03
+  },
+  {
+   "player": "Quinn Ewers",
+   "rating_pts": -2.8149614344196157,
+   "n_eff": 57.0,
+   "trust": 0.36
+  },
+  {
+   "player": "Davis Mills",
+   "rating_pts": -2.761396818573804,
+   "n_eff": 515.0,
+   "trust": 0.84
+  },
+  {
+   "player": "Max Brosmer",
+   "rating_pts": -2.717736219812186,
+   "n_eff": 43.0,
+   "trust": 0.3
+  },
+  {
+   "player": "Daniel Jones",
+   "rating_pts": -2.691865312815934,
+   "n_eff": 413.0,
+   "trust": 0.81
+  },
+  {
+   "player": "Jordyn Tyson",
+   "rating_pts": -2.500934966719977,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Antonio Williams",
+   "rating_pts": -2.483468462925146,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Spencer Rattler",
+   "rating_pts": -2.4533715400788236,
+   "n_eff": 237.0,
+   "trust": 0.7
+  },
+  {
+   "player": "Carson Wentz",
+   "rating_pts": -2.3671494486012783,
+   "n_eff": 1087.0,
+   "trust": 0.92
+  },
+  {
+   "player": "Cam Ward",
+   "rating_pts": -2.349908435131633,
+   "n_eff": 468.0,
+   "trust": 0.82
+  },
+  {
+   "player": "Efton Chism III",
+   "rating_pts": -2.3088339228714214,
+   "n_eff": 2.0,
+   "trust": 0.02
+  },
+  {
+   "player": "Tre Harris",
+   "rating_pts": -2.262384974748416,
+   "n_eff": 0.0,
+   "trust": 0.0
+  },
+  {
+   "player": "Dyami Brown",
+   "rating_pts": -2.2066648300779734,
+   "n_eff": 2.0,
+   "trust": 0.02
+  },
+  {
+   "player": "Malik Willis",
+   "rating_pts": -2.2044731640216586,
+   "n_eff": 186.0,
+   "trust": 0.65
+  },
+  {
+   "player": "Kedon Slovis",
+   "rating_pts": -2.1343965017496407,
+   "n_eff": 4.0,
+   "trust": 0.04
+  },
+  {
+   "player": "Tyrod Taylor",
+   "rating_pts": -2.1214215978622954,
+   "n_eff": 605.0,
+   "trust": 0.86
+  },
+  {
+   "player": "Kenny Pickett",
+   "rating_pts": -2.0574963860103725,
+   "n_eff": 268.0,
+   "trust": 0.73
+  },
+  {
+   "player": "Joshua Dobbs",
+   "rating_pts": -2.056768165893795,
+   "n_eff": 330.0,
+   "trust": 0.77
+  },
+  {
+   "player": "J.J. McCarthy",
+   "rating_pts": -2.023352709166463,
+   "n_eff": 286.0,
+   "trust": 0.74
+  },
+  {
+   "player": "AJ Cole",
+   "rating_pts": -1.9681275034506567,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Michael Wilson",
+   "rating_pts": -1.9159190843601035,
+   "n_eff": 1.0,
+   "trust": 0.01
+  },
+  {
+   "player": "Joe Milton III",
+   "rating_pts": -1.8606154105216737,
+   "n_eff": 93.0,
+   "trust": 0.48
+  },
+  {
+   "player": "Tommy DeVito",
+   "rating_pts": -1.7524808627515531,
+   "n_eff": 152.0,
+   "trust": 0.6
+  },
+  {
+   "player": "Matthew Stafford",
+   "rating_pts": -1.674349662111459,
+   "n_eff": 1414.0,
+   "trust": 0.93
+  },
+  {
+   "player": "Drew Lock",
+   "rating_pts": -1.5311287052912652,
+   "n_eff": 368.0,
+   "trust": 0.79
+  },
+  {
+   "player": "Jack Fox",
+   "rating_pts": -1.0884471297827012,
+   "n_eff": 6.0,
+   "trust": 0.05
+  },
+  {
+   "player": "Justin Herbert",
+   "rating_pts": -1.0451361900193101,
+   "n_eff": 554.0,
+   "trust": 0.85
+  },
+  {
+   "player": "Gardner Minshew",
+   "rating_pts": -1.02696100542437,
+   "n_eff": 760.0,
+   "trust": 0.88
+  },
+  {
+   "player": "Baker Mayfield",
+   "rating_pts": -1.0206713150300064,
+   "n_eff": 1164.0,
+   "trust": 0.92
+  },
+  {
+   "player": "Jameis Winston",
+   "rating_pts": -0.8235770057366414,
+   "n_eff": 831.0,
+   "trust": 0.89
+  },
+  {
+   "player": "Aaron Rodgers",
+   "rating_pts": -0.8230799684891863,
+   "n_eff": 1319.0,
+   "trust": 0.93
+  },
+  {
+   "player": "Jaxon Smith-Njigba",
+   "rating_pts": -0.7385467613381611,
+   "n_eff": 2.0,
+   "trust": 0.02
+  },
+  {
+   "player": "Bo Nix",
+   "rating_pts": -0.7156198341034324,
+   "n_eff": 842.0,
+   "trust": 0.89
+  },
+  {
+   "player": "Jacoby Brissett",
+   "rating_pts": -0.649831841911283,
+   "n_eff": 1010.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Derrick Henry",
+   "rating_pts": -0.5564097571050467,
+   "n_eff": 10.0,
+   "trust": 0.09
+  },
+  {
+   "player": "Tyson Bagent",
+   "rating_pts": -0.4591123224647419,
+   "n_eff": 136.0,
+   "trust": 0.58
+  },
+  {
+   "player": "Caleb Williams",
+   "rating_pts": -0.3120465964206854,
+   "n_eff": 515.0,
+   "trust": 0.84
+  },
+  {
+   "player": "Kirk Cousins",
+   "rating_pts": -0.09987259730903449,
+   "n_eff": 1299.0,
+   "trust": 0.93
+  },
+  {
+   "player": "C.J. Stroud",
+   "rating_pts": -0.015869292667535465,
+   "n_eff": 971.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Justin Fields",
+   "rating_pts": -0.01026200312122892,
+   "n_eff": 591.0,
+   "trust": 0.86
+  },
+  {
+   "player": "Marcus Mariota",
+   "rating_pts": 0.1620191530630151,
+   "n_eff": 740.0,
+   "trust": 0.88
+  },
+  {
+   "player": "Mac Jones",
+   "rating_pts": 0.16948034054300073,
+   "n_eff": 876.0,
+   "trust": 0.9
+  },
+  {
+   "player": "Tyler Shough",
+   "rating_pts": 0.21570018682760053,
+   "n_eff": 459.0,
+   "trust": 0.82
+  },
+  {
+   "player": "Dak Prescott",
+   "rating_pts": 0.5309736682172671,
+   "n_eff": 1337.0,
+   "trust": 0.93
+  },
+  {
+   "player": "Trevor Lawrence",
+   "rating_pts": 0.5836813080473994,
+   "n_eff": 1074.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Jayden Daniels",
+   "rating_pts": 0.5935749748709683,
+   "n_eff": 617.0,
+   "trust": 0.86
+  },
+  {
+   "player": "Mason Rudolph",
+   "rating_pts": 0.6359657030740643,
+   "n_eff": 407.0,
+   "trust": 0.8
+  },
+  {
+   "player": "Tyler Huntley",
+   "rating_pts": 0.6930945737849615,
+   "n_eff": 420.0,
+   "trust": 0.81
+  },
+  {
+   "player": "Deshaun Watson",
+   "rating_pts": 0.7148976140721214,
+   "n_eff": 777.0,
+   "trust": 0.89
+  },
+  {
+   "player": "Jaxson Dart",
+   "rating_pts": 0.82075096910335,
+   "n_eff": 252.0,
+   "trust": 0.72
+  },
+  {
+   "player": "Bryce Young",
+   "rating_pts": 0.9185331499659659,
+   "n_eff": 847.0,
+   "trust": 0.89
+  },
+  {
+   "player": "Kyler Murray",
+   "rating_pts": 1.0436419222106708,
+   "n_eff": 1104.0,
+   "trust": 0.92
+  },
+  {
+   "player": "Jared Goff",
+   "rating_pts": 1.280788104299166,
+   "n_eff": 1266.0,
+   "trust": 0.93
+  },
+  {
+   "player": "Sam Darnold",
+   "rating_pts": 1.9497170986495147,
+   "n_eff": 1003.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Patrick Mahomes",
+   "rating_pts": 2.0544305072986937,
+   "n_eff": 1408.0,
+   "trust": 0.93
+  },
+  {
+   "player": "Jordan Love",
+   "rating_pts": 2.132205768274675,
+   "n_eff": 914.0,
+   "trust": 0.9
+  },
+  {
+   "player": "Josh Allen",
+   "rating_pts": 2.151317784527577,
+   "n_eff": 1225.0,
+   "trust": 0.92
+  },
+  {
+   "player": "Geno Smith",
+   "rating_pts": 2.5519330135885374,
+   "n_eff": 1014.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Lamar Jackson",
+   "rating_pts": 2.6919678944600465,
+   "n_eff": 920.0,
+   "trust": 0.9
+  },
+  {
+   "player": "Tua Tagovailoa",
+   "rating_pts": 3.062913578245275,
+   "n_eff": 965.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Jalen Hurts",
+   "rating_pts": 3.131854651429009,
+   "n_eff": 1001.0,
+   "trust": 0.91
+  },
+  {
+   "player": "Brock Purdy",
+   "rating_pts": 3.269596971625489,
+   "n_eff": 868.0,
+   "trust": 0.9
+  },
+  {
+   "player": "Drake Maye",
+   "rating_pts": 5.529945811317291,
+   "n_eff": 639.0,
+   "trust": 0.86
+  },
+  {
+   "player": "Joe Burrow",
+   "rating_pts": 5.74940747143846,
+   "n_eff": 920.0,
+   "trust": 0.9
+  }
+ ],
+ "catch_by_targets": [
+  {
+   "bucket": "<30",
+   "receivers": 145,
+   "raw_sd_pts": 23.764803260331984,
+   "rating_sd_pts": 0.8673744964621382,
+   "max_abs_rating_pts": 2.2182490763889735
+  },
+  {
+   "bucket": "30-100",
+   "receivers": 108,
+   "raw_sd_pts": 7.03707798038993,
+   "rating_sd_pts": 1.1898891755283798,
+   "max_abs_rating_pts": 2.8745926912396826
+  },
+  {
+   "bucket": "100-300",
+   "receivers": 121,
+   "raw_sd_pts": 4.5594245312606185,
+   "rating_sd_pts": 1.53943877254109,
+   "max_abs_rating_pts": 5.103682980156368
+  },
+  {
+   "bucket": "300+",
+   "receivers": 100,
+   "raw_sd_pts": 3.0402881463058513,
+   "rating_sd_pts": 1.7308182139520807,
+   "max_abs_rating_pts": 4.771618083653527
+  }
+ ],
+ "catch_extremes": [
+  {
+   "player": "Jonathan Mingo",
+   "position": "WR",
+   "targets": 143,
+   "raw_pts": -20.15249641620525,
+   "trust": 0.25485866999191265,
+   "rating_pts": -5.103682980156368
+  },
+  {
+   "player": "Jaxon Smith-Njigba",
+   "position": "WR",
+   "targets": 536,
+   "raw_pts": 6.965549677787314,
+   "trust": 0.5821678108234086,
+   "rating_pts": 4.771618083653527
+  },
+  {
+   "player": "George Kittle",
+   "position": "TE",
+   "targets": 928,
+   "raw_pts": 5.595603762343288,
+   "trust": 0.5494484165693326,
+   "rating_pts": 4.488623360037907
+  },
+  {
+   "player": "Xavier Hutchinson",
+   "position": "WR",
+   "targets": 190,
+   "raw_pts": -12.175350473976573,
+   "trust": 0.36675054324510736,
+   "rating_pts": -4.348779672965984
+  },
+  {
+   "player": "DeVonta Smith",
+   "position": "WR",
+   "targets": 694,
+   "raw_pts": 6.724258898015263,
+   "trust": 0.5830946682195943,
+   "rating_pts": 4.256953869295624
+  },
+  {
+   "player": "Brenton Strange",
+   "position": "TE",
+   "targets": 175,
+   "raw_pts": 8.82082098616537,
+   "trust": 0.35085739052101533,
+   "rating_pts": 4.112134436901917
+  },
+  {
+   "player": "Tee Higgins",
+   "position": "WR",
+   "targets": 737,
+   "raw_pts": 5.236319993392075,
+   "trust": 0.5800582473560277,
+   "rating_pts": 3.8974885534857675
+  },
+  {
+   "player": "Pat Freiermuth",
+   "position": "TE",
+   "targets": 420,
+   "raw_pts": 5.954115014541044,
+   "trust": 0.44467341948441763,
+   "rating_pts": 3.560260333010086
+  }
+ ],
+ "ts_small": [
+  {
+   "player": "Jordyn Tyson",
+   "pos": "WR",
+   "games_2026": 4,
+   "career_games": 4,
+   "last_game_share": 0.18421052631578946,
+   "rating_next": 0.16813598478169986,
+   "role_prior": 0.1837227513304666
+  },
+  {
+   "player": "Max Hurleman",
+   "pos": "WR",
+   "games_2026": 1,
+   "career_games": 1,
+   "last_game_share": 0.16279069767441862,
+   "rating_next": 0.12356584986306736,
+   "role_prior": 0.0621105407977214
+  },
+  {
+   "player": "Harrison Wallace III",
+   "pos": "WR",
+   "games_2026": 4,
+   "career_games": 4,
+   "last_game_share": 0.18518518518518517,
+   "rating_next": 0.11543974993110334,
+   "role_prior": 0.1837227513304666
+  },
+  {
+   "player": "Brenen Thompson",
+   "pos": "WR",
+   "games_2026": 2,
+   "career_games": 2,
+   "last_game_share": 0.11538461538461539,
+   "rating_next": 0.06178776643631092,
+   "role_prior": 0.06225396306233239
+  },
+  {
+   "player": "Elijah Sarratt",
+   "pos": "WR",
+   "games_2026": 1,
+   "career_games": 1,
+   "last_game_share": 0.06896551724137931,
+   "rating_next": 0.05555272977261165,
+   "role_prior": 0.04399690824941196
+  },
+  {
+   "player": "De'Zhaun Stribling",
+   "pos": "WR",
+   "games_2026": 1,
+   "career_games": 1,
+   "last_game_share": 0.0,
+   "rating_next": 0.04652018166429853,
+   "role_prior": 0.12560449049360603
+  },
+  {
+   "player": "Jordan Hudson",
+   "pos": "WR",
+   "games_2026": 1,
+   "career_games": 1,
+   "last_game_share": 0.029411764705882353,
+   "rating_next": 0.03739380354576767,
+   "role_prior": 0.0621105407977214
+  },
+  {
+   "player": "Jaden Bradley",
+   "pos": "WR",
+   "games_2026": 1,
+   "career_games": 1,
+   "last_game_share": 0.029411764705882353,
+   "rating_next": 0.033393139645208146,
+   "role_prior": 0.0621105407977214
+  }
+ ],
+ "ts_accuracy": [
+  {
+   "bucket": "first game",
+   "player_games": 768.0,
+   "mae_rating": 0.044615929893664884,
+   "mae_current": 0.045318024915726306,
+   "bias_rating": -0.00883041848849534,
+   "bias_current": -0.01371586571879349
+  },
+  {
+   "bucket": "1-3 games",
+   "player_games": 2055.0,
+   "mae_rating": 0.04295693226501646,
+   "mae_current": 0.044730747845673664,
+   "bias_rating": 0.003764198995989528,
+   "bias_current": -0.002575368965162903
+  },
+  {
+   "bucket": "4-8",
+   "player_games": 3003.0,
+   "mae_rating": 0.04471099357041923,
+   "mae_current": 0.045611744144576936,
+   "bias_rating": 0.00896804519896747,
+   "bias_current": 0.0009507271982390482
+  },
+  {
+   "bucket": "9+",
+   "player_games": 10519.0,
+   "mae_rating": 0.04760020630715468,
+   "mae_current": 0.04797947418845206,
+   "bias_rating": 0.008756050420438493,
+   "bias_current": -0.0003152759593432021
+  }
+ ],
+ "ts_spot": [
+  {
+   "player": "DK Metcalf",
+   "season": 2025,
+   "note": "team change SEA->PIT",
+   "games": 4,
+   "rating_before_g1": 0.185,
+   "current_before_g1": 0.197,
+   "actual_share_g1_4": 0.212,
+   "mean_rating_g1_4": 0.193,
+   "mean_current_g1_4": 0.2
+  },
+  {
+   "player": "Davante Adams",
+   "season": 2025,
+   "note": "team change NYJ->LA",
+   "games": 4,
+   "rating_before_g1": 0.274,
+   "current_before_g1": 0.271,
+   "actual_share_g1_4": 0.263,
+   "mean_rating_g1_4": 0.283,
+   "mean_current_g1_4": 0.277
+  },
+  {
+   "player": "Stefon Diggs",
+   "season": 2025,
+   "note": "team change HOU->NE, off ACL",
+   "games": 4,
+   "rating_before_g1": 0.2,
+   "current_before_g1": 0.229,
+   "actual_share_g1_4": 0.182,
+   "mean_rating_g1_4": 0.187,
+   "mean_current_g1_4": 0.211
+  },
+  {
+   "player": "Garrett Wilson",
+   "season": 2025,
+   "note": "new QB (Fields)",
+   "games": 4,
+   "rating_before_g1": 0.211,
+   "current_before_g1": 0.225,
+   "actual_share_g1_4": 0.365,
+   "mean_rating_g1_4": 0.24,
+   "mean_current_g1_4": 0.249
+  },
+  {
+   "player": "Tee Higgins",
+   "season": 2025,
+   "note": "same QB (control)",
+   "games": 4,
+   "rating_before_g1": 0.201,
+   "current_before_g1": 0.216,
+   "actual_share_g1_4": 0.175,
+   "mean_rating_g1_4": 0.193,
+   "mean_current_g1_4": 0.205
+  },
+  {
+   "player": "Tetairoa McMillan",
+   "season": 2025,
+   "note": "rookie, #8 pick",
+   "games": 4,
+   "rating_before_g1": 0.189,
+   "current_before_g1": 0.189,
+   "actual_share_g1_4": 0.245,
+   "mean_rating_g1_4": 0.215,
+   "mean_current_g1_4": 0.208
+  },
+  {
+   "player": "Travis Hunter",
+   "season": 2025,
+   "note": "rookie, two-way",
+   "games": 4,
+   "rating_before_g1": 0.185,
+   "current_before_g1": 0.185,
+   "actual_share_g1_4": 0.152,
+   "mean_rating_g1_4": 0.19,
+   "mean_current_g1_4": 0.187
+  },
+  {
+   "player": "Brock Bowers",
+   "season": 2024,
+   "note": "rookie TE",
+   "games": 4,
+   "rating_before_g1": 0.138,
+   "current_before_g1": 0.138,
+   "actual_share_g1_4": 0.183,
+   "mean_rating_g1_4": 0.187,
+   "mean_current_g1_4": 0.17
+  },
+  {
+   "player": "Calvin Ridley",
+   "season": 2024,
+   "note": "team change JAX->TEN",
+   "games": 4,
+   "rating_before_g1": 0.196,
+   "current_before_g1": 0.206,
+   "actual_share_g1_4": 0.179,
+   "mean_rating_g1_4": 0.201,
+   "mean_current_g1_4": 0.212
+  },
+  {
+   "player": "Keenan Allen",
+   "season": 2024,
+   "note": "team change LAC->CHI",
+   "games": 4,
+   "rating_before_g1": 0.264,
+   "current_before_g1": 0.278,
+   "actual_share_g1_4": 0.238,
+   "mean_rating_g1_4": 0.259,
+   "mean_current_g1_4": 0.267
+  }
+ ],
+ "fill_in": {
+  "player_games": 4877,
+  "actual_mean_share": 0.09228085682418867,
+  "rating_mean": 0.07361532602982526,
+  "current_mean": 0.08359021702588182,
+  "note": "raw ratings before renormalizing over active players (the sim renormalizes)"
+ }
+}

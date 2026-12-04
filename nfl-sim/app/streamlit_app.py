@@ -524,16 +524,23 @@ def all_props_priced(game_id, n_sims, mode, qb_exits, seed, settlement):
     result = evaluate(g, legs, settlement, prices, None, None)
     rows = []
     for (_, row), rate in zip(priceable.iterrows(), result.leg_rates):
+        # Edge = model probability minus the book's NO-VIG probability (median over
+        # books of each book's de-vigged two-sided price). One-sided markets (e.g.
+        # anytime TD) have no no-vig price: they fall back to 1/decimal, which keeps
+        # the vig, and are flagged in `vig_included`.
         dec = float(O.american_to_decimal(row["price"]))
-        mkt_p = 1.0 / dec if dec > 1 else 0.5
+        nv = row.get("no_vig", np.nan)
+        vig_included = not (isinstance(nv, float) and np.isfinite(nv))
+        mkt_p = (1.0 / dec if dec > 1 else 0.5) if vig_included else float(nv)
         p_win = rate["p_win"]
-        edge  = p_win - mkt_p
         pwin_d = rate.get("p_win_given_decided", p_win)
+        pwin_d = p_win if not np.isfinite(pwin_d) else pwin_d
+        edge  = pwin_d - mkt_p          # pushes/voids excluded, like the no-vig price
         fair   = O.fair_odds(pwin_d)["american"] if 0 < pwin_d < 1 else np.nan
         rows.append({
             "label": row["label"], "group": row["group"], "market": row["market"],
             "side": row["side"], "point": row["point"], "player_id": row["player_id"],
-            "book_odds": row["price"], "market_p": mkt_p,
+            "book_odds": row["price"], "market_p": mkt_p, "vig_included": vig_included,
             "p_win": p_win, "p_push": rate["p_push"],
             "edge": edge, "fair_american": fair,
             "alternate": row["alternate"], "rid": A.row_id(row["leg"], row["group"], row["label"]),

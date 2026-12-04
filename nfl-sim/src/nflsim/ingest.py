@@ -44,6 +44,11 @@ TEAM_COLS = {
     "snap_counts": ["team", "opponent"],
     "depth_charts": ["team", "club_code"],
     "injuries": ["team"],
+    "participation": ["possession_team"],
+    "ngs_passing": ["team_abbr"], "ngs_receiving": ["team_abbr"], "ngs_rushing": ["team_abbr"],
+    "pfr_pass": ["team", "opponent"], "pfr_rush": ["team", "opponent"],
+    "pfr_rec": ["team", "opponent"], "pfr_def": ["team", "opponent"],
+    "pbp_hist": ["posteam", "defteam", "home_team", "away_team"],
 }
 
 LOADERS = {
@@ -55,6 +60,37 @@ LOADERS = {
     "depth_charts": nfl.load_depth_charts,
     "injuries": nfl.load_injuries,
 }
+
+
+def _ngs(kind):
+    def f(season):
+        return nfl.load_nextgen_stats(stat_type=kind, seasons=[season])
+    return f
+
+
+def _pfr(kind):
+    def f(season):
+        return nfl.load_pfr_advstats(seasons=[season], stat_type=kind, summary_level="week")
+    return f
+
+
+# Rating-system inputs (ratings.py). Downloaded only when named explicitly
+# (python -m nflsim.ingest --datasets ...), so the daily refresh is unchanged.
+# pbp_hist: 2010-2015 play-by-play, used only to fit aging curves (it is kept out
+# of data/raw/pbp so nothing else reads it).
+RATING_LOADERS = {
+    "ftn": nfl.load_ftn_charting,
+    "participation": nfl.load_participation,
+    "ngs_passing": _ngs("passing"),
+    "ngs_receiving": _ngs("receiving"),
+    "ngs_rushing": _ngs("rushing"),
+    "pfr_pass": _pfr("pass"),
+    "pfr_rush": _pfr("rush"),
+    "pfr_rec": _pfr("rec"),
+    "pfr_def": _pfr("def"),
+    "pbp_hist": nfl.load_pbp,
+}
+ALL_LOADERS = {**LOADERS, **RATING_LOADERS}
 
 
 def normalize_teams(df: pl.DataFrame, dataset: str) -> pl.DataFrame:
@@ -116,7 +152,7 @@ def ingest(seasons: list[int] | None = None, datasets: list[str] | None = None,
 
         for s in todo:
             try:
-                df = LOADERS[ds](s)
+                df = ALL_LOADERS[ds](s)
                 df = normalize_teams(df, ds)
                 df.write_parquet(path_for(ds, s))
                 _record(manifest, ds, s, df.height, None)
@@ -153,7 +189,7 @@ def load(dataset: str, seasons: list[int] | None = None) -> pl.DataFrame:
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Download/cache nflverse data")
     p.add_argument("--seasons", type=int, nargs="*")
-    p.add_argument("--datasets", nargs="*", choices=list(LOADERS))
+    p.add_argument("--datasets", nargs="*", choices=list(ALL_LOADERS))
     p.add_argument("--force", action="store_true")
     a = p.parse_args(argv)
     ingest(a.seasons, a.datasets, a.force)

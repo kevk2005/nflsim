@@ -1,0 +1,369 @@
+{
+ "a_baseline": {
+  "scale": 0.0,
+  "tune_ll": 0.5672323326825934,
+  "hold_ll": 0.5605556463830595,
+  "tune_gain_x1000": 0.0,
+  "hold_gain_x1000": 0.0,
+  "hold_gain_scale1_x1000": 0.0,
+  "base_hold_ll": 0.5605556463830595,
+  "base_tune_ll": 0.5672323326825934
+ },
+ "b_shrink_only": {
+  "cfg": {
+   "K": 100,
+   "halflife": null,
+   "team_carry": 1.0,
+   "change": "none",
+   "change_window": 8,
+   "change_z": 2.0,
+   "change_strength": 0.5,
+   "age": false
+  },
+  "scale": 0.7765164118917647,
+  "tune_ll": 0.566414546353445,
+  "hold_ll": 0.5594555678452274,
+  "tune_gain_x1000": 0.8177863291484178,
+  "hold_gain_x1000": 1.1000785378321165,
+  "hold_gain_scale1_x1000": 1.1168200972417885,
+  "y2026_gain_x1000": 1.0054299136454947
+ },
+ "b_shrink_only_no_opp_adjust": {
+  "cfg": {
+   "K": 100,
+   "halflife": null,
+   "team_carry": 1.0,
+   "change": "none",
+   "change_window": 8,
+   "change_z": 2.0,
+   "change_strength": 0.5,
+   "age": false
+  },
+  "scale": 0.7814761453726434,
+  "tune_ll": 0.5664146839192907,
+  "hold_ll": 0.559406578934962,
+  "tune_gain_x1000": 0.817648763302703,
+  "hold_gain_x1000": 1.1490674480975072,
+  "hold_gain_scale1_x1000": 1.183186447903939,
+  "y2026_gain_x1000": 0.9836695608764767
+ },
+ "c_plus_recency": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "none",
+   "change_window": 8,
+   "change_z": 2.0,
+   "change_strength": 0.5,
+   "age": false
+  },
+  "scale": 0.8253669947955238,
+  "tune_ll": 0.5663774033602113,
+  "hold_ll": 0.559339427730674,
+  "tune_gain_x1000": 0.8549293223821808,
+  "hold_gain_x1000": 1.2162186523855256,
+  "hold_gain_scale1_x1000": 1.2419796543476913,
+  "y2026_gain_x1000": 1.0993090933160143
+ },
+ "halflife_scan": {
+  "4": {
+   "K": 25,
+   "tune_gain": 0.6766902797475938,
+   "hold_gain": 1.1593026818652596
+  },
+  "8": {
+   "K": 50,
+   "tune_gain": 0.8045496491350113,
+   "hold_gain": 1.267488516056181
+  },
+  "17": {
+   "K": 50,
+   "tune_gain": 0.8541028304072107,
+   "hold_gain": 1.30678169277465
+  },
+  "34": {
+   "K": 100,
+   "tune_gain": 0.8549293223821808,
+   "hold_gain": 1.2162186523855256
+  },
+  "51": {
+   "K": 100,
+   "tune_gain": 0.8484757356261863,
+   "hold_gain": 1.1910535889058105
+  },
+  "None": {
+   "K": 100,
+   "tune_gain": 0.8177863291484178,
+   "hold_gain": 1.1000785378321165
+  }
+ },
+ "d_plus_decline_only_change": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "decline",
+   "change_window": 8,
+   "change_z": 2.5,
+   "change_strength": 1.0,
+   "age": false
+  },
+  "scale": 0.8252280519964622,
+  "tune_ll": 0.566371568299621,
+  "hold_ll": 0.5593393500860784,
+  "tune_gain_x1000": 0.8607643829724454,
+  "hold_gain_x1000": 1.2162962969811675,
+  "hold_gain_scale1_x1000": 1.2422650538834734,
+  "y2026_gain_x1000": 1.0920982734020646
+ },
+ "e_plus_symmetric_change": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "symmetric",
+   "change_window": 8,
+   "change_z": 1.5,
+   "change_strength": 1.0,
+   "age": false
+  },
+  "scale": 0.8294094918431926,
+  "tune_ll": 0.566343209359737,
+  "hold_ll": 0.5593039585339089,
+  "tune_gain_x1000": 0.8891233228564,
+  "hold_gain_x1000": 1.25168784915064,
+  "hold_gain_scale1_x1000": 1.2794802529478844,
+  "y2026_gain_x1000": 1.0013805259857511
+ },
+ "f_plus_age": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "symmetric",
+   "change_window": 8,
+   "change_z": 1.5,
+   "change_strength": 1.0,
+   "age": true
+  },
+  "scale": 0.8521679236544882,
+  "tune_ll": 0.5663230099908849,
+  "hold_ll": 0.5592134989705921,
+  "tune_gain_x1000": 0.909322691708514,
+  "hold_gain_x1000": 1.3421474124674093,
+  "hold_gain_scale1_x1000": 1.3666017984926837,
+  "y2026_gain_x1000": 1.0703332915990016
+ },
+ "plus_team_change_reset": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "symmetric",
+   "change_window": 8,
+   "change_z": 1.5,
+   "change_strength": 1.0,
+   "age": true
+  },
+  "scale": 0.8521679236544882,
+  "tune_ll": 0.5663230099908849,
+  "hold_ll": 0.5592134989705921,
+  "tune_gain_x1000": 0.909322691708514,
+  "hold_gain_x1000": 1.3421474124674093,
+  "hold_gain_scale1_x1000": 1.3666017984926837,
+  "y2026_gain_x1000": 1.0703332915990016
+ },
+ "g_full_blend": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "symmetric",
+   "change_window": 8,
+   "change_z": 1.5,
+   "change_strength": 1.0,
+   "age": true
+  },
+  "weights_cpoe_bad_ftn": [
+   0.8014757145997646,
+   0.06726744959951353,
+   0.14037168217903725
+  ],
+  "bad_cfg": {
+   "K": 100,
+   "halflife": 17,
+   "team_carry": 1.0,
+   "change": "none",
+   "change_window": 8,
+   "change_z": 2.0,
+   "change_strength": 0.5,
+   "age": false
+  },
+  "ftn_cfg": {
+   "K": 100,
+   "halflife": null,
+   "team_carry": 1.0,
+   "change": "none",
+   "change_window": 8,
+   "change_z": 2.0,
+   "change_strength": 0.5,
+   "age": false
+  },
+  "tune_gain_x1000": 0.9194425648854088,
+  "hold_gain_x1000": 1.3682433866969435,
+  "y2026_gain_x1000": 1.0697140461414234
+ },
+ "g_core_no_blend": {
+  "cfg": {
+   "K": 100,
+   "halflife": 34,
+   "team_carry": 1.0,
+   "change": "symmetric",
+   "change_window": 8,
+   "change_z": 1.5,
+   "change_strength": 1.0,
+   "age": true
+  },
+  "scale": 0.8521679236544882,
+  "tune_ll": 0.5663230099908849,
+  "hold_ll": 0.5592134989705921,
+  "tune_gain_x1000": 0.909322691708514,
+  "hold_gain_x1000": 1.3421474124674093,
+  "hold_gain_scale1_x1000": 1.3666017984926837,
+  "y2026_gain_x1000": 1.0703332915990016
+ },
+ "qb_game_holdout": {
+  "n": 1126,
+  "corr_pred_cpoe_vs_actual_cpoe": 0.2805046873218803,
+  "rmse_completions_baseline": 2.5641349931606805,
+  "rmse_completions_rating": 2.476554943786958
+ },
+ "prior": {
+  "r1": -0.02159501682362494,
+  "r2_3": -0.02550343785621608,
+  "r4_7": -0.060070810161836914,
+  "undrafted": -0.02304390411805922
+ },
+ "age_curve": {
+  "deltas_by_age": [
+   {
+    "a": 22,
+    "delta": 0.007396938910852188,
+    "pairs": 28.0
+   },
+   {
+    "a": 23,
+    "delta": 0.009445290546698445,
+    "pairs": 32.0
+   },
+   {
+    "a": 24,
+    "delta": -0.0009504180170912983,
+    "pairs": 27.0
+   },
+   {
+    "a": 25,
+    "delta": -0.0038701424711604588,
+    "pairs": 19.0
+   },
+   {
+    "a": 26,
+    "delta": 0.0030084304291662254,
+    "pairs": 16.0
+   },
+   {
+    "a": 27,
+    "delta": 0.008258651321845117,
+    "pairs": 20.0
+   },
+   {
+    "a": 28,
+    "delta": -0.002806470484923789,
+    "pairs": 17.0
+   },
+   {
+    "a": 29,
+    "delta": -0.005882707415716293,
+    "pairs": 18.0
+   },
+   {
+    "a": 30,
+    "delta": 0.014396734732512885,
+    "pairs": 18.0
+   },
+   {
+    "a": 31,
+    "delta": -0.0125184254182702,
+    "pairs": 21.0
+   },
+   {
+    "a": 32,
+    "delta": 5.9376724167537e-06,
+    "pairs": 14.0
+   },
+   {
+    "a": 33,
+    "delta": -0.003729952867862496,
+    "pairs": 13.0
+   },
+   {
+    "a": 34,
+    "delta": -0.0007639126639536045,
+    "pairs": 11.0
+   },
+   {
+    "a": 35,
+    "delta": -0.00690793466181983,
+    "pairs": 9.0
+   },
+   {
+    "a": 36,
+    "delta": 0.012113134070745435,
+    "pairs": 7.0
+   },
+   {
+    "a": 37,
+    "delta": -0.02123048359248379,
+    "pairs": 5.0
+   },
+   {
+    "a": 38,
+    "delta": -0.009846314575608991,
+    "pairs": 12.0
+   }
+  ],
+  "smoothed_delta": {
+   "21": 0.0074,
+   "22": 0.0085,
+   "23": 0.0056,
+   "24": 0.0026,
+   "25": -0.0008,
+   "26": 0.0025,
+   "27": 0.0031,
+   "28": 0.0002,
+   "29": 0.002,
+   "30": -0.0019,
+   "31": -0.0001,
+   "32": -0.0065,
+   "33": -0.0015,
+   "34": -0.0036,
+   "35": 0.0005,
+   "36": -0.004,
+   "37": -0.0058,
+   "38": -0.0132,
+   "39": -0.0098,
+   "40": 0.0
+  }
+ },
+ "defense_cfg": {
+  "K": 600.0,
+  "halflife": 17.0,
+  "team_carry": 1.0,
+  "change": "none",
+  "change_window": 8,
+  "change_z": 2.0,
+  "change_strength": 0.5,
+  "age": false
+ }
+}

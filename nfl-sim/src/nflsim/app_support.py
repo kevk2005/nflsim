@@ -158,6 +158,23 @@ def market_board(game_id: str, book: str, lines: pd.DataFrame, props: pd.DataFra
                          na_position="first").reset_index(drop=True)
 
 
+def no_vig_probs(d: pd.DataFrame) -> np.ndarray:
+    """Each row's no-vig probability within its own book: the two sides of one
+    market (Over/Under at a point, the two spread sides at +/- the same point, the
+    two moneylines) de-vigged multiplicatively (odds.devig). Rows without exactly
+    one opposite side at that book (one-sided markets such as anytime TD) get NaN."""
+    pt = pd.to_numeric(d["point"], errors="coerce").abs().round(2).astype(str)
+    pid = d["player_id"].where(d["player_id"].notna(), "").astype(str)
+    grp = d["book"].astype(str) + "|" + d["market_key"].astype(str) + "|" + pid + "|" + pt
+    out = np.full(len(d), np.nan)
+    imp = 1.0 / d["dec"].to_numpy(float)
+    for _, idx in d.groupby(grp).indices.items():
+        if len(idx) == 2 and d["side"].iloc[idx[0]] != d["side"].iloc[idx[1]]                 and np.isfinite(imp[idx]).all():
+            t = imp[idx].sum()
+            out[idx] = imp[idx] / t
+    return out
+
+
 def market_board_all(game_id: str, lines: pd.DataFrame, props: pd.DataFrame, home: str, away: str,
                      as_of: pd.Timestamp | None = None, show_book: bool = True) -> pd.DataFrame:
     """Every book's board merged: one row per offering (same leg), at the best
@@ -175,8 +192,11 @@ def market_board_all(game_id: str, lines: pd.DataFrame, props: pd.DataFrame, hom
     d["dec"] = O.american_to_decimal(d["price"].to_numpy(float))
     d["key"] = [repr(l) if l is not None else f"{g}|{lab}" for l, g, lab in zip(d["leg"], d["group"], d["label"])]
     n = d.groupby("key")["book"].nunique()
+    d["no_vig"] = no_vig_probs(d)
+    nv = d.groupby("key")["no_vig"].median()
     d = d.sort_values("dec", ascending=False).drop_duplicates("key")
     d["n_books"] = d["key"].map(n)
+    d["no_vig"] = d["key"].map(nv)          # median over books of each book's no-vig probability
     if show_book:
         d["label"] = [f"{lab}  ({b}{'' if k == 1 else f', best of {k}'})"
                       for lab, b, k in zip(d["label"], d["book"], d["n_books"])]

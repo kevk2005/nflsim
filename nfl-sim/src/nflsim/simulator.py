@@ -49,6 +49,11 @@ class Matchup:
     # final injury report. Where he is ruled out pregame the backup plays the whole
     # game. 1.0 = always plays (the default, and the pre-M5 behavior).
     qb_start_probs: tuple = (1.0, 1.0)
+    # Model fixes (fixes.py), per offense (home, away). pass_tilt: fixed pass-share
+    # tilt of the drive templates (pass_volume); pace_mult: drive-duration multiplier
+    # (pace). (0, 0) and (1, 1) = off, the earlier behavior.
+    pass_tilt: tuple = (0.0, 0.0)
+    pace_mult: tuple = (1.0, 1.0)
 
 
 @dataclass
@@ -192,6 +197,9 @@ def simulate(tm: TeamModel, mu: Matchup, n_sims: int = 2000, seed: int | None = 
     # main stream (and so the simulation with the shock off) is unchanged.
     shock = (mu.pass_shock * np.random.default_rng(None if seed is None else [seed, 7])
              .standard_normal((n, 2))) if mu.pass_shock else None
+    if tuple(mu.pass_tilt) != (0.0, 0.0):
+        shock = (0.0 if shock is None else shock) + np.asarray(mu.pass_tilt, float)[None, :] * np.ones((n, 2))
+    pace_mult = np.asarray(mu.pace_mult, float) if tuple(mu.pace_mult) != (1.0, 1.0) else None
     log = []
     drv = []    # per-step (sims, offense side, outcome, start yl, template uid, half)
 
@@ -234,6 +242,8 @@ def simulate(tm: TeamModel, mu: Matchup, n_sims: int = 2000, seed: int | None = 
         pace, tmpl = tm.pace.sample(rng, out, st, yl[a], U[a, 1],
                                     tilt=None if shock is None else shock[a, p])
         plays, secs, npr, npass = pace.T
+        if pace_mult is not None:
+            secs = np.round(secs * pace_mult[p])
         secs = np.where(out == EOH, half_secs[a], np.minimum(secs, half_secs[a]))
         start_yl = yl[a].copy()
         start_secs = half_secs[a].copy()

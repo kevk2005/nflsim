@@ -12,6 +12,12 @@ Steps, in order:
   3. players     play templates, player usage, pregame rosters (Out/Doubtful off)
   4. features    again: the injury features use player usage from step 3
                  (features needs players' tables and players needs features').
+  5. snapshot    a dated copy of the current season's injury report in
+                 data/raw/injury_snapshots/ (nflverse keeps only each week's final
+                 report, so midweek Wednesday/Thursday practice status is lost
+                 unless saved here; one file per UTC day, the last refresh of
+                 the day wins). Used later to estimate and backtest midweek
+                 practice effects.
 
 Writes data/processed/refresh_log.json (UTC times, per-step seconds). The
 Streamlit app's "Refresh injuries & data" button runs this in a subprocess,
@@ -49,11 +55,31 @@ def refresh(download: bool = True, verbose: bool = True) -> dict:
     step("features", lambda: features.build_all(verbose=verbose))
     step("players", lambda: players.build_all(verbose=verbose))
     step("features (injury usage)", lambda: features.build_all(verbose=verbose))
+    step("injury snapshot", lambda: log.update(snapshot_injuries()))
     log["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     LOG.write_text(json.dumps(log, indent=2))
     if verbose:
         print(f"[refresh] done: {', '.join(f'{s['step']} {s['seconds']}s' for s in log['steps'])}")
     return log
+
+
+SNAPSHOTS = PROCESSED.parent / "raw" / "injury_snapshots"
+
+
+def snapshot_injuries(season: int | None = None, now: datetime | None = None) -> dict:
+    """Copy the current season's injury report to injury_snapshots/
+    {season}_{YYYY-MM-DD}_{weekday}.parquet, with a `snapshot_utc` column."""
+    import pandas as pd
+    from .ingest import RAW, current_season
+    season = season or current_season()
+    src = RAW / "injuries" / f"{season}.parquet"
+    if not src.exists():
+        return {"injury_snapshot": None}
+    now = now or datetime.now(timezone.utc)
+    SNAPSHOTS.mkdir(parents=True, exist_ok=True)
+    dst = SNAPSHOTS / f"{season}_{now:%Y-%m-%d}_{now:%a}.parquet"
+    pd.read_parquet(src).assign(snapshot_utc=now.isoformat(timespec="seconds")).to_parquet(dst, index=False)
+    return {"injury_snapshot": dst.name}
 
 
 def last_refresh() -> dict | None:

@@ -1,0 +1,636 @@
+{
+ "n_markets": 162,
+ "games": 7,
+ "baseline": {
+  "|gap|>0.00": {
+   "under": 118,
+   "over": 44
+  },
+  "|gap|>0.05": {
+   "under": 91,
+   "over": 24
+  },
+  "|gap|>0.10": {
+   "under": 59,
+   "over": 11
+  },
+  "|gap|>0.20": {
+   "under": 17,
+   "over": 6
+  },
+  "mean_gap_toward_under": 0.0578751154897186,
+  "mean_abs_gap": 0.10718705855763427
+ },
+ "by_stat": [
+  {
+   "stat": "completions",
+   "n": 12,
+   "mean_gap": 0.014308649910617472,
+   "unders": 7,
+   "sim_median": 20.5,
+   "line": 20.916666666666668,
+   "trail": 19.802083333333332
+  },
+  {
+   "stat": "pass_att",
+   "n": 12,
+   "mean_gap": 0.04456833297563354,
+   "unders": 5,
+   "sim_median": 31.583333333333332,
+   "line": 32.5,
+   "trail": 30.020833333333332
+  },
+  {
+   "stat": "pass_td",
+   "n": 12,
+   "mean_gap": 0.011743824261153802,
+   "unders": 8,
+   "sim_median": 1.3333333333333333,
+   "line": 1.5833333333333333,
+   "trail": 1.6666666666666667
+  },
+  {
+   "stat": "pass_yards",
+   "n": 12,
+   "mean_gap": 0.06926617634671271,
+   "unders": 8,
+   "sim_median": 225.16666666666666,
+   "line": 236.83333333333334,
+   "trail": 231.0
+  },
+  {
+   "stat": "rec_yards",
+   "n": 39,
+   "mean_gap": 0.09085693229352343,
+   "unders": 34,
+   "sim_median": 28.897435897435898,
+   "line": 35.52564102564103,
+   "trail": 40.330128205128204
+  },
+  {
+   "stat": "receptions",
+   "n": 39,
+   "mean_gap": 0.09786350957530827,
+   "unders": 33,
+   "sim_median": 2.6666666666666665,
+   "line": 3.371794871794872,
+   "trail": 3.3301282051282053
+  },
+  {
+   "stat": "rush_att",
+   "n": 15,
+   "mean_gap": 0.05353726772056001,
+   "unders": 12,
+   "sim_median": 12.266666666666667,
+   "line": 13.1,
+   "trail": 14.242857142857142
+  },
+  {
+   "stat": "rush_yards",
+   "n": 21,
+   "mean_gap": -0.022191968632753974,
+   "unders": 11,
+   "sim_median": 39.95238095238095,
+   "line": 40.642857142857146,
+   "trail": 50.34863945578232
+  }
+ ],
+ "median_vs_line": {
+  "share_sim_median_below_line": 0.7592592592592593,
+  "share_trail_below_line": 0.36419753086419754
+ },
+ "role_change": [
+  {
+   "role_change": false,
+   "n": 124,
+   "mean_gap": 0.06522430778803505,
+   "mean_abs_gap": 0.0954591178637431
+  },
+  {
+   "role_change": true,
+   "n": 38,
+   "mean_gap": 0.03389354062152811,
+   "mean_abs_gap": 0.14545718082191078
+  }
+ ],
+ "top20_by_game": {
+  "2026_13_KC_LA": 7,
+  "2026_13_JAX_CHI": 4,
+  "2026_13_HOU_PIT": 3,
+  "2026_13_CIN_CLE": 3,
+  "2026_13_MIA_DEN": 1,
+  "2026_13_DET_ATL": 1,
+  "2026_13_DAL_SEA": 1
+ },
+ "top20": [
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Matthew Stafford",
+   "stat": "rush_yards",
+   "line": 0.5,
+   "book_under": 0.585022807906741,
+   "model_under": 0.1478,
+   "sim_median": 12.0,
+   "trail": 0.75,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_MIA_DEN",
+   "player": "J.K. Dobbins",
+   "stat": "rush_yards",
+   "line": 7.5,
+   "book_under": 0.5,
+   "model_under": 0.11116582543395297,
+   "sim_median": 30.0,
+   "trail": 31.5,
+   "ntrail": 8,
+   "p_active": 0.8123
+  },
+  {
+   "game_id": "2026_13_JAX_CHI",
+   "player": "Sam Roush",
+   "stat": "receptions",
+   "line": 3.5,
+   "book_under": 0.5689606481434366,
+   "model_under": 0.954513292226827,
+   "sim_median": 1.0,
+   "trail": 1.375,
+   "ntrail": 8,
+   "p_active": 0.9893
+  },
+  {
+   "game_id": "2026_13_JAX_CHI",
+   "player": "Sam Roush",
+   "stat": "rec_yards",
+   "line": 25.5,
+   "book_under": 0.5,
+   "model_under": 0.8686950368947741,
+   "sim_median": 6.0,
+   "trail": 13.25,
+   "ntrail": 8,
+   "p_active": 0.9893
+  },
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Konata Mumpfield",
+   "stat": "receptions",
+   "line": 4.5,
+   "book_under": 0.5205049246449536,
+   "model_under": 0.8872628179249091,
+   "sim_median": 2.0,
+   "trail": 2.125,
+   "ntrail": 8,
+   "p_active": 0.9908
+  },
+  {
+   "game_id": "2026_13_JAX_CHI",
+   "player": "Stephen Carlson",
+   "stat": "receptions",
+   "line": 1.5,
+   "book_under": 0.5526428900753646,
+   "model_under": 0.8664431082331174,
+   "sim_median": 0.0,
+   "trail": 0.375,
+   "ntrail": 8,
+   "p_active": 0.8648
+  },
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Emmett Johnson",
+   "stat": "rush_yards",
+   "line": 20.5,
+   "book_under": 0.5,
+   "model_under": 0.18790916530278232,
+   "sim_median": 49.0,
+   "trail": 41.625,
+   "ntrail": 8,
+   "p_active": 0.9776
+  },
+  {
+   "game_id": "2026_13_HOU_PIT",
+   "player": "Woody Marks",
+   "stat": "rush_yards",
+   "line": 22.5,
+   "book_under": 0.5105400733589106,
+   "model_under": 0.20180872150644202,
+   "sim_median": 45.0,
+   "trail": 44.25,
+   "ntrail": 8,
+   "p_active": 0.8072
+  },
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Blake Corum",
+   "stat": "rush_att",
+   "line": 16.5,
+   "book_under": 0.5306122448979592,
+   "model_under": 0.8240871494855759,
+   "sim_median": 11.0,
+   "trail": 13.375,
+   "ntrail": 8,
+   "p_active": 0.9914
+  },
+  {
+   "game_id": "2026_13_HOU_PIT",
+   "player": "Woody Marks",
+   "stat": "rush_att",
+   "line": 7.5,
+   "book_under": 0.539206961336893,
+   "model_under": 0.24628344895936571,
+   "sim_median": 12.0,
+   "trail": 12.125,
+   "ntrail": 8,
+   "p_active": 0.8072
+  },
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Emmett Johnson",
+   "stat": "rush_att",
+   "line": 6.5,
+   "book_under": 0.4958445875753168,
+   "model_under": 0.21368657937806873,
+   "sim_median": 13.0,
+   "trail": 9.0,
+   "ntrail": 8,
+   "p_active": 0.9776
+  },
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Blake Corum",
+   "stat": "rush_yards",
+   "line": 74.5,
+   "book_under": 0.5,
+   "model_under": 0.7776881178131935,
+   "sim_median": 47.0,
+   "trail": 72.875,
+   "ntrail": 8,
+   "p_active": 0.9914
+  },
+  {
+   "game_id": "2026_13_KC_LA",
+   "player": "Konata Mumpfield",
+   "stat": "rec_yards",
+   "line": 52.5,
+   "book_under": 0.5082034454470877,
+   "model_under": 0.7810859911182882,
+   "sim_median": 26.0,
+   "trail": 37.5,
+   "ntrail": 8,
+   "p_active": 0.9908
+  },
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "player": "Joe Burrow",
+   "stat": "pass_att",
+   "line": 35.5,
+   "book_under": 0.47823563551944287,
+   "model_under": 0.7477,
+   "sim_median": 31.0,
+   "trail": 37.0,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "player": "Joe Burrow",
+   "stat": "completions",
+   "line": 23.5,
+   "book_under": 0.47193347193347185,
+   "model_under": 0.7304,
+   "sim_median": 20.0,
+   "trail": 27.5,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_JAX_CHI",
+   "player": "Stephen Carlson",
+   "stat": "rec_yards",
+   "line": 9.5,
+   "book_under": 0.5010529419197237,
+   "model_under": 0.7575161887141536,
+   "sim_median": 0.0,
+   "trail": 5.125,
+   "ntrail": 8,
+   "p_active": 0.8648
+  },
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "player": "Joe Burrow",
+   "stat": "pass_yards",
+   "line": 273.5,
+   "book_under": 0.5,
+   "model_under": 0.7548,
+   "sim_median": 229.0,
+   "trail": 311.625,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_DET_ATL",
+   "player": "Bijan Robinson",
+   "stat": "rush_yards",
+   "line": 93.5,
+   "book_under": 0.5,
+   "model_under": 0.7403186768858411,
+   "sim_median": 68.0,
+   "trail": 94.125,
+   "ntrail": 8,
+   "p_active": 0.9916
+  },
+  {
+   "game_id": "2026_13_HOU_PIT",
+   "player": "Jaylen Warren",
+   "stat": "rush_att",
+   "line": 16.5,
+   "book_under": 0.5259594617046021,
+   "model_under": 0.7572120234012507,
+   "sim_median": 13.0,
+   "trail": 14.625,
+   "ntrail": 8,
+   "p_active": 0.9914
+  },
+  {
+   "game_id": "2026_13_DAL_SEA",
+   "player": "Dak Prescott",
+   "stat": "pass_att",
+   "line": 36.5,
+   "book_under": 0.5,
+   "model_under": 0.7179,
+   "sim_median": 32.0,
+   "trail": 37.25,
+   "ntrail": 8,
+   "p_active": 1.0
+  }
+ ],
+ "whatif_center": {
+  "|gap|>0.00": {
+   "under": 128,
+   "over": 34
+  },
+  "|gap|>0.05": {
+   "under": 101,
+   "over": 21
+  },
+  "|gap|>0.10": {
+   "under": 64,
+   "over": 8
+  },
+  "|gap|>0.20": {
+   "under": 19,
+   "over": 6
+  },
+  "mean_gap_toward_under": 0.07176142426357938,
+  "mean_abs_gap": 0.11221794828962847
+ },
+ "whatif_spread": {
+  "|gap|>0.00": {
+   "under": 119,
+   "over": 43
+  },
+  "|gap|>0.05": {
+   "under": 91,
+   "over": 23
+  },
+  "|gap|>0.10": {
+   "under": 58,
+   "over": 9
+  },
+  "|gap|>0.20": {
+   "under": 13,
+   "over": 6
+  },
+  "mean_gap_toward_under": 0.05805001096545572,
+  "mean_abs_gap": 0.10164894807772328
+ },
+ "whatif_center+spread": {
+  "|gap|>0.00": {
+   "under": 131,
+   "over": 31
+  },
+  "|gap|>0.05": {
+   "under": 101,
+   "over": 19
+  },
+  "|gap|>0.10": {
+   "under": 63,
+   "over": 6
+  },
+  "|gap|>0.20": {
+   "under": 16,
+   "over": 6
+  },
+  "mean_gap_toward_under": 0.07120435690254584,
+  "mean_abs_gap": 0.10679340393404668
+ },
+ "case_Sam Roush": [
+  {
+   "game_id": "2026_13_JAX_CHI",
+   "stat": "receptions",
+   "line": 3.5,
+   "book_under": 0.5689606481434366,
+   "model_under": 0.954513292226827,
+   "sim_mean": 1.0797533609622967,
+   "sim_median": 1.0,
+   "trail": 1.375,
+   "ntrail": 8,
+   "p_active": 0.9893
+  },
+  {
+   "game_id": "2026_13_JAX_CHI",
+   "stat": "rec_yards",
+   "line": 25.5,
+   "book_under": 0.5,
+   "model_under": 0.8686950368947741,
+   "sim_mean": 10.641766905893055,
+   "sim_median": 6.0,
+   "trail": 13.25,
+   "ntrail": 8,
+   "p_active": 0.9893
+  }
+ ],
+ "case_Joe Burrow": [
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "stat": "pass_td",
+   "line": 1.5,
+   "book_under": 0.37899440067690393,
+   "model_under": 0.4705,
+   "sim_mean": 1.6682,
+   "sim_median": 2.0,
+   "trail": 3.0,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "stat": "pass_yards",
+   "line": 273.5,
+   "book_under": 0.5,
+   "model_under": 0.7548,
+   "sim_mean": 232.3852,
+   "sim_median": 229.0,
+   "trail": 311.625,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "stat": "pass_att",
+   "line": 35.5,
+   "book_under": 0.47823563551944287,
+   "model_under": 0.7477,
+   "sim_mean": 31.4174,
+   "sim_median": 31.0,
+   "trail": 37.0,
+   "ntrail": 8,
+   "p_active": 1.0
+  },
+  {
+   "game_id": "2026_13_CIN_CLE",
+   "stat": "completions",
+   "line": 23.5,
+   "book_under": 0.47193347193347185,
+   "model_under": 0.7304,
+   "sim_mean": 20.6957,
+   "sim_median": 20.0,
+   "trail": 27.5,
+   "ntrail": 8,
+   "p_active": 1.0
+  }
+ ],
+ "whatif_star_shift": {
+  "|gap|>0.00": {
+   "under": 127,
+   "over": 35
+  },
+  "|gap|>0.05": {
+   "under": 96,
+   "over": 20
+  },
+  "|gap|>0.10": {
+   "under": 59,
+   "over": 12
+  },
+  "|gap|>0.20": {
+   "under": 10,
+   "over": 6
+  },
+  "mean_gap_toward_under": 0.060489249825184936,
+  "mean_abs_gap": 0.10223231253739626
+ },
+ "whatif_star_shift_no_role_change": {
+  "|gap|>0.00": {
+   "under": 99,
+   "over": 25
+  },
+  "|gap|>0.05": {
+   "under": 72,
+   "over": 12
+  },
+  "|gap|>0.10": {
+   "under": 45,
+   "over": 8
+  },
+  "|gap|>0.20": {
+   "under": 4,
+   "over": 2
+  },
+  "mean_gap_toward_under": 0.06080700702817922,
+  "mean_abs_gap": 0.0890077718007582
+ },
+ "baseline_no_role_change": {
+  "|gap|>0.00": {
+   "under": 94,
+   "over": 30
+  },
+  "|gap|>0.05": {
+   "under": 70,
+   "over": 13
+  },
+  "|gap|>0.10": {
+   "under": 47,
+   "over": 4
+  },
+  "|gap|>0.20": {
+   "under": 11,
+   "over": 2
+  },
+  "mean_gap_toward_under": 0.06522430778803505,
+  "mean_abs_gap": 0.0954591178637431
+ },
+ "top20_role_change": 10,
+ "mean_star_shift_by_stat": {
+  "completions": -0.5752876552063134,
+  "pass_att": -0.7048430334473532,
+  "pass_td": 0.06603578947604682,
+  "pass_yards": -0.055398222590318014,
+  "rec_yards": 1.5064433043454528,
+  "receptions": 0.017272931098817935,
+  "rush_att": 0.048792985318898204,
+  "rush_yards": 0.5573535525653989
+ },
+ "whatif_recalibrated_centers": {
+  "|gap|>0.00": {
+   "under": 131,
+   "over": 31
+  },
+  "|gap|>0.05": {
+   "under": 96,
+   "over": 17
+  },
+  "|gap|>0.10": {
+   "under": 60,
+   "over": 7
+  },
+  "|gap|>0.20": {
+   "under": 20,
+   "over": 6
+  },
+  "mean_gap_toward_under": 0.07518790770687081,
+  "mean_abs_gap": 0.11108535558712362
+ },
+ "whatif_recalibrated_centers_no_role_change": {
+  "|gap|>0.00": {
+   "under": 104,
+   "over": 20
+  },
+  "|gap|>0.05": {
+   "under": 76,
+   "over": 11
+  },
+  "|gap|>0.10": {
+   "under": 47,
+   "over": 3
+  },
+  "|gap|>0.20": {
+   "under": 14,
+   "over": 2
+  },
+  "mean_gap_toward_under": 0.08128482505428661,
+  "mean_abs_gap": 0.10308255981339937
+ },
+ "recal_by_stat": {
+  "gap": {
+   "completions": 0.014308649910617472,
+   "pass_att": 0.04456833297563354,
+   "pass_td": 0.011743824261153802,
+   "pass_yards": 0.06926617634671271,
+   "rec_yards": 0.09085693229352343,
+   "receptions": 0.09786350957530827,
+   "rush_att": 0.05353726772056001,
+   "rush_yards": -0.022191968632753974
+  },
+  "gap_recal": {
+   "completions": 0.12679198324395077,
+   "pass_att": 0.09900999964230021,
+   "pass_td": 0.011743824261153802,
+   "pass_yards": 0.09922450968004604,
+   "rec_yards": 0.09121176864586357,
+   "receptions": 0.09786350957530827,
+   "rush_att": 0.05353726772056001,
+   "rush_yards": -0.0017998866595448466
+  }
+ }
+}

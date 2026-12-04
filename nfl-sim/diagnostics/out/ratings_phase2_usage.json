@@ -1,0 +1,212 @@
+{
+ "a_current": {
+  "tune": 2.096763464188415,
+  "hold": 2.076213697828507,
+  "y2026": 2.0917611212322664
+ },
+ "b_shrink_only": {
+  "settings": {
+   "cfg": {
+    "K": 80,
+    "halflife": null,
+    "team_carry": 1.0,
+    "change": "none",
+    "change_window": 8,
+    "change_z": 2.0,
+    "change_strength": 0.5,
+    "age": false
+   },
+   "adjust": false
+  },
+  "tune": 2.129360461380644,
+  "hold": 2.1117148304101536,
+  "y2026": 2.1266634879891466,
+  "gain_tune_x1000": -32.59699719222908,
+  "gain_hold_x1000": -35.50113258164656,
+  "gain_2026_x1000": -34.902366756880184
+ },
+ "c_plus_recency": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 2,
+    "team_carry": 1.0,
+    "change": "none",
+    "change_window": 8,
+    "change_z": 2.0,
+    "change_strength": 0.5,
+    "age": false
+   },
+   "adjust": false
+  },
+  "tune": 2.0945897940871134,
+  "hold": 2.0754453628204463,
+  "y2026": 2.0972246551619564,
+  "gain_tune_x1000": 2.173670101301539,
+  "gain_hold_x1000": 0.7683350080607276,
+  "gain_2026_x1000": -5.463533929690012
+ },
+ "halflife_scan": {
+  "2": {
+   "K": 20,
+   "tune": 2.0945897940871134,
+   "hold": 2.0754453628204463
+  },
+  "4": {
+   "K": 20,
+   "tune": 2.094913027424996,
+   "hold": 2.0745777104288905
+  },
+  "8": {
+   "K": 40,
+   "tune": 2.101432194430033,
+   "hold": 2.0799575738920186
+  },
+  "17": {
+   "K": 40,
+   "tune": 2.1117059641077294,
+   "hold": 2.0910029177881047
+  },
+  "34": {
+   "K": 80,
+   "tune": 2.119288802202148,
+   "hold": 2.0996115527536725
+  },
+  "None": {
+   "K": 80,
+   "tune": 2.129360461380644,
+   "hold": 2.1117148304101536
+  }
+ },
+ "d_plus_decline_only": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 2,
+    "team_carry": 1.0,
+    "change": "decline",
+    "change_window": 8,
+    "change_z": 2.5,
+    "change_strength": 0.25,
+    "age": false
+   },
+   "adjust": false
+  },
+  "tune": 2.0946262194658707,
+  "hold": 2.075580558102563,
+  "y2026": 2.0972513266591224,
+  "gain_tune_x1000": 2.1372447225442848,
+  "gain_hold_x1000": 0.6331397259442539,
+  "gain_2026_x1000": -5.490205426855965
+ },
+ "e_plus_symmetric": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 2,
+    "team_carry": 1.0,
+    "change": "symmetric",
+    "change_window": 8,
+    "change_z": 2.5,
+    "change_strength": 0.25,
+    "age": false
+   },
+   "adjust": false
+  },
+  "tune": 2.094659926897192,
+  "hold": 2.075618648184447,
+  "y2026": 2.097271640879466,
+  "gain_tune_x1000": 2.1035372912230343,
+  "gain_hold_x1000": 0.5950496440600972,
+  "gain_2026_x1000": -5.510519647199619
+ },
+ "f_plus_vacated_share_adjust": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 2,
+    "team_carry": 1.0,
+    "change": "none",
+    "change_window": 8,
+    "change_z": 2.0,
+    "change_strength": 0.5,
+    "age": false
+   },
+   "adjust": true
+  },
+  "tune": 2.0938638860896583,
+  "hold": 2.074956985642136,
+  "y2026": 2.0959664746843467,
+  "gain_tune_x1000": 2.8995780987566278,
+  "gain_hold_x1000": 1.2567121863709119,
+  "gain_2026_x1000": -4.205353452080285
+ },
+ "g_plus_new_qb_reset": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 2,
+    "team_carry": 1.0,
+    "change": "none",
+    "change_window": 8,
+    "change_z": 2.0,
+    "change_strength": 0.5,
+    "age": false
+   },
+   "adjust": true,
+   "qb_carry": 0.75
+  },
+  "tune": 2.0937323566350474,
+  "hold": 2.074749990616672,
+  "y2026": 2.0956266890538817,
+  "gain_tune_x1000": 3.0311075533675513,
+  "gain_hold_x1000": 1.4637072118350858,
+  "gain_2026_x1000": -3.86556782161529
+ },
+ "h_plus_team_change_reset": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 2,
+    "team_carry": 1.0,
+    "change": "none",
+    "change_window": 8,
+    "change_z": 2.0,
+    "change_strength": 0.5,
+    "age": false
+   },
+   "adjust": true,
+   "qb_carry": 0.75,
+   "team_carry": 0.75
+  },
+  "tune": 2.093634118284361,
+  "hold": 2.0744869893289657,
+  "y2026": 2.0953757790016305,
+  "gain_tune_x1000": 3.129345904053782,
+  "gain_hold_x1000": 1.726708499541374,
+  "gain_2026_x1000": -3.6146577693640936
+ },
+ "z_full_best": {
+  "settings": {
+   "cfg": {
+    "K": 20,
+    "halflife": 4,
+    "team_carry": 1.0,
+    "change": "none",
+    "change_window": 8,
+    "change_z": 2.0,
+    "change_strength": 0.5,
+    "age": false
+   },
+   "adjust": true,
+   "qb_carry": 0.75,
+   "team_carry": 0.75
+  },
+  "tune": 2.092998869466686,
+  "hold": 2.0725512997721958,
+  "y2026": 2.093709544182535,
+  "gain_tune_x1000": 3.7645947217290754,
+  "gain_hold_x1000": 3.6623980563113,
+  "gain_2026_x1000": -1.9484229502686468
+ }
+}

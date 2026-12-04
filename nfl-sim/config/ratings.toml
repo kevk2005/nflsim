@@ -1,0 +1,50 @@
+# Weighted ratings (src/nflsim/ratings/). All off = the current model.
+# Settings below were fit on 2019-2023 (tuning) by diagnostics/ratings_phase1.py
+# and scored on the 2024-2025 holdout. Nothing is switched on until approved.
+[ratings]
+qb_accuracy = false
+target_share = false
+catch_skill = false
+
+[qb_accuracy]
+fit_date = "2026-12-03"
+fit_through = 2023          # last season used to fit any setting below
+opp_adjust = false          # opponent coverage adjustment: no gain on tuning (tie) -> off
+scale = 0.863               # log-odds multiplier on the rating (interaction weight)
+cbar = 0.6626               # league mean expected completion (cp) on attempts
+# Shrinkage targets (completion over expected, first NFL season, by draft group)
+prior = { r1 = -0.0190, r2_3 = -0.0220, r4_7 = -0.0586, undrafted = -0.0234 }
+
+[qb_accuracy.engine]
+K = 100.0                   # attempts: 100 attempts of a QB's own data = 50% trust
+halflife = 34.0             # games played (about two seasons)
+team_carry = 1.0            # team change: no reset (fitted; 0.75/0.5/0.25 were worse)
+change = "symmetric"        # change detection, both directions
+change_window = 8
+change_z = 1.5
+change_strength = 1.0
+age = true                  # delta-method aging curve (fit through 2023)
+
+[target_share]
+# diagnostics/ratings_phase2_usage.py (fit 2019-2023; multinomial log loss per target)
+fit_date = "2026-12-03"
+fit_through = 2023
+adjust = true               # vacated-share adjustment of games with usual teammates out
+qb_carry = 0.75             # games with a different expected starting QB keep 75% weight
+team_carry = 0.75           # games for another team keep 75% weight
+
+[target_share.engine]
+K = 20.0                    # team targets: one game (~33 targets) already gives ~60% trust
+halflife = 4.0              # games played
+
+[catch_skill]
+# diagnostics/ratings_phase2_catch.py (fit 2019-2023; completion log loss per target)
+fit_date = "2026-12-03"
+fit_through = 2023
+scale = 1.06
+cbar = 0.6626
+prior = { WR = 0.0035, TE = 0.0104, RB = -0.0054 }
+
+[catch_skill.engine]
+K = 200.0                   # targets: 200 targets = 50% trust
+halflife = 34.0             # games played

@@ -1,0 +1,16 @@
+saved fix_shrink.parquet: 78594 rows, 749 games, 548s
+saved fix_pass_volume.parquet: 78821 rows, 749 games, 554s
+saved fix_qb_rush.parquet: 78836 rows, 749 games, 540s
+saved fix_practice.parquet: 78828 rows, 749 games, 537s
+saved fix_role_shift.parquet: 78849 rows, 749 games, 524s
+saved fix_low_tail.parquet: 81319 rows, 749 games, 526s
+saved fix_pace.parquet: 78817 rows, 749 games, 528s
+saved fix_slate_base.parquet: 162 markets; unders 117 / overs 45
+saved fix_slate_shrink.parquet: 162 markets; unders 113 / overs 49
+saved fix_slate_pass_volume.parquet: 162 markets; unders 116 / overs 46
+saved fix_slate_qb_rush.parquet: 162 markets; unders 114 / overs 48
+saved fix_slate_practice.parquet: 162 markets; unders 116 / overs 46
+saved fix_slate_role_shift.parquet: 162 markets; unders 117 / overs 45
+saved fix_slate_low_tail.parquet: 162 markets; unders 122 / overs 40
+saved fix_slate_pace.parquet: 162 markets; unders 115 / overs 47
+ALL_DONE

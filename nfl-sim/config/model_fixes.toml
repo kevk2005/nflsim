@@ -1,0 +1,11 @@
+# Model fixes from the under-bias study (src/nflsim/fixes.py). All off = the
+# original model. The app reads this file; nothing is switched on until the
+# backtest results are approved.
+[fixes]
+shrink = false
+pass_volume = false
+qb_rush = false
+practice = false
+role_shift = false
+low_tail = false
+pace = false

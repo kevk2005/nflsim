@@ -64,6 +64,7 @@ class PlayerParams:
     # Estimated on 2023 by method of moments (scripts/estimate_dispersion.py); None = off.
     alpha_tgt: float | None = 63.5
     alpha_car: float | None = 11.35
+    k_share_qb: float | None = None   # fixes.qb_rush: QB designed-run prior strength (None = k_share)
 # k_* and the recency settings were set by hand, not tuned (see README).
 
 
@@ -280,6 +281,71 @@ class Templates:
         self.td = plays["td"].to_numpy(np.int8)
         counts = np.bincount(uid, minlength=n_drives)
         self.offsets = np.concatenate([[0], np.cumsum(counts)])
+        self.cp = self.air = self.yac_pool = None
+
+    def attach_extras(self, ex: pd.DataFrame) -> None:
+        """ratings.play_extras rows (same order as drive_plays): cp and air yards
+        per play, and pools of yards after catch by air-yard depth, for
+        redraw_completions."""
+        self.cp = ex["cp"].to_numpy(float)
+        self.air = ex["air_yards"].to_numpy(float)
+        yac = ex["yac"].to_numpy(float)
+        ok = (self.kind == PASS) & (self.complete == 1) & np.isfinite(self.air) & np.isfinite(yac)
+        b = np.digitize(self.air[ok], AIR_BINS)
+        self.yac_pool = [yac[ok][b == i] for i in range(len(AIR_BINS) + 1)]
+
+
+AIR_BINS = [0, 5, 10, 20]   # air-yard depth groups for yards-after-catch draws
+
+
+def target_shift(kind, comp, intc, td, cp, target) -> float:
+    """Log-odds shift that moves this QB's simulated completion-over-expected
+    (on his targeted passes, over all simulations) from what the borrowed drives
+    already give to `target`. Only non-TD, non-INT passes can flip, so the gap is
+    spread over those."""
+    pas = (kind == PASS) & np.isfinite(cp)
+    if pas.sum() < 20:
+        return 0.0
+    already = float((comp[pas] - cp[pas]).mean())
+    free = pas & (intc == 0) & (td == 0)
+    f = free.sum() / pas.sum()
+    pb = float(cp[free].mean()) if free.any() else 0.65
+    return (target - already) / max(f, 0.2) / (pb * (1 - pb))
+
+
+def redraw_completions(kind, yards, comp, intc, td, cp, air, shift, tmpl, rng):
+    """Option B (ratings): re-draw the completion of each targeted pass in a
+    borrowed drive with log-odds logit(cp) + shift (shift = the passer's
+    accuracy rating in log-odds). Coupled to the template's own result, so a
+    shift of 0 changes nothing and the marginal rate becomes sigmoid(logit(cp) +
+    shift) when the template's completion ~ Bernoulli(cp). Interceptions and
+    touchdown plays are kept. A new completion gains air yards + a yards-after-
+    catch draw at that depth; a new incompletion gains 0. Arrays are modified in
+    place (yards, comp); drive yards are rescaled afterwards as usual."""
+    m = (kind == PASS) & (intc == 0) & (td == 0) & np.isfinite(cp) & (shift != 0)
+    if not m.any():
+        return
+    idx = np.flatnonzero(m)
+    p0 = np.clip(cp[idx], 1e-3, 1 - 1e-3)
+    l_ = np.log(p0 / (1 - p0)) + shift[idx]
+    p1 = 1 / (1 + np.exp(-l_))
+    u = rng.random(idx.size)
+    c0 = comp[idx] == 1
+    up = (p1 > p0) & ~c0 & (u < (p1 - p0) / (1 - p0)) & np.isfinite(air[idx])
+    down = (p1 < p0) & c0 & (u < (p0 - p1) / p0)
+    if down.any():
+        comp[idx[down]] = 0
+        yards[idx[down]] = 0.0
+    if up.any():
+        iu = idx[up]
+        b = np.digitize(air[iu], AIR_BINS)
+        y = np.empty(iu.size)
+        for k in np.unique(b):
+            pool = tmpl.yac_pool[k]
+            sel = b == k
+            y[sel] = pool[rng.integers(0, len(pool), sel.sum())] if len(pool) else 0.0
+        comp[iu] = 1
+        yards[iu] = np.round(air[iu] + y)
 
 
 @dataclass
@@ -302,6 +368,15 @@ class TeamPlayers:
     alpha_tgt: float | None = None
     alpha_car: float | None = None
     qb2_idx: int = -1             # backup QB (takes over after a simulated starter exit)
+    qb_scr_mult: float = 1.0      # fixes.qb_rush: starter's scramble rate / league (1 = off)
+    qb_acc: float = 0.0           # ratings.qb_accuracy: starter's completion shift (log-odds; 0 = off)
+    qb2_acc: float = 0.0          # same for the backup
+    # "target" mode: the rating as completion over expected (probability units,
+    # scaled); the sim shifts only the gap between it and what the borrowed
+    # drives already give this QB (the drive model already rewards good QBs).
+    qb_acc_target: float | None = None
+    qb2_acc_target: float | None = None
+    catch_r: np.ndarray | None = None   # ratings.catch_skill: receivers' completion log-odds shifts
 
 
 def _role_key(pos, rank):
@@ -357,9 +432,13 @@ def fit_team_players(game_id: str, team: str, qb_id: str | None, player_games: p
                      roles: pd.DataFrame, priors: PlayerPriors, cutoff, season,
                      p: PlayerParams | None = None, rng: np.random.Generator | None = None,
                      hist_by_player: dict | None = None, qb2_id: str | None = None,
-                     p_play: dict | None = None) -> TeamPlayers:
+                     p_play: dict | None = None, role_shift: bool = False,
+                     share_lookup=None) -> TeamPlayers:
     """Shares/efficiency for one team in one game from games strictly before `cutoff`.
     With `rng`, each player's game history is bootstrap-resampled (model uncertainty).
+
+    share_lookup(player_id, prior) -> target share: ratings.target_share replaces the
+    hand-set target-share formula when given.
 
     p_play (Milestone 5, player_avail): {(game_id, player_id): P(plays)} from the
     final injury report (availability.py). A listed player's P(active) is capped
@@ -418,15 +497,22 @@ def fit_team_players(game_id: str, team: str, qb_id: str | None, player_games: p
             h = None
         else:
             n = len(h)
-            w = 0.5 ** (np.arange(n - 1, -1, -1) / p.halflife_games) * \
+            hl = p.halflife_games
+            if role_shift:
+                from .fixes import ROLE_HALFLIFE, role_changed
+                if role_changed(h):
+                    hl = ROLE_HALFLIFE
+            w = 0.5 ** (np.arange(n - 1, -1, -1) / hl) * \
                 p.season_carry ** (season - h["season"].to_numpy())
 
         def ws(col):
             return float((w * h[col].to_numpy()).sum()) if h is not None else 0.0
 
         if ps != "QB":
-            tgt[i] = (ws("targets") + p.k_share * prior_t) / (ws("team_targets") + p.k_share)
-        car[i] = (ws("carries") + p.k_share * prior_c) / (ws("team_carries") + p.k_share)
+            tgt[i] = (share_lookup(pid, prior_t) if share_lookup is not None else
+                      (ws("targets") + p.k_share * prior_t) / (ws("team_targets") + p.k_share))
+        kc = p.k_share_qb if (ps == "QB" and p.k_share_qb is not None) else p.k_share
+        car[i] = (ws("carries") + kc * prior_c) / (ws("team_carries") + kc)
         tg, rc = ws("targets"), ws("receptions")
         catch[i] = (rc + p.k_catch * pr["catch"]) / (tg + p.k_catch)
         rb = np.array([ws(c) for c in rbc]) if h is not None else np.zeros(NRB)
@@ -539,7 +625,12 @@ def _sim_shares(rng, share: np.ndarray, active: np.ndarray, alpha: float | None)
     return np.where(tot > 0, s / np.where(tot > 0, tot, 1), 0.0)
 
 
-def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator) -> PlayerSim:
+def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator,
+                     aux_rng: np.random.Generator | None = None,
+                     rating_rng: np.random.Generator | None = None) -> PlayerSim:
+    """aux_rng: separate stream for the model fixes (fixes.py), so the main stream
+    and every result with the fixes off are unchanged. rating_rng: same idea for
+    the rating redraws (ratings/)."""
     n = len(sim.home_score)
     D = sim.drives
     uid = D["uid"]
@@ -559,6 +650,26 @@ def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator
     # Only keep template TD plays on simulated TD drives (a template is always a
     # drive with the same outcome, so this is a safety net).
     td = np.where(is_td_drive[drive_of], td, 0)
+    # Ratings (option B): re-draw completions with each passer's accuracy rating
+    if tmpl.cp is not None and any(teams[sd].qb_acc or teams[sd].qb2_acc
+                                   or teams[sd].qb_acc_target is not None for sd in (0, 1)):
+        comp = comp.copy()
+        sd_ = D["side"][drive_of]
+        out_ = D["qb_out"][drive_of] if "qb_out" in D else np.zeros(len(drive_of), bool)
+        shift = np.zeros(len(drive_of))
+        cp_ = tmpl.cp[pidx]
+        for sd in (0, 1):
+            tp_ = teams[sd]
+            backup = out_ & (tp_.qb2_idx >= 0)
+            for grp, add, tgt in ((~backup, tp_.qb_acc, tp_.qb_acc_target),
+                                  (backup, tp_.qb2_acc, tp_.qb2_acc_target)):
+                m_ = (sd_ == sd) & grp
+                if tgt is None:
+                    shift[m_] = add
+                    continue
+                shift[m_] = target_shift(kind[m_], comp[m_], intc[m_], td[m_], cp_[m_], tgt)
+        redraw_completions(kind, yards, comp, intc, td, tmpl.cp[pidx], tmpl.air[pidx], shift, tmpl,
+                           rating_rng or np.random.default_rng(0))
 
     # Rescale yards to the simulated field position.
     R = D["start_yl"].astype(float)
@@ -603,11 +714,17 @@ def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator
         cshare_b = _renorm(cshare * _blowout_mult(tp, BLOWOUT_CAR_RATIO)[None, :])
         m = side_of == side
         sk, sy, sc, si, std, ss = kind[m], yards[m], comp[m], intc[m], td[m], sim_of[m]
+        cp_side = tmpl.cp[pidx][m] if tmpl.cp is not None else None
         q = tp.qb_idx
         so_ = qbo[m]
         sb_ = qbb[m]
         # QB on the field for each play: the backup after a simulated starter exit
         qi = np.where(so_ & (b2 >= 0), b2, q)
+        if tp.qb_scr_mult != 1.0 and q >= 0:
+            from .fixes import adjust_scrambles
+            sk, sy, sc = adjust_scrambles(sk, sy, sc, std, qi == q, tp.qb_scr_mult,
+                                          aux_rng or np.random.default_rng(0),
+                                          PASS, PASS_NT, SACK, SCRAM)
         if q >= 0:
             def addq(stat, mask, val=1):
                 np.add.at(st[stat], (ss[mask], qi[mask]), val if np.isscalar(val) else val[mask])
@@ -632,6 +749,14 @@ def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator
             b = np.digitize(sy[tm], REC_BINS[1:-1])
             cat = np.where(sc[tm] == 1, 1 + b + NRB * std[tm], 0)
             rows_ = np.where(sb_[tm][:, None], tshare_b[ss[tm]], tshare[ss[tm]])
+            if tp.catch_r is not None and cp_side is not None:
+                # catch skill: P(result | receiver) from the play's own expected completion
+                eff = np.column_stack([np.ones(K)]
+                                      + [tp.rec_bins[:, b] for b in range(NRB)]
+                                      + [tp.rec_bins[:, b] * tp.rec_td_ratio for b in range(NRB)])
+                c_ = np.where(np.isfinite(cp_side[tm]), cp_side[tm], 0.65).clip(1e-3, 1 - 1e-3)
+                pc = 1 / (1 + np.exp(-(np.log(c_ / (1 - c_))[:, None] + tp.catch_r[None, :])))
+                rows_ = rows_ * np.where((sc[tm] == 1)[:, None], pc, 1 - pc)
             r = _sample_players(rows_, eff, cat, rng.random(tm.sum()))
             s_ = ss[tm]
             np.add.at(st["targets"], (s_, r), 1)
