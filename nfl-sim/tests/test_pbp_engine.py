@@ -1,0 +1,120 @@
+"""Play-by-play engine (Stage 1): replay from seed, walk-forward data, bookkeeping invariants."""
+from __future__ import annotations
+
+import datetime as dt
+import tomllib
+
+import numpy as np
+import pytest
+
+from nflsim.pbp_engine import data as D
+from nflsim.pbp_engine.engine import CONFIG, PS, TS, Params, simulate
+
+pytestmark = pytest.mark.skipif(not CONFIG.exists(), reason="run python -m nflsim.pbp_engine.fit first")
+
+
+@pytest.fixture(scope="module")
+def P():
+    return Params()
+
+
+@pytest.fixture(scope="module")
+def batch(P):
+    return simulate(300, seed=11, params=P, log_sample=5)
+
+
+# ---------------------------------------------------------------- replay
+def test_single_sim_replays_from_its_seed(P, batch):
+    for k in (0, 7, 211):
+        one = simulate(seeds=batch.seeds[[k]], params=P, log_sample=1)
+        assert (one.score[0] == batch.score[k]).all()
+        assert np.array_equal(one.team[0], batch.team[k])
+        assert np.array_equal(one.player[0], batch.player[k])
+
+
+def test_replay_independent_of_batch_and_trace(P, batch):
+    sub = simulate(seeds=batch.seeds[[3, 0, 250]], params=P, log_sample=3, trace=True)
+    for j, k in enumerate((3, 0, 250)):
+        assert np.array_equal(sub.team[j], batch.team[k])
+    assert sub.logs[1] == batch.logs[0]  # sampled play log identical too
+
+
+def test_store_roundtrip(tmp_path, P, batch):
+    from nflsim.pbp_engine.store import load, replay, save
+    f = save(batch, tmp_path / "s.npz")
+    z = load(f)
+    assert np.array_equal(z["score"], batch.score)
+    assert np.allclose(z["team"], batch.team) and np.allclose(z["player"], batch.player)
+    assert len(z["logs"]) == 5 and z["logs"][2] == batch.logs[2]
+    assert (z["margin"] == batch.margin).all()
+    r = replay(int(z["seeds"][42]), P)
+    assert (r.score[0] == z["score"][42]).all()
+
+
+# ---------------------------------------------------------------- walk-forward
+def test_loader_never_returns_games_on_or_after_as_of():
+    as_of = dt.date(2024, 11, 3)
+    d = D.load_pbp(as_of, n_seasons=2, include_current=True)
+    assert d.height > 0
+    assert d["gdate"].max() < as_of
+
+
+def test_completed_seasons_only_by_default():
+    as_of = dt.date(2024, 11, 3)
+    d = D.load_pbp(as_of, n_seasons=3)
+    assert set(d["season"].unique().to_list()) == {2021, 2022, 2023}
+
+
+def test_config_fit_used_only_data_before_its_as_of():
+    c = tomllib.load(open(CONFIG, "rb"))["meta"]
+    as_of = dt.date.fromisoformat(c["as_of"])
+    assert "fit_date" in c
+    d = D.load_pbp(as_of, seasons=c["seasons"])
+    assert d["gdate"].max() < as_of
+    assert d["game_id"].n_unique() == c["n_games"]
+
+
+# ---------------------------------------------------------------- invariants
+def test_points_add_up(batch):
+    T = batch.team
+    g = lambda k: T[..., TS[k]]  # noqa: E731
+    opp = lambda k: T[:, ::-1, TS[k]]  # noqa: E731
+    pts = 6 * g("td") + g("xp_made") + 2 * g("two_made") + 3 * g("fg_made") + 2 * opp("safeties_allowed") \
+        + 2 * g("def_two_pt")
+    assert np.array_equal(pts, g("points"))
+    assert np.array_equal(g("points"), batch.score)
+
+
+def test_player_lines_sum_to_team(batch):
+    T, PL = batch.team, batch.player
+    for ps, ts in [("pass_att", "pass_att"), ("pass_cmp", "pass_cmp"), ("pass_int", "ints"),
+                   ("rush_att", "rush_att"), ("rec", "pass_cmp"), ("fg_made", "fg_made")]:
+        assert np.allclose(PL[..., PS[ps]].sum(2), T[..., TS[ts]]), ps
+    assert np.allclose(PL[..., PS["rec_yds"]].sum(2), PL[..., PS["pass_yds"]].sum(2))
+
+
+def test_games_end_and_overtime_ties(batch):
+    tie = batch.score[:, 0] == batch.score[:, 1]
+    assert not (tie & ~batch.ot).any()  # regulation ties always go to OT
+    drives = batch.team[..., TS["drives"]].sum(1)
+    assert drives.min() >= 12 and drives.max() < 40
+
+
+# ---------------------------------------------------------------- situational check
+def test_urgency_bands():
+    from nflsim.pbp_engine.features import URG_NAMES, score_band, time_band, urgency
+    assert list(score_band([-17, -16, -9, -8, -1, 0, 1, 8, 9, 16, 17])) == [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6]
+    assert list(time_band([1, 2, 2, 4, 4, 4, 5], [100, 121, 120, 301, 300, 120, 500])) == [0, 0, 1, 2, 3, 4, 2]
+    U = urgency(np.array([-3, 5, 0]), np.array([4, 2, 1]), np.array([100, 100, 900]), np.array([1, 2, 1]))
+    assert U.shape == (3, len(URG_NAMES)) and U[2].sum() == 0  # early game: no urgency column
+    assert U[0].sum() == 2 and U[1].sum() == 1                  # 1st down adds its own column
+
+
+def test_situational_report_runs(P):
+    from nflsim.pbp_engine.situational import report
+    r = simulate(150, seed=4, params=P, log_sample=0, record_snaps=True)
+    d = D.load_pbp(dt.date(2025, 3, 1), n_seasons=1)
+    lines, flags, summ = report(d, r)
+    text = "\n".join(lines)
+    assert "Dropback rate on 1st & 10" in text and "Team pass attempts by final margin" in text
+    assert set(summ) == {"dropback_all", "dropback_1st10", "pace"}
