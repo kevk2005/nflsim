@@ -28,6 +28,8 @@ Besides the design doc's market and backtest checks:
    chart. Use snap-based slots for all seasons, then refit usage, on-field and carrier weights. The overfitting
    check's held fix 3 (blowout, two-minute and red-zone on-field cells) gets redone here. See `docs/backlog.md`,
    "Data quality".
+   Snap counts (`data/raw/snap_counts`) are keyed by PFR player ids: map them to gsis ids with the nflverse
+   player table and report every player that doesn't match.
 1. **Non-QB in-game injuries**, built on the fix-3 exit structure in `pbp_engine/exits.py`:
    - exposure snaps
    - involvement types per position: RB carries and catches, WR/TE catches and hits after the catch

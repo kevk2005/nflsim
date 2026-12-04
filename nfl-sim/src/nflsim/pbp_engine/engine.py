@@ -1297,6 +1297,9 @@ class Game:
             return
         np.add.at(self.qb_tov, (i, p), (qb == QB1) & ~self.qb_out[i, p])
         self.tadd(i, p, "ints")
+        for dn, a_ in ((3, "third_att"), (4, "fourth_att")):  # an interception is a failed 3rd/4th down
+            m = self.down[i] == dn
+            self.tadd(i[m], p[m], a_)
         self.padd(i, p, qb, "pass_int")
         uu = self.u(i, 2)
         catch = yl - ay  # distance from the catch point to the offense's goal
@@ -1479,6 +1482,15 @@ class Game:
         fl = fl & ~nullified
         td = td & ~nullified
         saf = saf & ~nullified & ~(acc_pen & add_on)
+        # 3rd/4th-down attempts and conversions, counted the way nflverse does: every snap not wiped out by an
+        # accepted replay-the-down penalty is an attempt; a TD is a conversion; a lost fumble or safety is not.
+        counted = ~(acc_pen & replay)
+        fd_any = ((eff_gain >= togo0) | (auto_fd & acc_pen)) & ~(acc_pen & off_pen)
+        conv = td | (fd_any & ~fl & ~saf)
+        for dn, a_, c_ in ((3, "third_att", "third_conv"), (4, "fourth_att", "fourth_conv")):
+            m = (down0 == dn) & counted
+            self.tadd(i[m], p[m], a_)
+            self.tadd(i[m & conv], p[m & conv], c_)
         # clock: duration by play type; stops on incompletions, late out-of-bounds, scores, turnovers
         dk = {"run": "run", "scramble": "scramble", "complete": "complete", "sack": "complete", "incomplete": "incomplete"}[kind]
         dur = self.P.dur[dk].draw(uu[:, 3], integer=False)
@@ -1560,16 +1572,7 @@ class Game:
         ii = i[j]
         ny = yl0[j] - eff_gain[j]
         ny = np.clip(ny, 1, 99)
-        # third/fourth down tracking (play counts only if not replayed)
-        counted = ~(acc_pen[j] & replay[j])
-        d3 = (down0[j] == 3) & counted
-        d4 = (down0[j] == 4) & counted
-        fd = (eff_gain[j] >= togo0[j]) | (auto_fd[j] & acc_pen[j])
-        fd = fd & ~(acc_pen[j] & off_pen[j])
-        self.tadd(ii[d3], p[j][d3], "third_att")
-        self.tadd(ii[d3 & fd], p[j][d3 & fd], "third_conv")
-        self.tadd(ii[d4], p[j][d4], "fourth_att")
-        self.tadd(ii[d4 & fd], p[j][d4 & fd], "fourth_conv")
+        fd = fd_any[j]
         self.tadd(ii[fd], p[j][fd], "first_downs")
         self.yl[ii] = ny
         newd = np.where(fd, 1, np.where(acc_pen[j] & replay[j], down0[j], down0[j] + 1))

@@ -2,7 +2,7 @@
 
 20,000 simulated games of two league-average teams (seed 2026) vs 816 real regular-season games (2023-2025). Config fit 2026-12-03 on seasons [2023, 2024, 2025].
 
-Run time: 33.0 s for 20,000 games (16.5 s per 10,000).
+Run time: 35.9 s for 20,000 games (17.9 s per 10,000).
 
 *Real game-level spread includes real team-strength differences; Stage 1 teams are identical, so smaller SDs are expected.
 
@@ -78,7 +78,7 @@ Run time: 33.0 s for 20,000 games (16.5 s per 10,000).
 
 | Check | Real (2023-25) | Simulated | Diff | Tolerance | OK |
 |---|---:|---:|---:|---:|:--:|
-| 3rd-down conversion | 39.6% | 38.0% | -4.0% | ±4% | yes |
+| 3rd-down conversion | 39.6% | 39.7% | +0.2% | ±4% | yes |
 | 4th-down go rate | 21.1% | 21.1% | -0.1% | ±8% | yes |
 | 4th-down decisions per team | 7.45 | 7.17 | -3.8% | ±6% | yes |
 | Punts per team | 3.82 | 3.8 | -0.6% | ±6% | yes |

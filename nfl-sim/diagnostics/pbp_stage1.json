@@ -25,7 +25,7 @@
  "ints_per_team": 0.774025,
  "sacks_per_team": 2.4875,
  "first_downs_per_team": 19.86615,
- "third_down_conv": 0.3803477132131452,
+ "third_down_conv": 0.39703689489611943,
  "drives_per_team": 11.076425,
  "drive_share_TD": 0.21757697090893496,
  "drive_share_FG": 0.16087320593061388,
