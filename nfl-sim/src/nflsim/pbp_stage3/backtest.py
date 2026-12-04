@@ -124,7 +124,18 @@ def anchor_split(P, R, th, ta, gap, rule, n_per, seed, playoff, log=print):
     return d, pass_weight(d, gap, rule)
 
 
-def run_job(name: str, log=print) -> pl.DataFrame:
+def stored_shift(name: str, games: pl.DataFrame):
+    """(d, W) from an earlier run's output (same games, same seed), so a rerun can skip the anchor solve."""
+    old = pl.read_parquet(OUT / f"{name}.parquet").filter(pl.col("stat") == "pass_att")
+    m = {(g, s): (x, w) for g, s, x, w in zip(old["game_id"], old["side"], old["shift"], old["w_pass"])}
+    d, W = np.zeros((games.height, 2)), np.full((games.height, 2), 0.5)
+    for i, gid in enumerate(games["game_id"]):
+        for side in (0, 1):
+            d[i, side], W[i, side] = m[(gid, side)]
+    return d, W
+
+
+def run_job(name: str, log=print, reuse_shift: bool = False) -> pl.DataFrame:
     which, s3, anchored, rule = JOBS[name]
     cfg, games, R, info = inputs()
     chg = (info["qb_change_home"] | info["qb_change_away"]).to_numpy()
@@ -139,7 +150,10 @@ def run_job(name: str, log=print) -> pl.DataFrame:
     G = games.height
     log(f"{name}: {G} games, Stage 3 term {'on' if s3 else 'off'}, anchor {'on' if anchored else 'off'}, split {rule}")
     d, W = np.zeros((G, 2)), np.full((G, 2), 0.5)
-    if anchored:
+    if anchored and reuse_shift:
+        d, W = stored_shift(name, games)
+        log(f"  reusing the stored anchor shift and pass weight from {name}.parquet")
+    elif anchored:
         sp, tl = games["spread_line"].cast(pl.Float64).to_numpy(), games["total_line"].cast(pl.Float64).to_numpy()
         d, W = anchor_split(P, R, (tl + sp) / 2, (tl - sp) / 2, gap, rule, S.ANCHOR_SOLVE_SIMS, SEED, po, log)
         d = np.where(np.isfinite(d), d, 0.0)
@@ -157,7 +171,9 @@ def run_job(name: str, log=print) -> pl.DataFrame:
                 v = {st: PL[k, :, side, 0, PS[st]] for st in QB_STATS}
                 v["rb_carries"] = PL[k, :, side, RB_SLOTS, PS["rush_att"]].sum(0)
                 v["dropbacks"] = TM[k, :, side, TS["dropbacks"]]
-                v["designed_runs"] = TM[k, :, side, TS["designed_runs"]]
+                # the engine never fills TS["designed_runs"]; its team rush_att counts designed runs and
+                # scrambles (not kneels), so designed runs = rush_att - scrambles (the real data's definition)
+                v["designed_runs"] = TM[k, :, side, TS["rush_att"]] - TM[k, :, side, TS["scrambles"]]
                 v["pass_rate"] = v["dropbacks"] / np.maximum(v["dropbacks"] + v["designed_runs"], 1)
                 base = {"game_id": games["game_id"][int(gi)], "side": side,
                         "team": games["home_team" if side == 0 else "away_team"][int(gi)],
@@ -179,11 +195,12 @@ def main(argv=None):
     ap.add_argument("--job", choices=list(JOBS))
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--workers", type=int, default=5)
+    ap.add_argument("--reuse-shift", action="store_true", help="rerun from each job's stored anchor shift")
     a = ap.parse_args(argv)
     if a.job:
-        run_job(a.job)
+        run_job(a.job, reuse_shift=a.reuse_shift)
         return 0
-    todo = [j for j in JOBS if not (OUT / f"{j}.parquet").exists()]
+    todo = list(JOBS) if a.reuse_shift else [j for j in JOBS if not (OUT / f"{j}.parquet").exists()]
     OUT.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
     running = []
@@ -191,7 +208,8 @@ def main(argv=None):
         while todo and len(running) < a.workers:
             j = todo.pop(0)
             f = open(OUT / f"{j}.log", "w")
-            running.append((j, subprocess.Popen([sys.executable, "-m", "nflsim.pbp_stage3.backtest", "--job", j],
+            running.append((j, subprocess.Popen([sys.executable, "-u", "-m", "nflsim.pbp_stage3.backtest", "--job", j]
+                                                + (["--reuse-shift"] if a.reuse_shift else []),
                                                 stdout=f, stderr=subprocess.STDOUT, env=env), f))
             print(f"started {j}", flush=True)
         time.sleep(10)
