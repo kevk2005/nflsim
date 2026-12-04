@@ -36,14 +36,29 @@ Nothing here touches /root (the app deployment) or the frozen engine. Only
 
 6. Cron (after the OK): install crontab.txt.
 
-Grading runs on the PC: `scripts/fetch_forward_odds.sh` copies data/forward_odds/<season> from the VPS,
-then `scripts/forward_grade.py --week NN` writes forward_test/<season>/graded/ (committed).
+## Weekly sim and grading (Tuesday 05:00 ET, retry Wednesday)
 
-## Weekly sim (Tuesday 05:00 ET)
+`python -m nflsim.forward_weekly`: skips with an alert if less than 1.5 GB of RAM (or 3.2 GB RAM + swap)
+is available, runs `nflsim.refresh` in this clone, checks the memory again, then runs the frozen forward
+test for the coming week and posts the files' SHA-256 to Discord (a timestamped record before kickoff).
+Then it grades every predicted week that is final in nflverse and not graded yet (`nflsim.forward_grade`:
+results only, no betting output) and posts a short summary. `--grade-only` (Wednesday cron) retries the
+grading when Monday night's box scores were not in nflverse by Tuesday morning.
 
-`python -m nflsim.forward_weekly`: skips with an alert if less than 1.5 GB of RAM is available, runs
-`nflsim.refresh` in this clone, checks the memory again, then runs the frozen forward test for the coming
-week. It posts the files' SHA-256 to Discord (a timestamped record before kickoff). With a write deploy key
-and `FORWARD_GIT_PUSH=1` in .env it also commits and pushes them. Without it, fetch the files to the PC and
-commit there. Needs data/raw and data/processed copied from the PC once (about 400 MB, without
-data/raw/odds); the cache is rebuilt on the first run.
+Needs data/raw and data/processed copied from the PC once (about 400 MB, without data/raw/odds); the cache
+is rebuilt on the first run.
+
+Results branch: predictions and grades are written to a worktree of the `forward-results` branch
+(`FORWARD_OUT` in .env) and, with `FORWARD_GIT_PUSH=1`, committed and pushed there, never to any other
+branch (the code checks the worktree's branch and pushes an explicit `HEAD:refs/heads/forward-results`).
+The push uses a deploy key with write access (`~/.ssh/nflsim_results`) through the remote `results`:
+
+    ssh-keygen -t ed25519 -N "" -C "nflsim VPS forward-results" -f ~/.ssh/nflsim_results
+    # add ~/.ssh/nflsim_results.pub on GitHub: repo -> Settings -> Deploy keys, "Allow write access"
+    cd ~/nflsim && git remote add results git@github.com:kevk2005/nflsim.git
+    git config core.sshCommand "ssh -i ~/.ssh/nflsim_results -o IdentitiesOnly=yes"
+    git fetch origin forward-results && git worktree add ~/forward_results forward-results
+    # .env: FORWARD_OUT=/home/kevin/forward_results/nfl-sim/forward_test   FORWARD_GIT_PUSH=1
+
+A write deploy key can push to any branch, so a ruleset on GitHub restricts updates on every branch
+except `forward-results` (repository admins bypass).

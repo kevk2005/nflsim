@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import subprocess
 import tomllib
 from pathlib import Path
@@ -36,7 +37,8 @@ from .engine import PS, Params, SLOTS, TS
 from .fit import slot_ranks
 
 ROOT = D.ROOT
-OUT = ROOT / "forward_test"
+# FORWARD_OUT (environment): write somewhere else, e.g. the VPS's forward-results worktree
+OUT = Path(os.environ["FORWARD_OUT"]) if os.environ.get("FORWARD_OUT") else ROOT / "forward_test"
 CONFIG = ROOT / "config" / "pbp_engine.toml"
 FREEZE = ROOT / "config" / "forward_freeze.json"
 ENGINE_FILES = sorted((ROOT / "src" / "nflsim" / "pbp_engine").glob("*.py"))

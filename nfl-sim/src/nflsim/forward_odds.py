@@ -23,7 +23,7 @@ Safety:
 
 Files (git-ignored, under data/forward_odds/<season>/): raw/<kind>_<what>_<utc>.json (every response),
 market_props.parquet and market_lines.parquet (one row per book x player/team x side), state.json
-(what was pulled), runs.jsonl (one line per run). Grading (scripts/forward_grade.py) matches player
+(what was pulled), runs.jsonl (one line per run). Grading (nflsim.forward_grade) matches player
 names to player ids on the machine that grades.
 
 Alerts: on any failure, a Discord message (DISCORD_WEBHOOK_URL) and a healthchecks.io /fail ping;
