@@ -48,12 +48,25 @@ def km_quantiles(values: np.ndarray, censored: np.ndarray, top: float = 99.0, st
     return np.maximum.accumulate(out)
 
 
+def weighted_quantiles(v: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """Quantiles at PROBS of values v with weights w (each value sits at the middle of its weight)."""
+    o = np.argsort(v, kind="stable")
+    v, w = v[o], w[o]
+    cw = (np.cumsum(w) - 0.5 * w) / w.sum()
+    return np.interp(PROBS, cw, v)
+
+
 def fit_table(values: np.ndarray, keys: np.ndarray, dims: list[int], min_n: int = 150,
-              censored: np.ndarray | None = None, km: dict | None = None) -> dict:
+              censored: np.ndarray | None = None, km: dict | None = None, weights: np.ndarray | None = None) -> dict:
     """values: (n,), keys: (n, len(dims)) ints. Returns {'dims', 'n', 'q'} with dense cells.
 
     ``censored`` marks values that are lower bounds (gains stopped by the goal line).
+    ``weights`` (uncensored tables only): per-value weights, e.g. recency by season (Stage 2).
     """
+    if weights is not None:
+        if censored is not None:
+            raise ValueError("weights are only supported for uncensored tables")
+        return _fit_table_weighted(values, keys, dims, min_n, np.asarray(weights, float))
     values = np.asarray(values, float)
     keys = np.asarray(keys, int).reshape(len(values), len(dims))
     cens = np.zeros(len(values), bool) if censored is None else np.asarray(censored, bool)
@@ -69,6 +82,23 @@ def fit_table(values: np.ndarray, keys: np.ndarray, dims: list[int], min_n: int 
                 v = values[m]
                 q[ci] = qfun(v, cens[m]) if len(v) else allq
                 ns[ci] = m.sum() if depth == len(dims) else -int(m.sum())  # negative: borrowed from parent
+                break
+    return {"dims": list(dims), "n": ns.tolist(), "q": np.round(q, 3).tolist()}
+
+
+def _fit_table_weighted(values, keys, dims, min_n, weights) -> dict:
+    values = np.asarray(values, float)
+    keys = np.asarray(keys, int).reshape(len(values), len(dims))
+    cells = list(itertools.product(*[range(k) for k in dims]))
+    q = np.zeros((len(cells), len(PROBS)))
+    ns = np.zeros(len(cells), int)
+    allq = weighted_quantiles(values, weights) if len(values) else np.zeros(len(PROBS))
+    for ci, cell in enumerate(cells):
+        for depth in range(len(dims), -1, -1):
+            m = np.all(keys[:, :depth] == np.array(cell[:depth])[None, :], axis=1) if depth else np.ones(len(values), bool)
+            if m.sum() >= min_n or depth == 0:
+                q[ci] = weighted_quantiles(values[m], weights[m]) if m.any() else allq
+                ns[ci] = m.sum() if depth == len(dims) else -int(m.sum())
                 break
     return {"dims": list(dims), "n": ns.tolist(), "q": np.round(q, 3).tolist()}
 

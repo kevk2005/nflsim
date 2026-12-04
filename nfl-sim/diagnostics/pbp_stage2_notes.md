@@ -17,3 +17,20 @@ Skill = share of game-to-game variation the team's past explains. Timeout habits
 term would add noise, not fix the gap. **Not added to the engine.** The spike / late-timeout gap is a
 league-level end-of-half modeling issue (sim offenses reach the last seconds with a timeout left more often).
 Open for the user: fix it at league level in Stage 2, or leave it in the backlog.
+
+## Step 5: recency weights for time between snaps
+
+Stage plan item 8. Mean runoff (normal tempo) by season: 2022 30.45 s, 2023 30.32, 2024 30.42, 2025 30.98,
+2026 30.82. `diagnostics/stage2_recency.py` trains on 3 seasons with weights r^(seasons before the latest) and
+scores the next season's cell means:
+
+| r | Tuning loss (test 2021-24) | Holdout loss (test 2025, 2026) |
+|---:|---:|---:|
+| 1.0 (equal, Stage 1) | 2.78 | 1.53 |
+| 0.6 | 2.54 | 1.48 |
+| **0.4 (chosen)** | **2.49** | 1.50 |
+| 0.2 | 2.55 | 1.58 |
+
+Applied to the runoff and out-of-bounds runoff tables (2023/2024/2025 weights 0.16/0.4/1). The 2024->2025 jump
+(+0.66 s) can't be predicted from earlier seasons by any weighting; recency mostly helps 2026. Quick check:
+plays per team 62.7 -> 62.4, drives 11.1 -> 11.0.

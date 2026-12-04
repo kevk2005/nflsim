@@ -811,11 +811,15 @@ def _fit_clock(d: pl.DataFrame) -> dict:
     # which is what the engine knows when it draws the runoff
     tband, sband = tempo(qtr, np.maximum(clock_now - kd, 0), _np(s, "sd"))
     run_m = clean & ~stops & np.isin(kind, ["run", "pass", "kneel"]) & (oob == 0)
-    t_run = fit_table(runoff[run_m], np.column_stack([tband, sband, grp])[run_m], [N_TB, N_SB, 4], 60)
+    # Stage 2 (stage plan item 8): time between snaps drifts by season, so the runoff tables weight each
+    # season RECENCY_R ** (seasons before the latest); RECENCY_R was tuned on 2021-2024 (next-season error)
+    season = _np(s, "season")
+    rw = RECENCY_R ** (season.max() - season)
+    t_run = fit_table(runoff[run_m], np.column_stack([tband, sband, grp])[run_m], [N_TB, N_SB, 4], 60, weights=rw[run_m])
     t_run["key"] = "time band x score band x previous play (run/scramble, completion, sack, kneel)"
     # out of bounds outside the late windows: clock restarts on the ready signal
     oob_m = clean & (oob == 1) & ~stops & np.isin(kind, ["run", "pass"])
-    t_oob = fit_table(runoff[oob_m], np.column_stack([tband, sband])[oob_m], [N_TB, N_SB], 80)
+    t_oob = fit_table(runoff[oob_m], np.column_stack([tband, sband])[oob_m], [N_TB, N_SB], 80, weights=rw[oob_m])
     # end of half when the offense needs the clock: runoff by seconds left and field-goal range.
     # When the half expired before another snap, the runoff is only known to be >= the time left
     # (censored), so the fit reproduces how often real teams run out of time.
@@ -838,11 +842,16 @@ def _fit_clock(d: pl.DataFrame) -> dict:
     dur["kickoff"]["note"] = "2025+ kickoff rules"
     return {"duration": dur, "runoff": t_run, "runoff_oob": t_oob, "runoff_before_timeout": t_pre,
             "runoff_end_half": t_end,
+            "recency": {"r": RECENCY_R, "applies_to": ["runoff", "runoff_oob"],
+                        "season_weights": {int(x): round(RECENCY_R ** (season.max() - x), 4) for x in np.unique(season)},
+                        "tuned": "2021-2024: mean squared error of next season's runoff cell means, r in 1/0.8/0.6/0.4/0.2/0 "
+                                 "-> 0.4 (2.49 vs 2.78 equal weights); holdout 2025-26 1.50 vs 1.53"},
             "time_bands": TIME_BAND_NAMES, "score_bands": SCORE_BAND_NAMES, "runoff_groups": RUNOFF_GROUPS, "kneel_duration": 1.0,
             "note": "durations: snap-to-next-snap gaps on plays that stop the clock; runoff: snap-to-snap gap minus "
                     "mean duration on running-clock plays"}
 
 
+RECENCY_R = 0.4        # season weight ratio for the runoff tables (diagnostics/stage2_recency.py)
 END_HALF_SECS = 35      # the end-of-half tables apply when the clock after the play is at or below this
 FG_RANGE_YL = 40        # ball at or inside the opponent 40 (a 57-yard try or shorter)
 
