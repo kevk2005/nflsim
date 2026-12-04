@@ -4,7 +4,9 @@
     python -m nflsim.pbp_engine.forward --week 14              # before the week's first unplayed game
 
 Writes forward_test/<season>/week<NN>_games.csv and week<NN>_props.csv (committed to git: the commit time
-is the proof the predictions came before kickoff). Only games not yet played and not yet started on the
+is the proof the predictions came before kickoff), and week<NN>_prop_pctl.csv: the 1st-99th percentile of
+every prop stat (P(over) at any line for the market comparison; added 2026-12-04, the other two files are
+unchanged byte for byte). Only games not yet played and not yet started on the
 run date are predicted; a later run for the same week adds games, it never overwrites a saved one.
 
 Frozen engine: FREEZE lists the git tag and the SHA-256 of every engine source file and the config. The
@@ -23,6 +25,7 @@ import hashlib
 import json
 import subprocess
 import tomllib
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -39,6 +42,8 @@ FREEZE = ROOT / "config" / "forward_freeze.json"
 ENGINE_FILES = sorted((ROOT / "src" / "nflsim" / "pbp_engine").glob("*.py"))
 SIMS = 4000
 SEED = 2026
+PCTLS = list(range(1, 100))
+PCTL_COLS = [f"p{q:02d}" for q in PCTLS]
 PROP_SLOTS = ["QB1", "RB1", "RB2", "WR1", "WR2", "WR3", "TE1"]
 PROP_STATS = {"QB1": ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds"],
               "RB": ["rush_att", "rush_yds", "targets", "rec", "rec_yds"],
@@ -82,10 +87,11 @@ def depth_slots(game_ids: list[str]) -> pl.DataFrame:
     return sl.join(names, on="player_id", how="left")
 
 
-def predict(season: int, week: int, today: dt.date, sims: int = SIMS, seed: int = SEED, log=print):
+def predict(season: int, week: int, today: dt.date, sims: int = SIMS, seed: int = SEED, log=print,
+            with_pctl: bool = False):
     games = week_games(season, week, today)
     if games.height == 0:
-        return None, None
+        return (None, None, None) if with_pctl else (None, None)
     cfg = tomllib.load(open(CONFIG, "rb"))
     P = Params(CONFIG)
     R, info = S.game_inputs(games, cfg, today)
@@ -111,7 +117,7 @@ def predict(season: int, week: int, today: dt.date, sims: int = SIMS, seed: int 
     # props: (G, sims, 2, slots, stats)
     PLg = r.player.reshape(G, sims, 2, r.player.shape[2], r.player.shape[3])
     ds = depth_slots(games["game_id"].to_list())
-    rows = []
+    rows, prow = [], []
     for gi, (gid, ht, at) in enumerate(zip(games["game_id"], games["home_team"], games["away_team"])):
         for side, team in ((0, ht), (1, at)):
             for slot in PROP_SLOTS:
@@ -125,11 +131,29 @@ def predict(season: int, week: int, today: dt.date, sims: int = SIMS, seed: int 
                     q10, q50, q90 = np.quantile(v, [0.1, 0.5, 0.9])
                     rows.append({**base, "stat": st, "mean": float(v.mean()), "median": float(q50),
                                  "p10": float(q10), "p90": float(q90), "p_over_line": None})
+                    prow.append({**base, "stat": st, **dict(zip(PCTL_COLS, np.percentile(v, PCTLS).astype(float)))})
                 td = (x[:, PS["rush_td"]] + x[:, PS["rec_td"]]) >= 1
                 rows.append({**base, "stat": "anytime_td", "mean": float(td.mean()), "median": None, "p10": None,
                              "p90": None, "p_over_line": None})
     props = pl.DataFrame(rows, infer_schema_length=None).drop("p_over_line")
+    if with_pctl:
+        return gm, props, pl.DataFrame(prow, infer_schema_length=None)
     return gm, props
+
+
+def save_pctl(pct: pl.DataFrame, season: int, week: int, stamp: dict) -> Path:
+    """Percentile file, separate from the games/props files (which save() writes exactly as before)."""
+    d = OUT / str(season)
+    d.mkdir(parents=True, exist_ok=True)
+    fq = d / f"week{week:02d}_prop_pctl.csv"
+    pct = pct.with_columns(**{k: pl.lit(v) for k, v in stamp.items()})
+    if fq.exists():   # never overwrite: add only games not saved yet
+        old = pl.read_csv(fq, infer_schema_length=None)
+        pct = pl.concat([old, pct.filter(~pl.col("game_id").is_in(old["game_id"].unique().to_list()))
+                         .cast({k: v for k, v in old.schema.items() if k in pct.columns}, strict=False)],
+                        how="diagonal_relaxed")
+    pct.write_csv(fq, float_precision=4)
+    return fq
 
 
 def save(gm: pl.DataFrame, props: pl.DataFrame, season: int, week: int, stamp: dict) -> tuple:
@@ -170,12 +194,13 @@ def main(argv=None) -> int:
         print(f"engine differs from frozen version {tag}: {diff}")
         return 1
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    gm, props = predict(a.season, a.week, a.today, a.sims)
+    gm, props, pct = predict(a.season, a.week, a.today, a.sims, with_pctl=True)
     if gm is None:
         print("no unplayed games that week on or after", a.today)
         return 0
     stamp = {"engine": tag, "frozen": ok, "commit": commit, "predicted_on": a.today.isoformat(), "sims": a.sims}
     fg, fp = save(gm, props, a.season, a.week, stamp)
+    save_pctl(pct, a.season, a.week, stamp)
     print(gm.select("game_id", "spread_line", "total_line", "anc_margin", "anc_total", "anc_wp", "plays_home", "plays_away"))
     print(f"saved {fg} and {fp}")
     return 0
