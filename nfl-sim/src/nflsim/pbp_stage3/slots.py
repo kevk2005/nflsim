@@ -59,9 +59,12 @@ def _gamedays() -> pl.DataFrame:
     return g.select("game_id", pl.col("gameday").cast(pl.Date))
 
 
-def history_rows(sc: pl.DataFrame, drop_exits: bool | None = None) -> pl.DataFrame:
+def history_rows(sc: pl.DataFrame, drop_exits: bool | None = None, exits: pl.DataFrame | None = None) -> pl.DataFrame:
     """Snap rows for the walk-forward history: with [snap_slots] exits_out (item 1c, 2026-12-05) a player's
-    injury-exit games are left out, like missed games (a 20% injury game no longer lowers his estimate)."""
+    injury-exit games are left out, like missed games (a 20% injury game no longer lowers his estimate).
+    exits: (player_id, game_id) to leave out instead of the participation-based exits (exit-proxy check)."""
+    if exits is not None:
+        return sc.join(exits.select("player_id", "game_id"), on=["player_id", "game_id"], how="anti")
     if drop_exits is None:
         drop_exits = bool(tomllib.loads(S3_CFG.read_text()).get("snap_slots", {}).get("exits_out", False))
     if not drop_exits:
@@ -153,12 +156,13 @@ def fit(log=print) -> dict:
             "n": len(y), "chart_rank_rmse": float(np.sqrt(((np.array([r[3] for r in rows]) - y) ** 2).mean()))}
 
 
-def build(params: dict | None = None, log=print, roles_path=None, out=None, drop_exits: bool | None = None) -> pl.DataFrame:
+def build(params: dict | None = None, log=print, roles_path=None, out=None, drop_exits: bool | None = None,
+          exits: pl.DataFrame | None = None) -> pl.DataFrame:
     p = params or _params()
     out_path = out or OUT
     roles = pl.read_parquet(roles_path or D.PROCESSED / "roles.parquet")
     sc = snap_rows()
-    hist = history(history_rows(sc, drop_exits))
+    hist = history(history_rows(sc, drop_exits, exits))
     imp = impute_table(roles.filter(pl.col("position").is_in(POSITIONS)), sc)
     gd = _gamedays()
     r = roles.join(gd, on="game_id", how="left").with_columns(season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32))
