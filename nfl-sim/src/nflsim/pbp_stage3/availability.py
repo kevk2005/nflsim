@@ -69,7 +69,7 @@ def _injuries(seasons) -> pl.DataFrame:
     return pl.concat(fr, how="diagonal_relaxed")
 
 
-def slot_games(seasons, roles_path=None) -> pl.DataFrame:
+def slot_games(seasons, roles_path=None, all_players: bool = False) -> pl.DataFrame:
     """One row per slot player-game: game_id, team, player_id, slot, grp, season, week, status (final report:
     Questionable or none), prac, active, n_team (team offensive plays), last (index of his last on-field play),
     evid (injury next week or missed the next game), exit, exit_play."""
@@ -79,7 +79,11 @@ def slot_games(seasons, roles_path=None) -> pl.DataFrame:
     rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
     roles = roles.with_columns(slot=pl.Series([SLOTS[rk[(g, p)]] if rk.get((g, p), -1) >= 0 else None
                                                for g, p in zip(roles["game_id"], roles["player_id"])], dtype=pl.Utf8))
-    roles = roles.filter(pl.col("slot").is_in(AV_SLOTS)).select("game_id", "team", "player_id", "slot", "season")
+    if all_players:          # every RB / FB / WR / TE on the pregame list (item 1c: exits for the snap history)
+        roles = roles.with_columns(slot=pl.when(pl.col("position") == "FB").then(pl.lit("RB1")).otherwise(
+            pl.col("position") + "1")).select("game_id", "team", "player_id", "slot", "season")
+    else:
+        roles = roles.filter(pl.col("slot").is_in(AV_SLOTS)).select("game_id", "team", "player_id", "slot", "season")
     part = pl.concat([pl.read_parquet(D.RAW / "participation" / f"{s}.parquet",
                                       columns=["nflverse_game_id", "play_id", "possession_team", "offense_players"])
                       .with_columns(pl.col("play_id").cast(pl.Float64))
@@ -123,6 +127,14 @@ def slot_games(seasons, roles_path=None) -> pl.DataFrame:
     return x.with_columns(listed=pl.col("listed").fill_null(False), played_next=pl.col("played_next").fill_null(False))
 
 
+def exit_games(seasons, roles_path=None) -> pl.DataFrame:
+    """(player_id, game_id) of injury exits (any RB / FB / WR / TE on the pregame list; same rule as the slot
+    exits). The evidence (listed for an injury the next week, or missed the next game) is known before the
+    next game, so leaving these games out of a walk-forward history uses no later information."""
+    x = slot_games(seasons, roles_path=roles_path, all_players=True)
+    return x.filter(pl.col("exit")).select("player_id", "game_id").unique()
+
+
 def unavailable(seasons) -> set:
     """(game_id, team) where a modelled slot player (RB1-2, WR1-3, TE1) was inactive or had an injury exit."""
     x = slot_games(seasons)
@@ -149,7 +161,8 @@ def fit(x: pl.DataFrame, drop_covid: bool = True) -> dict:
     return out
 
 
-DEPTH = {"RB": "RB3", "WR": "WR4", "TE": "TE2"}     # next man up: gets the replace share of an out player
+DEPTH = {"RB": "RB3", "WR": "WR4", "TE": "TE2"}
+REPLACE_USED = False      # known-out test 2026-12-05: proportional with QB shares fixed (see the config)     # next man up: gets the replace share of an out player
 
 
 def _absence_rows(x: pl.DataFrame) -> pl.DataFrame:
@@ -275,6 +288,8 @@ def repl_matrix(section: str = "availability") -> np.ndarray:
     (replace_<slot> if given, else the group's replace)."""
     av = config(section)
     M = np.zeros((len(SLOTS), len(SLOTS)))
+    if not av.get("replace_used", True):        # proportional (QB shares fixed): r recorded but not used
+        return M
     for sl in AV_SLOTS:
         a = av[GROUP[sl]]
         M[SLOTS.index(sl), SLOTS.index(DEPTH[GROUP[sl]])] = a.get(f"replace_{sl}", a.get("replace", 0.0))
@@ -320,7 +335,10 @@ def write(res: dict, check: dict, live: dict, redist: dict | None = None) -> Non
              "# replace = share of an out player's touches given to the next man up at his position (RB3 / WR4 / TE2);",
              "# the rest goes to the other non-QB players in proportion (QB shares held fixed). RB1 and RB2 have their",
              "# own replace (fit 2019-22 on games with one slot player inactive). Used by the backtests (walk-forward).",
-             f'fit_date = "{today}"', f"fit_seasons = {list(FIT)}", f"exit_window = {EXIT_WINDOW}"]
+             f'fit_date = "{today}"', f"fit_seasons = {list(FIT)}", f"exit_window = {EXIT_WINDOW}",
+             "# replace_used = false: on known-out games (stage3/known_out.py, 2026-12-05) replacement did not beat",
+             "# proportional by 1 SE for RB1 / RB2 and lost for WR / TE, so the engine uses proportional (user rule).",
+             f"replace_used = {str(REPLACE_USED).lower()}"]
     for g in GROUPS:
         r, c = res[g], check[g]
         rp = _rp(redist, g)
@@ -331,7 +349,8 @@ def write(res: dict, check: dict, live: dict, redist: dict | None = None) -> Non
     lines = ["", "[availability_live]",
              "# Same model for the forward track (a future v2.1 tag only): refit on 2019-24 without 2021 (user 2026-12-05),",
              "# COVID-list player-games left out; replace as fit on 2019-22.",
-             f'fit_date = "{today}"', f"fit_seasons = {list(LIVE)}", f"exit_window = {EXIT_WINDOW}"]
+             f'fit_date = "{today}"', f"fit_seasons = {list(LIVE)}", f"exit_window = {EXIT_WINDOW}",
+             f"replace_used = {str(REPLACE_USED).lower()}"]
     for g in GROUPS:
         r = live[g]
         rp = _rp(redist, g)

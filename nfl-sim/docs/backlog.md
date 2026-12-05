@@ -98,3 +98,6 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - RB2 top bin after the post-hoc calibration under-predicted (0.3-0.4: +1.5 SE 2019-22, +1.8 SE 2023-24).
 
 - (2026-12-05) WR1 targets calibration slope 0.80 (2019-22) under plain_av: target K1 retest (diagnostics/pbp_stage3_k1_retest.md) keeps K1 = 80 (higher K1 fixes the WR1 slope but hurts CRPS for the other target stats). A WR1-specific prior or shrink could be tried later.
+- (2026-12-05) Touch-share history (usage.Data) still counts injury-exit games; item 1c only took them out of the snap history.
+- (2026-12-05) Proportional redistribution over-credits the main teammate when a slot player is out (RB2 0.56 vs 0.51 actual when RB1 is out; replacement was worse): RB2 rush_att bias +0.45 / +0.50, TE1 targets +0.36, WR2 rec_yds +1.1 / +3.5 in the screen. A partial chain rule could be tested on known-out games.
+- (2026-12-05) After items 1 + 2 some share VRs are slightly below 1 (0.81-0.93, RB2 carry share 2023-24 0.81): mildly wide.

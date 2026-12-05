@@ -59,6 +59,20 @@ def _gamedays() -> pl.DataFrame:
     return g.select("game_id", pl.col("gameday").cast(pl.Date))
 
 
+def history_rows(sc: pl.DataFrame, drop_exits: bool | None = None) -> pl.DataFrame:
+    """Snap rows for the walk-forward history: with [snap_slots] exits_out (item 1c, 2026-12-05) a player's
+    injury-exit games are left out, like missed games (a 20% injury game no longer lowers his estimate)."""
+    if drop_exits is None:
+        drop_exits = bool(tomllib.loads(S3_CFG.read_text()).get("snap_slots", {}).get("exits_out", False))
+    if not drop_exits:
+        return sc
+    from . import availability as AV
+    seasons = sorted(int(x) for x in sc["season"].unique().to_list()
+                     if (D.RAW / "participation" / f"{int(x)}.parquet").exists())
+    ex = AV.exit_games(seasons, roles_path=D.PROCESSED / "roles.parquet")
+    return sc.join(ex, on=["player_id", "game_id"], how="anti")
+
+
 def history(sc: pl.DataFrame) -> dict:
     """player_id -> (gameday ordinals, seasons, pcts), sorted by date."""
     out = {}
@@ -139,12 +153,12 @@ def fit(log=print) -> dict:
             "n": len(y), "chart_rank_rmse": float(np.sqrt(((np.array([r[3] for r in rows]) - y) ** 2).mean()))}
 
 
-def build(params: dict | None = None, log=print, roles_path=None, out=None) -> pl.DataFrame:
+def build(params: dict | None = None, log=print, roles_path=None, out=None, drop_exits: bool | None = None) -> pl.DataFrame:
     p = params or _params()
     out_path = out or OUT
     roles = pl.read_parquet(roles_path or D.PROCESSED / "roles.parquet")
     sc = snap_rows()
-    hist = history(sc)
+    hist = history(history_rows(sc, drop_exits))
     imp = impute_table(roles.filter(pl.col("position").is_in(POSITIONS)), sc)
     gd = _gamedays()
     r = roles.join(gd, on="game_id", how="left").with_columns(season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32))
@@ -162,7 +176,7 @@ def build(params: dict | None = None, log=print, roles_path=None, out=None) -> p
                        .otherwise(pl.col("rank_chart")).cast(pl.Int64))
     out = r.select("game_id", "team", "player_id", "position", "rank", "rank_chart", "snap_est", "src")
     out.write_parquet(out_path)
-    log(f"wrote {out_path.relative_to(ROOT)}: {out.height} rows")
+    log(f"wrote {out_path}: {out.height} rows")
     return out
 
 
@@ -253,3 +267,75 @@ def fit_onfield(log=print) -> dict:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# --------------------------------------------------------------------------- item 1c report
+def exit_history_report(log=print) -> list[str]:
+    """Returning starters after an injury exit: walk-forward rank with the exit game in the history (before) vs
+    left out (after), against the actual snap rank in his return game; plus next-game snap-share RMSE."""
+    from nflsim.pbp_engine.fit import slot_ranks
+    from nflsim.pbp_engine.engine import SLOTS as SL_
+    from . import availability as AV
+    scratch = ROOT / "diagnostics" / "stage3" / "item1c"
+    scratch.mkdir(parents=True, exist_ok=True)
+    before = build(log=lambda *a: None, out=scratch / "roles_before.parquet", drop_exits=False)
+    after = build(log=lambda *a: None, out=scratch / "roles_after.parquet", drop_exits=True)
+    sc = snap_rows()
+    seasons = list(range(2019, 2025))
+    ex = AV.exit_games(seasons, roles_path=D.PROCESSED / "roles.parquet")
+    bp = before.filter(pl.col("position").is_in(POSITIONS))
+    rk = slot_ranks(bp.select("game_id", "team", "player_id", "position", "rank"))
+    top = {"RB1", "WR1", "WR2", "WR3", "TE1"}
+    ex = ex.join(bp.select("game_id", "player_id", "team", "position", "rank"), on=["game_id", "player_id"], how="inner")
+    ex = ex.with_columns(slot=pl.Series([SL_[rk[(g, p)]] if rk.get((g, p), -1) >= 0 else None
+                                         for g, p in zip(ex["game_id"], ex["player_id"])], dtype=pl.Utf8))
+    ex = ex.filter(pl.col("slot").is_in(list(top)))
+    # his next active game (same season)
+    s2 = sc.select("player_id", "game_id", "gameday", "season").sort("player_id", "gameday")
+    s2 = s2.with_columns(next_gid=pl.col("game_id").shift(-1).over("player_id", "season"))
+    ex = ex.join(s2.select("player_id", "game_id", "next_gid"), on=["player_id", "game_id"], how="left").drop_nulls("next_gid")
+    act = bp.select("game_id", "team", "player_id", "position").join(sc.select("game_id", "player_id", "pct"),
+                                                                    on=["game_id", "player_id"], how="left")
+    act = act.with_columns(pct=pl.col("pct").fill_null(0.0)).with_columns(
+        arank=pl.col("pct").rank("ordinal", descending=True).over("game_id", "team", "position"))
+    rows = []
+    for p, g, g2, slot, r0 in ex.select("player_id", "game_id", "next_gid", "slot", "rank").iter_rows():
+        a = act.filter((pl.col("game_id") == g2) & (pl.col("player_id") == p))
+        b_ = before.filter((pl.col("game_id") == g2) & (pl.col("player_id") == p))
+        f_ = after.filter((pl.col("game_id") == g2) & (pl.col("player_id") == p))
+        if a.height == 0 or b_.height == 0 or f_.height == 0:
+            continue
+        rows.append((p, g2, int(g2[:4]), slot, r0, int(a["arank"][0]), float(a["pct"][0]), int(b_["rank"][0]),
+                     int(f_["rank"][0]), float(b_["snap_est"][0]), float(f_["snap_est"][0])))
+    d = pl.DataFrame(rows, schema=["player_id", "game_id", "season", "slot", "rank_exit", "rank_actual", "pct", "rank_before",
+                                   "rank_after", "est_before", "est_after"], orient="row")
+    md = [f"Returning starters: players in RB1, WR1-3 or TE1 when they had an injury exit (2019-24) and their next "
+          f"active game the same season ({d.height} return games). Rank = within his position. Mis-slotted = "
+          f"walk-forward rank differs from his actual snap rank in the return game.", "",
+          "| seasons | return games | mis-slotted before | after | demoted below his pre-exit rank: before | after | "
+          "snap-share RMSE before | after |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for lab, ss in (("2019-22", (2019, 2020, 2021, 2022)), ("2023-24", (2023, 2024)), ("2019-24", tuple(seasons))):
+        x = d.filter(pl.col("season").is_in(list(ss)))
+        if x.height == 0:
+            continue
+        mb = int((x["rank_before"] != x["rank_actual"]).sum())
+        ma = int((x["rank_after"] != x["rank_actual"]).sum())
+        db = int((x["rank_before"] > x["rank_exit"]).sum())
+        da = int((x["rank_after"] > x["rank_exit"]).sum())
+        rb = float(np.sqrt(((x["est_before"] - x["pct"]) ** 2).mean()))
+        ra = float(np.sqrt(((x["est_after"] - x["pct"]) ** 2).mean()))
+        md.append(f"| {lab} | {x.height} | {mb} | {ma} | {db} | {da} | {rb:.4f} | {ra:.4f} |")
+    # all player-games: next-game snap-share RMSE (the slots fit criterion), active skill players 2019-24
+    ev = act.join(sc.select("game_id", "player_id"), on=["game_id", "player_id"], how="semi").with_columns(
+        season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32)).filter(pl.col("season").is_between(2019, 2024))
+    j = ev.join(before.select("game_id", "player_id", e0="snap_est"), on=["game_id", "player_id"]).join(
+        after.select("game_id", "player_id", e1="snap_est"), on=["game_id", "player_id"])
+    md += ["", "| seasons | active player-games | snap-share RMSE before | after | rank changed |", "|---|---:|---:|---:|---:|"]
+    j2 = j.join(before.select("game_id", "player_id", r0="rank"), on=["game_id", "player_id"]).join(
+        after.select("game_id", "player_id", r1="rank"), on=["game_id", "player_id"])
+    for lab, ss in (("2019-22", (2019, 2020, 2021, 2022)), ("2023-24", (2023, 2024))):
+        x = j2.filter(pl.col("season").is_in(list(ss)))
+        md.append(f"| {lab} | {x.height} | {np.sqrt(((x['e0'] - x['pct']) ** 2).mean()):.4f} | "
+                  f"{np.sqrt(((x['e1'] - x['pct']) ** 2).mean()):.4f} | {int((x['r0'] != x['r1']).sum())} |")
+    log("\n".join(md))
+    return md
