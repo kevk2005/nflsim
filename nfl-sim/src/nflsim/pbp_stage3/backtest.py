@@ -167,6 +167,9 @@ _P = None
 
 def _init_worker(cfg_path):
     global _P
+    if sys.platform.startswith("linux"):       # die with the parent (no orphans if the runner is killed)
+        import signal
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)     # PR_SET_PDEATHSIG
     _P = Params(cfg_path)
 
 
@@ -235,9 +238,54 @@ def _w_final(items, sims, flag):
     return out
 
 
+# Each worker is replaced after this many blocks (user 2026-12-05: worker memory grew from about 1.1 to 1.8 GB over
+# a 45 min final-mode run). A block is about one worker's share of an anchor iteration or a final pass, so a
+# worker lives for about MAX_TASKS_PER_CHILD iterations; results don't depend on which process runs a block.
+MAX_TASKS_PER_CHILD = 3
+_JOB = None
+
+
+def _kill_tree_on_exit() -> None:
+    """Windows: put this process in a job object that kills every process in it when the last handle closes, so
+    the pool workers end with the runner however it stops (kill, crash, Ctrl+C). Linux: see _init_worker."""
+    global _JOB
+    if os.name != "nt" or _JOB is not None:
+        return
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+
+    class BASIC(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
+
+    class IO(ctypes.Structure):
+        _fields_ = [(k, ctypes.c_uint64) for k in ("r", "w", "o", "rb", "wb", "ob")]
+
+    class EXT(ctypes.Structure):
+        _fields_ = [("Basic", BASIC), ("Io", IO), ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    job = k32.CreateJobObjectW(None, None)
+    info = EXT()
+    info.Basic.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not job or not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))             or not k32.AssignProcessToJobObject(job, k32.GetCurrentProcess()):
+        print(f"warning: could not set up the kill-on-exit job object (error {ctypes.get_last_error()})")
+        return
+    _JOB = job                              # kept open for the life of the process (closing it kills the tree)
+
+
 def make_pool(workers: int) -> ProcessPoolExecutor:
     os.environ.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-    return ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(CFG,))
+    _kill_tree_on_exit()
+    return ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(CFG,),
+                               max_tasks_per_child=MAX_TASKS_PER_CHILD)
 
 
 def _hash(*parts) -> str:
