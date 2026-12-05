@@ -191,8 +191,7 @@ def game_inputs(games: pl.DataFrame, data: U.Data | None = None) -> tuple[dict, 
     data = data or U.Data(U.cutoffs(), log=lambda *x: None)
     g = qb_table(data)
     lg, hist = league(g), QS.Hist(g)
-    st = TR.add_qb_flags(TR.load_team_games()).filter(pl.col("game_id").is_in(games["game_id"].to_list())).select(
-        "game_id", pl.col("posteam").alias("team"), pl.col("starter").alias("qb")).drop_nulls("qb")
+    st = U.starters(games["game_id"].to_list())         # actual starter, else depth-chart QB1 (unplayed games)
     ev = st.join(games.select("game_id", day=pl.col("gameday").str.to_date(), season=pl.col("season").cast(pl.Int32)),
                  on="game_id")
     r = rates(ev, hist, lg, q["K"], None if q["halflife_none"] else q["halflife"], q["carry"])

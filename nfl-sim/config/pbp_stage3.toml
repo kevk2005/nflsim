@@ -191,3 +191,12 @@ fit_seasons = [2019, 2020, 2021, 2022]
 # RB1 not adopted: its layer fit 2019-22 but worsened the 2023-24 Brier (+0.0031, SE 0.0018); RB1s scored
 # more in 2023-24 (0.42 vs 0.38) and the uncalibrated sim was right there.
 RB2 = [-0.3472, 0.9349]
+
+[q_active]
+# P(active | Questionable on the final report) by position group and final practice status, shrunk to the
+# group's pooled rate with K = 20 reports (stage3/q_active.py). Fit 2019-22; active = any off/ST snap.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+RB = { dnp = 0.3504, full = 0.7274, limited = 0.6502, none = 0.6753, pooled = 0.6143 }
+WR = { dnp = 0.5053, full = 0.8419, limited = 0.7562, none = 0.7074, pooled = 0.7197 }
+TE = { dnp = 0.4732, full = 0.8329, limited = 0.7249, none = 0.7069, pooled = 0.6982 }

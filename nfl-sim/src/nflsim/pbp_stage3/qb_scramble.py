@@ -20,6 +20,7 @@ import polars as pl
 from nflsim.pbp_engine import data as D
 from nflsim.pbp_engine import team_ratings as TR
 
+from . import usage as U
 from .backtest import S3_CFG
 
 FIT = (2019, 2020, 2021, 2022)
@@ -30,7 +31,7 @@ C_GRID = [0.25, 0.5, 1.0]
 
 def table() -> pl.DataFrame:
     fr = []
-    for s in range(2016, 2025):
+    for s in range(2016, U.LAST):
         d = D.load_pbp(dt.date(s + 1, 3, 1), seasons=[s]).filter(
             (pl.col("qb_dropback") == 1) & (pl.col("play_type") != "no_play"))
         d = d.with_columns(qb=pl.coalesce("passer_player_id", "rusher_player_id")).drop_nulls("qb")
@@ -38,14 +39,14 @@ def table() -> pl.DataFrame:
             n=pl.len(), x=(pl.col("qb_scramble").fill_null(0) == 1).sum()))
     t = pl.concat(fr).with_columns(season=pl.col("game_id").str.slice(0, 4).cast(pl.Int32))
     gd = pl.concat([pl.read_parquet(D.RAW / "schedules" / f"{s}.parquet").select("game_id", "gameday")
-                    for s in range(2016, 2025)]).with_columns(day=pl.col("gameday").str.to_date())
+                    for s in range(2016, U.LAST)]).with_columns(day=pl.col("gameday").str.to_date())
     return t.join(gd.select("game_id", "day"), on="game_id").sort("qb", "day")
 
 
 def league(t: pl.DataFrame) -> dict:
     s = t.group_by("season").agg(pl.col("x").sum(), pl.col("n").sum()).sort("season")
     xs, ns = dict(zip(s["season"], s["x"])), dict(zip(s["season"], s["n"]))
-    return {y: sum(xs[a] for a in xs if a < y) / sum(ns[a] for a in ns if a < y) for y in range(2017, 2026)}
+    return {y: sum(xs[a] for a in xs if a < y) / sum(ns[a] for a in ns if a < y) for y in range(2017, U.LAST + 1)}
 
 
 class Hist:
@@ -155,8 +156,8 @@ def game_shift(games: pl.DataFrame) -> dict:
     t = table()
     lg = league(t)
     hist = Hist(t)
-    tg = TR.add_qb_flags(TR.load_team_games()).filter(pl.col("game_id").is_in(games["game_id"].to_list())).select(
-        "game_id", pl.col("posteam").alias("team"), pl.col("starter").alias("qb")).drop_nulls("qb")
+    from .usage import starters
+    tg = starters(games["game_id"].to_list())          # actual starter, else depth-chart QB1 (unplayed games)
     gd = games.select("game_id", day=pl.col("gameday").str.to_date(), season=pl.col("season").cast(pl.Int32))
     ev = tg.join(gd, on="game_id")
     r = rates(ev, hist, lg, q["K"], None if q["halflife_none"] else q["halflife"], q["carry"])

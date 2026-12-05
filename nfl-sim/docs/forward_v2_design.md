@@ -83,3 +83,34 @@ Timeline: build and checks about one working day after OK. Week 14 (Tuesday Dec 
 - The design above (tag contents, Saturday re-run, grading additions).
 - Whether v2 waits for the TD fix or starts without it.
 - The server changes in item 6 (worktree, venv, cron lines), at build time.
+
+## As built (2026-12-05, after OK)
+
+User decisions: TD fix first (done, diagnostics/pbp_stage3_td_fix.md), target week 15, never change v2 in place (a fix
+is a new tag, v2.1, run separately), v1 and v2 through the playoffs, server changes approved, v2 jobs ping a
+healthcheck and alert Discord on failure.
+
+- Code: `pbp_stage3/forward_v2.py` (predictions), `forward_v2_grade.py` (grading), `forward_v2_job.py` (cron);
+  fingerprint `config/forward_freeze_v2.json` covers every engine and Stage 3 source file, `players.py` and the configs.
+- Unplayed games: QB1 = depth-chart QB1 (usage.starters, only for games with no play-by-play: backtests unchanged);
+  the QB term compares him with the regular starter (add_qb_flags rule) as of the game date with the live c.
+  v1 has no QB term for unplayed games, so a stale depth chart is a v2-only risk (week-14 check: NE's chart lists
+  Tommy DeVito as QB1 over Drake Maye).
+- Usage history now runs through the seasons on disk (2016-2026; walk-forward by season, 2023-24 usage arrays
+  identical to before to 1e-16).
+- Check on 2024 week 10 with the v2 code path vs the backtest re-measure (same games): QB1 pass yds 230.6 vs 230.6,
+  RB1 carries 13.3 vs 13.4, WR1 targets 6.47 vs 6.49, team points 22.8 vs 23.1 (live config, live c, engine3
+  anchors differ by design); per team-game correlation 0.95-0.996.
+- Data: the v2 checkout has its own data/. Tuesday and grade-only copy the main checkout's data (rsync, after v1's
+  refresh); Saturday runs its own refresh (memory floor 3.2 GB as v1). v2 never writes to the main checkout.
+- Saturday: nflverse's injury file is rebuilt daily at about 07:00 UTC by a maintainer-triggered workflow (all runs
+  successful since 2026-11-28); Friday's final report should be in the Saturday 07:00 UTC build. To confirm on the
+  2026-12-05 build before the Saturday cron is enabled; the job also checks that the coming week has statuses for
+  at least 75% of teams and otherwise skips with an alert (the Tuesday prediction stands). Questionable players:
+  P(active | group, practice status) ([q_active], fit 2019-22; leave-one-season-out log loss better than one rate
+  per group by 0.033, SE 0.006).
+- Healthcheck: V2_HEALTHCHECK_URL (a separate check, so a v2 success can't hide a v1 failure); without it only
+  failures are pinged to WEEKLY_HEALTHCHECK_URL/fail.
+- Playoffs: the forward schedule includes WC/DIV/CON/SB; both tracks pick each round up on the next Tuesday once
+  nflverse adds the matchups. No change needed; to verify after week 18.
+- Measured (PC): week 14 (15 games) 3 min 4 s at 200 final sims (anchor solve 119 s); a 2-game Saturday run 66 s.

@@ -32,7 +32,10 @@ from nflsim.pbp_engine.fit import SLOTS, slot_of, slot_ranks
 from .backtest import S3_CFG
 from . import slots as SL
 
-HIST_SEASONS = list(range(2016, 2025))
+# every season with play-by-play on disk (walk-forward by season, so adding the live seasons leaves the 2019-24
+# backtest values unchanged; forward v2 needs 2025-26 history)
+HIST_SEASONS = sorted(int(p.stem) for p in (D.RAW / "pbp").glob("20*.parquet") if int(p.stem) >= 2016)
+LAST = HIST_SEASONS[-1] + 1        # tables keyed by season run through the season after the last on disk
 # game-time player set (eval rows, sim-to-player slots): the snap-slot table built from the roles with players
 # ruled out on the final injury report removed (default), or the Tuesday-information table (stage3/tuesday.py).
 # Fitted tables (slot classes of past touches, slot snap means) always use SL.OUT.
@@ -216,9 +219,8 @@ class Data:
         r = roles.with_columns(slot=pl.Series([rk.get((g, p), -1) for g, p in zip(roles["game_id"], roles["player_id"])]))
         r = r.filter((pl.col("slot") >= 2)).with_columns(cls=pl.col("slot").map_elements(
             lambda s: _CLS_OF.get(SLOTS[s], 11), return_dtype=pl.Int64))
-        tg = TR.add_qb_flags(TR.load_team_games()).filter(pl.col("game_id").is_in(games) & pl.col("starter").is_not_null())
-        qb = tg.select("game_id", pl.col("posteam").alias("team"), pl.col("starter").alias("player_id"),
-                       slot=pl.lit(0), cls=pl.lit(0, pl.Int64), snap_est=pl.lit(None, pl.Float64))
+        qb = starters(games).select("game_id", "team", pl.col("qb").alias("player_id"),
+                                    slot=pl.lit(0), cls=pl.lit(0, pl.Int64), snap_est=pl.lit(None, pl.Float64))
         r = pl.concat([r.select("game_id", "team", "player_id", "slot", "cls", "snap_est"), qb], how="diagonal_relaxed")
         r = r.unique(["game_id", "team", "player_id"], keep="first")
         gd = SL._gamedays()
@@ -256,7 +258,7 @@ class Data:
         by = t.group_by("season", "cls", "kind", "b").len("x")
         tot = t.group_by("season", "kind", "b").len("n")
         ng = t.group_by("season").agg(pl.col("game_id").n_unique() * 2).rename({"game_id": "tg"})
-        for s in range(2017, 2025):
+        for s in range(2017, LAST + 1):
             prev = by.filter(pl.col("season") < s).group_by("cls", "kind", "b").agg(pl.col("x").sum())
             pn = tot.filter(pl.col("season") < s).group_by("kind", "b").agg(pl.col("n").sum())
             A = np.zeros((len(CLS), 2, 4))
@@ -275,7 +277,7 @@ def snap_rates(data: Data) -> dict:
     rows, se, pp, pct = a["row"].to_numpy(), a["season"].to_numpy(), a["position"].to_numpy(), a["pct"].to_numpy()
     xa, na = data.X[rows].sum(2), data.N[rows].sum(2)
     out = {}
-    for s_ in range(2017, 2025):
+    for s_ in range(2017, LAST + 1):
         m0 = se < s_
         out[s_] = {}
         for P in ("QB", "RB", "FB", "WR", "TE"):
@@ -308,7 +310,7 @@ class Prep:
         tot = data.t.group_by("season", "kind", "b").len("n")
         # overall slot share: touches over all buckets / team touches over all buckets (bucket-mix weighted)
         mix = {}
-        for s_ in range(2017, 2025):
+        for s_ in range(2017, LAST + 1):
             m = tot.filter(pl.col("season") < s_).group_by("kind", "b").agg(pl.col("n").sum())
             w = np.zeros((2, 4))
             for k, b, v in m.iter_rows():
@@ -544,7 +546,24 @@ OTHER_WINDOW = 2
 OTHER_SLOTS = {0: {"RB3": 1.0}, 1: {"WR5": 0.62, "RB3": 0.21, "TE3": 0.17}}   # position mix of 2019-22 "other" touches
 
 
-def other_rates(data: Data) -> dict:
+def starters(games: list[str]) -> pl.DataFrame:
+    """(game_id, team, qb): the game's actual starting QB (team_ratings) where known, else the depth-chart QB1 of the
+    roles table in use (unplayed games; forward v2). Played games always have the actual starter, so backtests are
+    unchanged."""
+    from nflsim.pbp_engine import team_ratings as TR
+    tga = TR.add_qb_flags(TR.load_team_games()).filter(pl.col("game_id").is_in(games))
+    played = set(tga["game_id"].to_list())
+    tg = tga.filter(pl.col("starter").is_not_null())
+    act = tg.select("game_id", pl.col("posteam").alias("team"), pl.col("starter").alias("qb"))
+    roles = pl.read_parquet(ROLES[0]).filter(pl.col("game_id").is_in(games) & (pl.col("position") == "QB"))
+    rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
+    proj = roles.filter(pl.Series([rk.get((g, p), -1) == 0 for g, p in zip(roles["game_id"], roles["player_id"])],
+                                  dtype=pl.Boolean)).select("game_id", "team", pl.col("player_id").alias("qb"))
+    proj = proj.unique(["game_id", "team"], keep="first").filter(~pl.col("game_id").is_in(list(played)))
+    return pl.concat([act, proj])
+
+
+def other_rates(data: Data, last: int = 2024) -> dict:
     """season -> (2,) share of team carries / targets going to non-candidates, from the previous OTHER_WINDOW
     seasons (walk-forward)."""
     games = data.t.filter(pl.col("season") >= 2017)["game_id"].unique().to_list()
@@ -557,7 +576,7 @@ def other_rates(data: Data) -> dict:
             m = np.isin(prep.grp, np.flatnonzero(prep.tg_season == s_))
             cov[(int(s_), k)] = prep.Y[m, k, :].sum()
     out = {}
-    for s_ in range(2019, 2025):
+    for s_ in range(2019, last + 1):
         prev = [x for x in range(s_ - OTHER_WINDOW, s_) if (x, 0) in cov]
         out[s_] = np.array([1 - sum(cov[(x, k)] for x in prev) / sum(T[(x, k)] for x in prev) for k in (0, 1)])
     return out
@@ -624,7 +643,7 @@ def calibration() -> tuple[np.ndarray, dict] | None:
 
 
 def game_usage(games: list[str], variant: str, data: Data | None = None, calibrate: bool = True,
-               goal_line: bool = False) -> dict:
+               goal_line: bool = False, other: dict | None = None) -> dict:
     """(game_id, team) -> {"car": (4, 14), "tgt": (4, 14), "onm": (14,)} for engine3 (slots by walk-forward snap
     rank; QB1 = the actual starter; empty slots get share 0 and on-field multiplier 0). With the config's
     [usage_calibration]: shares per team-game x slot-class factor, normalized to 1 - other rate, and the other
@@ -635,6 +654,8 @@ def game_usage(games: list[str], variant: str, data: Data | None = None, calibra
     st = settings(variant)
     bucketed = VARIANTS[variant]
     cal = calibration() if calibrate else None
+    if cal is not None and other:        # live seasons past the config (forward v2): walk-forward other rates
+        cal = (cal[0], {**cal[1], **{int(k): np.asarray(v) for k, v in other.items()}})
     S, other = {}, {}
     for kind, name in enumerate(KINDS):
         prior, h, c, K1, K2 = st[name]
