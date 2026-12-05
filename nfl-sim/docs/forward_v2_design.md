@@ -1,0 +1,85 @@
+# Forward track v2 (Stage 3 model): design, waiting for OK (2026-12-05)
+
+Goal: run the Stage 3 model next to the frozen v1 for the remaining 2026 weeks, on the same odds pulls, graded the
+same way, so the two are compared on identical games and props. v1, its tag `pbp-forward-v1`, its cron lines and
+its outputs stay as they are.
+
+## What v2 is
+
+Frozen at a new tag `pbp-forward-v2` on stage3-qb, taken at your OK (after the current mean-fix items):
+- engine3 with plain walk-forward touch shares (calibrated: other-player mass, slot-class factors), snap slots
+  from the Tuesday roles table (no injury filter on Tuesday);
+- Stage 3 QB term with the live c ([qb_c_live], fit 2023-25);
+- slot YAC shift [ypt_calibration_live] (2019-24), per-QB scramble rate with the engine offset and yards shifts,
+  kneels credited to the QB, run-yards matchup shrink (k = 0.21);
+- the TD fix only if you approve it and it passes before the tag; otherwise v2 starts without it;
+- anchors solved with engine3 + usage (the final-mode rule), same targets as v1 (consensus spread/total).
+
+Not in v2: availability, Dirichlet share variation, pass/run mix (later items; a v3 tag if you want them in the
+forward track).
+
+## Runs
+
+1. **Tuesday** (cron, 11:00 UTC = 06:00 EST, after v1's 10:00 UTC job, before the 08:00 ET early odds pull):
+   uses v1's refreshed data, so no second refresh. Skips and alerts if v1's job is still running or if RAM +
+   swap free is under 2.5 GB.
+2. **Saturday re-run** (cron, Saturday 14:00 UTC), after Friday's final injury report: players listed Out or
+   Doubtful are removed from their slots; Questionable players stay, weighted by P(active | Questionable) fit on
+   2019-22 injury reports. Only games with a status change are re-simulated (cache keyed on the input hash).
+   Before building: check that nflverse's injuries file is updated by Saturday morning in season; if it is not,
+   Saturday is dropped until a source is found.
+3. **Sunday inactives**: optional, not built until a live source is found (approved).
+
+## Isolation and fingerprint
+
+- Server: a second checkout `~/nflsim/nfl-sim-v2` at `pbp-forward-v2` (git worktree of the existing clone), its
+  own venv, `data/` pointing at the main checkout's data read-only. v2 never writes to the main checkout.
+- `config/forward_freeze_v2.json`: SHA-256 of every file the v2 run reads (frozen v1 engine sources,
+  `pbp_stage3/*.py`, `config/pbp_engine.toml`, `config/pbp_stage3.toml`, the on-field config). `forward_v2.py`
+  refuses to run if any of them differs. v1's fingerprint file is not touched.
+- Outputs: `forward_test/2026/v2/weekNN_{games,props,prop_pctl}.csv` (Tuesday) and `weekNN_sat_*.csv`
+  (Saturday), same columns as v1 plus `model = v2`, the tag, commit and run time; pushed to the same results repo
+  and branch (forward-results) in the v2 folder. Discord post with the SHA-256 of each saved file, as v1.
+
+## Grading
+
+`forward_grade` with a `--model v2` folder option (v1 grading unchanged):
+- same tables as v1: game Brier and margin/total error vs the close consensus; props per pull: sim P(over) vs
+  no-vig market, log loss, Brier, line moves toward the sim;
+- v2 Tuesday graded against the early pull; v2 Saturday against the close pull (no extra odds credits);
+- calibration by bin: prop P(over) bins (as v1), plus anytime-TD calibration by bin (predicted P(TD) vs hit
+  rate) and percentile coverage (share of actuals below the 10th / 50th / 90th percentile);
+- a v1 vs v2 table on the props both models priced (same player, stat, pull).
+Results only, no betting columns or recommendations.
+
+## Cost (measured on the PC, scaled to the server: 2 cores, AMD EPYC, 3.9 GB RAM, 3.25 GB available next to the app)
+
+- Sims: v2 runs at 408 sims/s per process vs v1 414 (PC). A week = anchor solve (up to 9 x 300 sims x 16
+  games = 43k) + final run (4,000 x 16 = 64k) = about 107k sims, plus about 4 s of usage and scramble setup.
+- Server time per v2 run: about 2-3 min of sims on 2 processes if the server core matches the PC core
+  (unverified; up to about 5 min on one process), plus data loading: **estimate 4-8 min**. Saturday re-run: at most
+  the same, usually less (changed games only). The first server run will be timed and the estimate corrected.
+- Memory: peak 1.42 GB in one process (PC). The usage tables add 0.6 GB and the scramble history (play-by-play
+  2016 on) 0.4 GB; both get cached as small files during the refresh, bringing the peak to about 0.8 GB, plus
+  about 0.35 GB per extra sim process. It runs after the refresh (2.66 GB peak) and v1 have finished, never at the
+  same time.
+
+## Build items (after OK)
+
+1. `pbp_stage3/forward_v2.py`: usage, slots and the QB term for unplayed games (Tuesday roles table, walk-forward
+   shares at the game date), anchor solve with engine3 + usage, outputs and stamp; fingerprint check.
+2. Check: on a past week (2024 week 10), forward_v2 reproduces the backtest pipeline's means within sim noise.
+3. Cache for the usage and scramble inputs (memory).
+4. Saturday mode (injury report, P(active | Q) fit 2019-22, changed-games-only).
+5. `forward_grade --model`, TD calibration and percentile coverage.
+6. Server: worktree, venv, two cron lines (Tuesday, Saturday), a dry run timed. These are changes to kevin's
+   crontab and need your explicit OK on the day.
+
+Timeline: build and checks about one working day after OK. Week 14 (Tuesday Dec 8) is possible but tight; week
+15 (Dec 15) is safe. Weeks 14-18 leave 4-5 regular-season weeks plus the playoffs.
+
+## Needs your OK
+
+- The design above (tag contents, Saturday re-run, grading additions).
+- Whether v2 waits for the TD fix or starts without it.
+- The server changes in item 6 (worktree, venv, cron lines), at build time.

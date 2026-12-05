@@ -40,7 +40,8 @@ VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision 
 # 2026-12-05 variants: name -> (share model, mean fixes, goal-line carry share). Mean fixes = calibrated shares
 # ([usage_calibration]), slot YAC shift ([ypt_calibration]) and per-QB scramble shift ([qb_scramble]).
 MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True, False),
-          "plain_gl": ("plain", True, True), "bucketed": ("bucketed", False, False)}
+          "plain_gl": ("plain", True, True),
+          "plain_noscr": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False)}
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -49,7 +50,7 @@ PROP_STATS = ([f"{s}_{st}" for s in ("RB1", "RB2") for st in ("rush_att", "rush_
               + [f"{s}_{st}" for s in ("WR1", "WR2", "WR3", "TE1") for st in ("targets", "rec", "rec_yds", "rec_td")])
 SHARE_STATS = [f"{s}_carry_share" for s in ("RB1", "RB2")] + [f"{s}_target_share" for s in ("RB1", "RB2", "WR1", "WR2",
                                                                                               "WR3", "TE1")]
-TEAM_STATS = ["team_points", "team_plays", "team_dropbacks", "team_designed_runs", "team_pass_rate", "team_pass_yds",
+TEAM_STATS = ["team_points", "team_plays", "team_dropbacks", "team_pass_att", "team_sacks", "team_designed_runs", "team_pass_rate", "team_pass_yds",
               "QB1_pass_yds", "QB1_rush_att", "QB1_rush_yds"]
 MD = ROOT / "diagnostics" / "pbp_stage3_usage_screen.md"
 MDF = ROOT / "diagnostics" / "pbp_stage3_meanfix_screen.md"
@@ -83,6 +84,8 @@ def _w(items, sims, flag):
             usage["yac_shift"] = extra["yac_shift"]
         if extra.get("qb_yds") is not None:
             usage["qb_yds"] = extra["qb_yds"]
+        if extra.get("run_k") is not None:
+            usage["run_k"] = extra["run_k"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -167,7 +170,12 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             from . import qb_scramble as QS
             extra["yac_shift"] = np.array(tomllib.loads(U.S3_CFG.read_text())["ypt_calibration"]["yac_shift"])
             extra["qb_yds"] = np.array(tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("qb_yds", [0.0, 0.0]))
+            extra["run_k"] = float(tomllib.loads(U.S3_CFG.read_text()).get("run_ypc_shrink", {}).get("k", 1.0))
             sc = QS.game_shift(games)
+            if base in ("plain_noscr", "plain_scrraw"):     # scramble A/B (2026-12-05): same usage, scramble model off / no offset
+                extra["qb_yds"] = np.zeros(2)
+                off = tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("engine_offset", 0.0)
+                sc = {} if base == "plain_noscr" else {k_: v_ - off for k_, v_ in sc.items()}
             extra["scr"] = bool(sc)
             for k_, u_ in usage.items():
                 u_["scr"] = sc.get(k_, 0.0)

@@ -148,3 +148,22 @@ fit_seasons = [2023, 2024, 2025]
 c = -0.0292842
 c_se = 0.0120223
 n_team_games = 361
+
+[ypt_calibration_live]
+# Slot YAC shift for the LIVE v2 config only (stage3/ypt_fit.py, user 2026-12-05): same fit as
+# [ypt_calibration] on 2019-24 plain0 screen re-measure games. 2023-24 are no longer a clean check for it;
+# backtests keep the 2019-22 [ypt_calibration]. TE2+ not calibrated.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+yac_shift = [0.76, 0.75, 0.35, 0.50, 0.00, 0.24]
+
+[run_ypc_shrink]
+# Run-yards matchup shrink (stage3/engine3.py usage["run_k"], fit 2026-12-05): scale on the run matchup feature
+# (offense run + opponent run defense) in the run-yards team term. Team-level check, 274 control games 2019-22, 100
+# sims: the matchup term is 80% of the sim's variance in team designed-run yards per carry across team-games; actual
+# ypc on the matchup part has slope 0.21 (SE 0.19), on the rest (game script) 0.96 (SE 0.29). k = that slope.
+# Carry K1 retest (same date): data-level RB1/RB2 carry slopes 0.93/1.03 at K1 = 20 vs 0.96/1.08 at 40: K1 kept.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+k = 0.21
+k_se = 0.19

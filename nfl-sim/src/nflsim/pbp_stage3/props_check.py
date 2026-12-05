@@ -42,7 +42,8 @@ MD = ROOT / "diagnostics" / "pbp_stage3_props_width.md"
 
 # stat -> (layer, position group)
 LAYER = {}
-for st in ("team_dropbacks", "team_designed_runs", "team_plays", "team_pass_rate", "team_targets", "team_pass_att"):
+for st in ("team_dropbacks", "team_designed_runs", "team_plays", "team_pass_rate", "team_targets", "team_pass_att",
+           "team_sacks"):
     LAYER[st] = ("volume", "team")
 LAYER["team_yds_per_dropback"] = ("efficiency", "team")
 LAYER["team_pass_yds"] = ("outcome", "team")
@@ -81,7 +82,7 @@ def sim_stats(PL: np.ndarray, TM: np.ndarray, side: int) -> dict:
     v.update(team_dropbacks=db, team_designed_runs=dr, team_plays=db + dr, team_pass_rate=_ratio(db, db + dr),
              team_targets=tgt, team_pass_att=att, team_pass_yds=p[:, :, PS["pass_yds"]].sum(1),
              team_yds_per_dropback=_ratio(p[:, :, PS["pass_yds"]].sum(1) - t[:, TS["sack_yds"]], db),
-             team_points=t[:, TS["points"]])
+             team_points=t[:, TS["points"]], team_sacks=t[:, TS["sacks"]])
     q = p[:, SL["QB1"]]
     for st in ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds"):
         v[f"QB1_{st}"] = q[:, PS[st]]
@@ -142,11 +143,12 @@ def actuals(game_ids: list[str], slots: pl.DataFrame | None = None) -> pl.DataFr
     ps = pl.concat([pl.read_parquet(D.RAW / "player_stats" / f"{s}.parquet",
                                     columns=["game_id", "player_id", "team", "attempts", "completions", "passing_yards",
                                              "passing_tds", "passing_interceptions", "carries", "rushing_yards",
-                                             "targets", "receptions", "receiving_yards", "sack_yards_lost", "rushing_tds",
+                                             "targets", "receptions", "receiving_yards", "sack_yards_lost", "sacks_suffered", "rushing_tds",
                                              "receiving_tds"])
                     for s in seasons], how="diagonal_relaxed").filter(pl.col("game_id").is_in(game_ids)).fill_null(0)
     team = ps.group_by(["game_id", "team"]).agg(team_targets=pl.col("targets").sum(), team_pass_att=pl.col("attempts").sum(),
-                                              team_pass_yds=pl.col("passing_yards").sum(), sack_yds=pl.col("sack_yards_lost").sum())   # negative: yards lost
+                                              team_pass_yds=pl.col("passing_yards").sum(), sack_yds=pl.col("sack_yards_lost").sum(),
+                                              team_sacks=pl.col("sacks_suffered").sum())   # negative: yards lost
     slots = (depth_slots(game_ids) if slots is None else slots).select("game_id", "team", "player_id", "slot")
     slot_tbl = slots
     qb = tg.select("game_id", "team", pl.col("starter").alias("player_id"), slot=pl.lit("QB1"))
@@ -167,7 +169,7 @@ def actuals(game_ids: list[str], slots: pl.DataFrame | None = None) -> pl.DataFr
               "team_pass_rate": db / (db + dr) if db + dr else None, "team_targets": r["team_targets"],
               "team_pass_att": r["team_pass_att"], "team_pass_yds": r["team_pass_yds"],
               "team_yds_per_dropback": (r["team_pass_yds"] + (r["sack_yds"] or 0)) / db if db else None,
-              "team_points": pts.get((g, tt))}
+              "team_points": pts.get((g, tt)), "team_sacks": r["team_sacks"]}
         rows += [(g, tt, k, v, None) for k, v in tv.items()]
     for r in a.iter_rows(named=True):
         s, key = r["slot"], (r["game_id"], r["team"])

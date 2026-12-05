@@ -13,6 +13,7 @@ to v1 (tested). With ``usage`` (per sim, per team):
                      config [ypt_calibration]); the engine's Params are copied, never changed
   scr (n, 2)         optional: logit shift on the scramble outcome of a dropback while the starter plays
                      (log of his walk-forward scramble rate / league rate + the engine offset; stage3/qb_scramble.py)
+  run_k              optional float (default 1): scale on the run matchup feature in the run-yards team term
   qb_yds (2,)        optional: yards added to [scramble, designed QB run / sneak] draws ([qb_scramble])
 With usage, a kneel-down also counts as a QB rush attempt for -1 yard in the player stats (official stats count
 kneels; team designed runs do not change).
@@ -84,13 +85,20 @@ class _TT:
 
     def logit_add(self, name, F, n_classes):
         z = self.base.logit_add(name, F, n_classes)
-        if name == "dropback" and self.g._cur_i is not None and len(self.g._cur_i) == len(F):
+        if name == "dropback" and getattr(self.g, "U_scr", None) is not None and self.g._cur_i is not None                 and len(self.g._cur_i) == len(F):
             i = self.g._cur_i
             p = self.g.pos[i].astype(int)
             sh = np.where(self.g.qb_out[i, p], 0.0, self.g.U_scr[i, p])
             z = np.array(z, float, copy=True)
             z[:, 2] += sh
         return z
+
+    def apply(self, name, u, F):
+        k = self.g.run_k
+        if name == "run_yards" and k != 1.0:
+            F = np.array(F, float, copy=True)
+            F[:, 0] *= k                       # run matchup (offense run + opponent run defense), shrunk
+        return self.base.apply(name, u, F)
 
     def __getattr__(self, k):
         return getattr(self.base, k)
@@ -109,7 +117,8 @@ class Game3(E.Game):
             self.onf = onfield_table()
             self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
             self._cur_i = None
-            if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None:
+            self.run_k = float(usage.get("run_k", 1.0))
+            if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None                     or self.run_k != 1.0:
                 self.P = copy.copy(self.P)
             if usage.get("qb_yds") is not None:
                 self.P.q = dict(self.P.q)
@@ -121,6 +130,7 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
+            if usage.get("scr") is not None or self.run_k != 1.0:
                 self.P.tt = _TT(self.P.tt, self)
 
     def play_kneel(self, i):
