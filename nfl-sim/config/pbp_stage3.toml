@@ -238,3 +238,15 @@ exit_window = 0.6
 RB = { hazard = 0.000516, p_inactive_none = 0.0324, replace_RB1 = 0.179, replace_RB2 = 0.475 }   # exits 131 / 5252, P(exit) per game 0.041
 WR = { hazard = 0.000399, p_inactive_none = 0.0258, replace = 0.629 }   # exits 154 / 7977, P(exit) per game 0.032
 TE = { hazard = 0.000359, p_inactive_none = 0.0142, replace = 1.000 }   # exits 47 / 2703, P(exit) per game 0.029
+
+[share_noise]
+# Per-game share variation (stage3/share_noise.py): per sim each slot player's carry / target share x m,
+# m = X / s, X ~ Gamma(a s, 1 / a) (about Dirichlet(a x shares)); a per kind x slot class fit by composite
+# beta-binomial likelihood on 2019-22 team-games with full availability (RB1-2, WR1-3, TE1 played
+# throughout), shares = plain walk-forward with [usage_calibration_av]; 2023-24 checked.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+carry = { "RB1" = 11.5, "RB2" = 9.7, "RB3+FB" = 5.5 }
+# carry: RB1 SE(log a) 0.058, 2023-24 own fit 12.4; RB2 SE(log a) 0.058, 2023-24 own fit 13.1; RB3+FB SE(log a) 0.057, 2023-24 own fit 5.9
+target = { "RB1" = 66.8, "RB2" = 56.0, "RB3+FB" = 39.2, "WR1" = 93.7, "WR2" = 67.7, "WR3" = 43.7, "WR4+" = 25.0, "TE1" = 71.4, "TE2+" = 36.8 }
+# target: RB1 SE(log a) 0.119, 2023-24 own fit 66.3; RB2 SE(log a) 0.115, 2023-24 own fit 60.0; RB3+FB SE(log a) 0.099, 2023-24 own fit 40.3; WR1 SE(log a) 0.151, 2023-24 own fit 85.8; WR2 SE(log a) 0.122, 2023-24 own fit 81.0; WR3 SE(log a) 0.096, 2023-24 own fit 49.4; WR4+ SE(log a) 0.061, 2023-24 own fit 29.8; TE1 SE(log a) 0.128, 2023-24 own fit 83.1; TE2+ SE(log a) 0.076, 2023-24 own fit 47.2

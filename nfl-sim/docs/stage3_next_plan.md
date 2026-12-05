@@ -55,3 +55,12 @@ fix), each final-mode run about 15-20 min (will ask first if over 20). Runs use 
 
 Any adopted item reaches the forward track only as a new tag (v2.1 or later), run separately from v2, with the
 fresh-data test passing before the freeze.
+
+## As built (2026-12-05)
+
+- Item 1: exits use a 60% window (not 35%); fits leave out COVID-list player-games; the share calibration is refit
+  on full-availability team-games ([usage_calibration_av]); replacement redistribution (user-approved) with QB
+  shares held fixed and RB1 / RB2 replace shares apart. 1c (exit games out of the snap-share history) not built.
+  Reports: diagnostics/pbp_stage3_availability_screen.md, diagnostics/pbp_stage3_k1_retest.md (K1 stays 80).
+- Item 2: one concentration per kind x slot class (not per group: the class fits differ about 4x); gamma
+  multipliers with a per-team mean correction. Report: diagnostics/pbp_stage3_share_noise_screen.md.

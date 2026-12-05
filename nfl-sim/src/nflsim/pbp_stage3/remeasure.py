@@ -36,6 +36,7 @@ from . import availability as AV
 from . import engine3 as E3
 from . import props_check as PC
 from . import usage as U
+from . import share_noise as SN
 
 VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision (report())
 # 2026-12-05 variants: name -> (share model, mean fixes, goal-line carry share). Mean fixes = calibrated shares
@@ -45,7 +46,8 @@ MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True
           "plain_noscr": ("plain", True, False), "plain_nogl": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False),
           "plain_av": ("plain", True, False),      # 2026-12-05 next item 1: plain + non-QB availability
           "plain_av_prop": ("plain", True, False),
-          **{f"plain_av_k{k}": ("plain", True, False) for k in (40, 160, 320)}}   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
+          **{f"plain_av_k{k}": ("plain", True, False) for k in (40, 160, 320)},
+          "plain_av_dir": ("plain", True, False)}   # 2026-12-05 next item 2: plain_av + per-game share variation   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -105,6 +107,13 @@ def _w(items, sims, flag):
             usage["exit"] = np.concatenate(ex_)
             if extra.get("repl") is not None:
                 usage["repl"] = extra["repl"]
+        if extra.get("dir") is not None:          # per-sim share multipliers (share_noise), own random stream
+            for k, it in enumerate(items):
+                rng = np.random.default_rng([B.SEED, 11, int(it[0])])
+                sl = slice(k * sims, (k + 1) * sims)
+                for s_ in (0, 1):
+                    c_, t_ = SN.draw(it[3][s_]["car"], it[3][s_]["tgt"], sims, rng, extra["dir"])
+                    usage["car"][sl, s_], usage["tgt"][sl, s_] = c_, t_
     r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=usage)
     out = []
     for k, it in enumerate(items):
@@ -136,7 +145,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV) + inspect.getsource(SN)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -207,6 +216,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
                 avi = AV.game_inputs(games)
                 extra["av"] = True
                 extra["repl"] = AV.repl_matrix() if base != "plain_av_prop" else np.zeros((14, 14))   # prop: r = 0, QB fixed
+                extra["dir"] = SN.concentration() if base == "plain_av_dir" else None
                 for k_, u_ in usage.items():
                     u_["av"] = avi.get(k_, (np.ones(14), np.zeros(14)))
             from . import goal_line as GL
