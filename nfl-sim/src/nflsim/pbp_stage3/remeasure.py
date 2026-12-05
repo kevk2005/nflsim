@@ -32,6 +32,7 @@ from nflsim.pbp_engine.data import ROOT
 from nflsim.pbp_engine.engine import TS
 
 from . import backtest as B
+from . import availability as AV
 from . import engine3 as E3
 from . import props_check as PC
 from . import usage as U
@@ -41,7 +42,8 @@ VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision 
 # ([usage_calibration]), slot YAC shift ([ypt_calibration]) and per-QB scramble shift ([qb_scramble]).
 MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True, False),
           "plain_gl": ("plain", True, True),
-          "plain_noscr": ("plain", True, False), "plain_nogl": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False)}
+          "plain_noscr": ("plain", True, False), "plain_nogl": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False),
+          "plain_av": ("plain", True, False)}      # 2026-12-05 next item 1: plain + non-QB availability
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -93,6 +95,12 @@ def _w(items, sims, flag):
             usage["gl_car"], usage["gl_tgt"] = extra["gl_car"], extra["gl_tgt"]
             usage["gl_q"] = np.concatenate([np.repeat(np.array([[it[3][0].get("gl_q", np.nan), it[3][1].get("gl_q", np.nan)]]),
                                                       sims, axis=0) for it in items])
+        if extra.get("av"):
+            ex_ = []
+            for it in items:
+                rng = np.random.default_rng([B.SEED, 7, int(it[0])])
+                ex_.append(np.stack([AV.draw_exit(*it[3][s_]["av"], sims, rng) for s_ in (0, 1)], axis=1))
+            usage["exit"] = np.concatenate(ex_)
     r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=usage)
     out = []
     for k, it in enumerate(items):
@@ -124,7 +132,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -166,7 +174,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     usage, miss = None, 0
     if MODELS[base] is not None:
         model, fixes, gl = MODELS[base]
-        usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl)
+        usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl,
+                             cal_section="usage_calibration_av" if base == "plain_av" else "usage_calibration")
         cut = U.cutoffs()
         extra = {}
         if fixes:
@@ -183,6 +192,11 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["scr"] = bool(sc)
             for k_, u_ in usage.items():
                 u_["scr"] = sc.get(k_, 0.0)
+            if base == "plain_av":
+                avi = AV.game_inputs(games)
+                extra["av"] = True
+                for k_, u_ in usage.items():
+                    u_["av"] = avi.get(k_, (np.ones(14), np.zeros(14)))
             from . import goal_line as GL
             gli = GL.game_inputs(games) if base != "plain_nogl" else None
             if gli is not None:

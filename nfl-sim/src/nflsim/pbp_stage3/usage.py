@@ -432,35 +432,47 @@ def one_se(cv: dict, names: list[str]) -> str:
     return best
 
 
-def fit_calibration(log=print):
+def fit_calibration(log=print, available: bool = False):
+    """available: fit on team-games where all six availability slots (RB1-2, WR1-3, TE1) played the whole game
+    (no inactive, no injury exit), written to [usage_calibration_av] for the availability model (2026-12-05):
+    the shares are then conditional on availability, and the engine's availability draws do the rest."""
+    from . import availability as AV
+    section = "usage_calibration_av" if available else "usage_calibration"
     model = tomllib.loads(S3_CFG.read_text())["usage_shares"]["chosen_model"]
     data = Data(cutoffs(), log=lambda *a: None)
-    other = other_rates(data)
-    games = data.t.filter(pl.col("season") >= 2019)["game_id"].unique().to_list()
+    exclude = AV.unavailable(range(2017, 2025)) if available else None
+    other = other_rates(data, exclude=exclude)
+    games = data.t.filter(pl.col("season").is_between(2019, 2024))["game_id"].unique().to_list()   # fit + check seasons
     prep = Prep(data, games)
+    tg_mask = None
+    if exclude:
+        tg_mask = ~np.isin(_tg_keys(prep), [f"{g}|{t}" for g, t in exclude])
+        log(f"availability-conditional: {int(tg_mask.sum())} of {prep.ng} team-games kept")
     st = settings(model)
     S = {}
     for kind, name in enumerate(KINDS):
         prior, h, c, K1, K2 = st[name]
         S[kind] = _shares(prep, h, c, K1, K2, VARIANTS[model], prior)[:, kind, :]
-    F = fit_factors(prep, S, other)
+    F = fit_factors(prep, S, other, tg_mask=tg_mask)
     zero = {s_: np.zeros(2) for s_ in other}
     for lab, ss in (("2019-22", FIT), ("2023-24", (2023, 2024))):
-        b0 = class_bias(prep, S, zero, None, ss)
-        b1 = class_bias(prep, S, other, F, ss)
+        b0 = class_bias(prep, S, zero, None, ss, tg_mask)
+        b1 = class_bias(prep, S, other, F, ss, tg_mask)
         for kind in KINDS:
             log(f"{lab} {kind} bias per team-game (before -> after): " + ", ".join(
                 f"{c} {b0[kind][c]:+.2f}->{b1[kind][c]:+.2f}" for c in b0[kind] if c != "other" and abs(b0[kind][c]) + abs(b1[kind][c]) > 0.02))
     raw = S3_CFG.read_text()
     NL = chr(10)
-    if NL + "[usage_calibration]" in raw:
-        pre, post = raw.split(NL + "[usage_calibration]", 1)
+    if NL + f"[{section}]" + NL in raw + NL:
+        pre, post = raw.split(NL + f"[{section}]" + NL, 1)
         nxt = post.find(NL + "[")
-        raw = pre.rstrip(NL) + NL + (post[nxt:] if nxt >= 0 else "")
-    lines = ["", "[usage_calibration]",
+        raw = pre.rstrip(NL) + NL + (post[nxt + 1:] if nxt >= 0 else "")
+    lines = ["", f"[{section}]",
              "# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /",
              "# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons",
              "# (placed on untracked slots); factors per slot class fit on 2019-22 so predicted touches by class match.",
+             *(["# Availability model: fit only on team-games where RB1-2, WR1-3 and TE1 all played the whole game",
+                "# (stage3/availability.py); the engine's availability draws handle inactives and exits."] if available else []),
              f"fit_date = \"{dt.date.today().isoformat()}\"", "fit_seasons = [2019, 2020, 2021, 2022]", f"model = \"{model}\"",
              "other_rate = { " + ", ".join(f'"{s_}" = [{v[0]:.5f}, {v[1]:.5f}]' for s_, v in sorted(other.items())) + " }"]
     for k, kind in enumerate(KINDS):
@@ -477,6 +489,7 @@ def main(argv=None):
     ap.add_argument("--cutoffs", action="store_true")
     ap.add_argument("--tune", action="store_true")
     ap.add_argument("--calibrate", action="store_true", help="fit [usage_calibration] for the chosen model")
+    ap.add_argument("--calibrate-av", action="store_true", help="fit [usage_calibration_av] (availability model)")
     a = ap.parse_args(argv)
     if a.cutoffs:
         f = fit_cutoffs()
@@ -502,6 +515,8 @@ def main(argv=None):
         write_settings(sel)
     if a.calibrate:
         fit_calibration()
+    if a.calibrate_av:
+        fit_calibration(available=True)
     return 0
 
 
@@ -571,17 +586,29 @@ def starters(games: list[str]) -> pl.DataFrame:
     return pl.concat([act, proj])
 
 
-def other_rates(data: Data, last: int = 2024) -> dict:
+def _tg_keys(prep: Prep) -> np.ndarray:
+    k = np.empty(prep.ng, object)
+    k[prep.grp] = (prep.ev["game_id"] + "|" + prep.ev["team"]).to_numpy()
+    return k
+
+
+def other_rates(data: Data, last: int = 2024, exclude: set | None = None) -> dict:
     """season -> (2,) share of team carries / targets going to non-candidates, from the previous OTHER_WINDOW
-    seasons (walk-forward)."""
+    seasons (walk-forward). exclude: (game_id, team) left out (availability-conditional calibration)."""
     games = data.t.filter(pl.col("season") >= 2017)["game_id"].unique().to_list()
     prep = Prep(data, games)
-    tot = data.t.group_by("season", "kind").len("n")
+    t = data.t
+    keep_tg = np.ones(prep.ng, bool)
+    if exclude:
+        ex = {f"{g}|{tm}" for g, tm in exclude}
+        t = t.filter(~(pl.col("game_id") + "|" + pl.col("team")).is_in(list(ex)))
+        keep_tg = ~np.isin(_tg_keys(prep), list(ex))
+    tot = t.group_by("season", "kind").len("n")
     T = {(a, k): n for a, k, n in tot.iter_rows()}
     cov = {}
     for k in (0, 1):
         for s_ in np.unique(prep.tg_season):
-            m = np.isin(prep.grp, np.flatnonzero(prep.tg_season == s_))
+            m = np.isin(prep.grp, np.flatnonzero((prep.tg_season == s_) & keep_tg))
             cov[(int(s_), k)] = prep.Y[m, k, :].sum()
     out = {}
     for s_ in range(2019, last + 1):
@@ -603,11 +630,12 @@ def normalize(prep: Prep, S: np.ndarray, kind: int, factor: np.ndarray | None, o
     return out * (1 - other[prep.grp])[:, None]
 
 
-def fit_factors(prep: Prep, S: dict, other: dict, seasons=FIT, iters=25) -> np.ndarray:
-    """(classes, 2) multiplicative factors so that predicted touches by slot class = actual over the fit seasons."""
+def fit_factors(prep: Prep, S: dict, other: dict, seasons=FIT, iters=25, tg_mask=None) -> np.ndarray:
+    """(classes, 2) multiplicative factors so that predicted touches by slot class = actual over the fit seasons
+    (team-games in tg_mask only, if given)."""
     cls = prep.ev["cls"].to_numpy()
     F = np.ones((len(CLS), 2))
-    tm = np.isin(prep.tg_season, list(seasons))
+    tm = np.isin(prep.tg_season, list(seasons)) & (True if tg_mask is None else tg_mask)
     rows = tm[prep.grp]
     for k in (0, 1):
         o = np.array([other[int(x)][k] for x in prep.tg_season])
@@ -622,10 +650,10 @@ def fit_factors(prep: Prep, S: dict, other: dict, seasons=FIT, iters=25) -> np.n
     return F
 
 
-def class_bias(prep: Prep, S: dict, other: dict, F, seasons) -> dict:
+def class_bias(prep: Prep, S: dict, other: dict, F, seasons, tg_mask=None) -> dict:
     """Per kind: predicted minus actual touches per team-game by slot class (data level)."""
     cls = prep.ev["cls"].to_numpy()
-    tm = np.isin(prep.tg_season, list(seasons))
+    tm = np.isin(prep.tg_season, list(seasons)) & (True if tg_mask is None else tg_mask)
     rows = tm[prep.grp]
     out = {}
     for k in (0, 1):
@@ -639,8 +667,8 @@ def class_bias(prep: Prep, S: dict, other: dict, F, seasons) -> dict:
     return out
 
 
-def calibration() -> tuple[np.ndarray, dict] | None:
-    q = tomllib.loads(S3_CFG.read_text()).get("usage_calibration")
+def calibration(section: str = "usage_calibration") -> tuple[np.ndarray, dict] | None:
+    q = tomllib.loads(S3_CFG.read_text()).get(section)
     if q is None:
         return None
     F = np.ones((len(CLS), 2))
@@ -651,7 +679,7 @@ def calibration() -> tuple[np.ndarray, dict] | None:
 
 
 def game_usage(games: list[str], variant: str, data: Data | None = None, calibrate: bool = True,
-               goal_line: bool = False, other: dict | None = None) -> dict:
+               goal_line: bool = False, other: dict | None = None, cal_section: str = "usage_calibration") -> dict:
     """(game_id, team) -> {"car": (4, 14), "tgt": (4, 14), "onm": (14,)} for engine3 (slots by walk-forward snap
     rank; QB1 = the actual starter; empty slots get share 0 and on-field multiplier 0). With the config's
     [usage_calibration]: shares per team-game x slot-class factor, normalized to 1 - other rate, and the other
@@ -661,7 +689,7 @@ def game_usage(games: list[str], variant: str, data: Data | None = None, calibra
     prep = Prep(data, games)
     st = settings(variant)
     bucketed = VARIANTS[variant]
-    cal = calibration() if calibrate else None
+    cal = calibration(cal_section) if calibrate else None
     if cal is not None and other:        # live seasons past the config (forward v2): walk-forward other rates
         cal = (cal[0], {**cal[1], **{int(k): np.asarray(v) for k, v in other.items()}})
     S, other = {}, {}

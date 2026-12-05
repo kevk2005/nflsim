@@ -124,6 +124,9 @@ class Game3(E.Game):
             self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
             self._cur_i = None
             self.run_k = float(usage.get("run_k", 1.0))
+            self.exit = None          # availability: team plays after which each slot player is out (0 = inactive)
+            if usage.get("exit") is not None:
+                self.exit = np.ascontiguousarray(np.broadcast_to(usage["exit"], (n, 2, NS)), dtype=float)
             self.gl_q = None
             if usage.get("gl_q") is not None:
                 self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
@@ -173,6 +176,10 @@ class Game3(E.Game):
         qo = self.qb_out[i, p]                           # starter out: QB2 runs with his share
         W[qo, E.QB2] = W[qo, E.QB1]
         W[qo, E.QB1] = 0.0
+        off = None
+        if self.exit is not None:
+            off = self.T[i, p, E.TS["plays"]][:, None] >= self.exit[i, p]
+            W[off] = 0.0
         if passing.any():
             W[passing, :2] = 0.0
         if self.gl_q is not None:
@@ -194,8 +201,14 @@ class Game3(E.Game):
             if r.any():
                 W[r] *= self.gl_tgt
         none = W.sum(1) <= 0
-        W[none & passing, E.POS_SLOTS["WR"][0]] = 1.0
-        W[none & ~passing, E.POS_SLOTS["RB"][0]] = 1.0
+        if off is not None and none.any():       # everyone with a share is out: the first available player
+            for pos, m in (("WR", none & passing), ("RB", none & ~passing)):
+                for r in np.flatnonzero(m):
+                    av = [k for k in E.POS_SLOTS[pos] if not off[r, k]]
+                    W[r, av[0] if av else E.POS_SLOTS[pos][0]] = 1.0
+        else:
+            W[none & passing, E.POS_SLOTS["WR"][0]] = 1.0
+            W[none & ~passing, E.POS_SLOTS["RB"][0]] = 1.0
         ut = self.u(i)
         t = E._choose(W, ut)
         self.touch[i] = t
@@ -218,6 +231,8 @@ class Game3(E.Game):
         U = self.u(i, 12)
         G = -np.log(-np.log(U))
         onm = self.U_onm[i, p]
+        if off is not None:
+            onm = np.where(off, 0.0, onm)
         col = 0
         for pi, pos in enumerate(["RB", "TE", "WR"]):
             sl = E.POS_SLOTS[pos]

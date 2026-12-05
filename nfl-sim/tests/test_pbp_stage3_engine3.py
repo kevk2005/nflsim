@@ -65,3 +65,44 @@ def test_shares_respected(setup):
     PS = E.PS
     tot = r.player[:, :, :, PS["targets"]].sum()
     assert r.player[:, :, [E.SLOTS.index("TE1"), E.SLOTS.index("WR3")], PS["targets"]].sum() == tot
+
+
+def _shares():
+    car = np.zeros(14); car[[0, 2, 3]] = [0.1, 0.6, 0.3]
+    tgt = np.zeros(14); tgt[[2, 3, 6, 7, 8, 11]] = [0.1, 0.05, 0.3, 0.25, 0.15, 0.15]
+    return car, tgt
+
+
+@pytest.mark.slow
+def test_exit_never_is_identical(setup):
+    """Availability hook: exit = inf everywhere gives the same games as no exit key."""
+    P, R = setup
+    n = 60
+    seeds = S.sim_seeds(11, n)
+    car, tgt = _shares()
+    a = E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0, usage=_usage(car, tgt))
+    u = _usage(car, tgt) | {"exit": np.full((n, 2, 14), np.inf)}
+    b = E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0, usage=u)
+    for f in ("score", "team", "player"):
+        np.testing.assert_array_equal(getattr(a, f), getattr(b, f))
+
+
+@pytest.mark.slow
+def test_exit_zeroes_player_after_exit(setup):
+    """RB1 inactive (exit 0) in every sim: no carries, targets or snaps; WR1 out after 10 team plays: at most
+    the touches of those plays; the shares move to teammates."""
+    from nflsim.pbp_engine.engine import PS
+    P, R = setup
+    n = 80
+    seeds = S.sim_seeds(12, n)
+    car, tgt = _shares()
+    ex = np.full((n, 2, 14), np.inf)
+    ex[:, :, 2] = 0.0
+    ex[:, :, 6] = 10.0
+    base = E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0, usage=_usage(car, tgt))
+    r = E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0,
+                    usage=_usage(car, tgt) | {"exit": ex})
+    for side in (0, 1):
+        assert r.player[:, side, 2, PS["rush_att"]].sum() == 0 and r.player[:, side, 2, PS["targets"]].sum() == 0
+        assert r.player[:, side, 6, PS["targets"]].max() <= 10
+        assert r.player[:, side, 3, PS["rush_att"]].mean() > 1.5 * base.player[:, side, 3, PS["rush_att"]].mean()
