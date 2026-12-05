@@ -136,12 +136,27 @@ def live_qb_term(games: pl.DataFrame, cfg: dict, st: pl.DataFrame, log=print) ->
     return shift, gap, chg
 
 
+ROSTERS_WEEKLY = D.RAW / "rosters_weekly"
+
+
+def fetch_rosters_weekly(season: int) -> Path:
+    """nflverse weekly rosters (player status per week: ACT, RES = reserve / IR, CUT, ...) for the QB rule."""
+    import nflreadpy as nfl
+    from nflsim.ingest import normalize_teams
+    ROSTERS_WEEKLY.mkdir(parents=True, exist_ok=True)
+    p = ROSTERS_WEEKLY / f"{season}.parquet"
+    normalize_teams(nfl.load_rosters_weekly([season]), "rosters").write_parquet(p)
+    return p
+
+
 def qb_starters(games: pl.DataFrame, season: int, week: int, log=print) -> tuple[pl.DataFrame, list[dict]]:
     """Projected starting QB per unplayed team-game (user rule 2026-12-05): the team's regular starter
     (team_ratings.add_qb_flags rule, earlier games only) unless the injury report lists him Out / Doubtful or he has
     a new injury designation (listed with a game status, or practising less than fully, for an injury on any report
     after his last start; "Not injury related" entries ignored; Out / Doubtful counts only on his most recent
-    report); then the depth chart's QB1 (its QB2 if QB1 is the regular starter). If the depth chart's QB1 differs
+    report), or his latest weekly-roster status is RES (reserve: IR, PUP, NFI, suspension); then the depth chart's
+    QB1 (its QB2 if QB1 is the regular starter). Fallback: if he did not start the team's most recent game and has
+    no injury listing, the most recent game's starter, with an alert. If the depth chart's QB1 differs
     from the regular starter with no injury listing, the regular starter is kept, both are logged and a Discord
     alert is posted. Reports: weeks after his last start up to this week (Tuesday: last week's final report plus any
     for this week; Saturday: this week's final report). Sets usage.PROJECTED so every Stage 3 input uses him.
@@ -156,6 +171,11 @@ def qb_starters(games: pl.DataFrame, season: int, week: int, log=print) -> tuple
     qb2 = {(g, t): p for g, t, p in zip(roles["game_id"], roles["team"], roles["player_id"]) if rk.get((g, p), -1) == 1}
     tg = TR.load_team_games().select("game_id", "posteam", "gdate", "starter")
     inj = pl.read_parquet(D.RAW / "injuries" / f"{season}.parquet").filter(pl.col("week") <= week)
+    rf = ROSTERS_WEEKLY / f"{season}.parquet"
+    if not rf.exists():
+        raise FileNotFoundError(f"{rf} missing: run fetch_rosters_weekly({season}) first")
+    ros = pl.read_parquet(rf).filter(pl.col("week") <= week).sort("week")
+    roster_status = dict(zip(ros["gsis_id"], ros["status"]))          # each player's latest weekly status
     rows, alerts = [], []
     for gid, h, a, day in zip(gids, games["home_team"], games["away_team"], games["gday"]):
         for t in (h, a):
@@ -176,16 +196,24 @@ def qb_starters(games: pl.DataFrame, season: int, week: int, log=print) -> tuple
             status = latest["report_status"][-1] if latest.height else None    # his most recent report only
             listed = injury.filter(pl.col("report_status").is_not_null() | (pl.col("practice_status").is_not_null()
                                    & ~pl.col("practice_status").str.starts_with("Full"))).height > 0
-            if status in ("Out", "Doubtful"):
+            recent = hist.filter(pl.col("starter").is_not_null()).sort("gdate")["starter"]
+            recent = recent[-1] if recent.len() else None
+            if roster_status.get(r) == "RES" or status in ("Out", "Doubtful"):
                 qb = d1 if d1 != r else qb2.get((gid, t))
-                rule = f"regular starter {status}: depth chart"
+                rule = (f"regular starter {status}" if status in ("Out", "Doubtful") else
+                        "regular starter on reserve (IR) in the weekly roster") + ": depth chart"
             elif listed and d1 != r:
                 qb, rule = d1, f"regular starter newly listed ({status or 'limited / no practice'}): depth chart QB1"
+            elif not listed and recent is not None and recent != r:
+                qb = recent
+                rule = (f"fallback: regular starter did not start the last game, no injury listing (roster status "
+                        f"{roster_status.get(r, 'none')}): last game's starter")
+                alerts.append({"game_id": gid, "team": t, "regular": r, "depth_qb1": d1, "qb": qb, "rule": rule})
             else:
                 qb, rule = r, "regular starter"
                 if d1 != r:
                     rule = "regular starter kept: depth chart QB1 differs with no injury listing"
-                    alerts.append({"game_id": gid, "team": t, "regular": r, "depth_qb1": d1})
+                    alerts.append({"game_id": gid, "team": t, "regular": r, "depth_qb1": d1, "qb": r, "rule": rule})
             if qb is None:
                 qb, rule = d1, rule + " (no QB2 on the depth chart: QB1)"
             rows.append((gid, t, qb, d1, r, rule))
@@ -199,9 +227,9 @@ def qb_starters(games: pl.DataFrame, season: int, week: int, log=print) -> tuple
         log(f"  QB {x['game_id']} {x['team']}: {nm.get(x['qb'], x['qb'])} ({x['rule']}; regular "
             f"{nm.get(x['regular_qb'], x['regular_qb'])}, depth-chart QB1 {nm.get(x['depth_qb1'], x['depth_qb1'])})")
     if alerts:
-        FO.alert("v2 QB rule: depth-chart QB1 differs from the regular starter with no injury listing; regular "
-                 "starter kept:" + chr(10) + chr(10).join(f"{x['game_id']} {x['team']}: regular {nm.get(x['regular'], x['regular'])}, "
-                                                 f"depth chart {nm.get(x['depth_qb1'], x['depth_qb1'])}" for x in alerts))
+        FO.alert("v2 QB rule alerts:" + chr(10) + chr(10).join(
+            f"{x['game_id']} {x['team']}: projected {nm.get(x['qb'], x['qb'])}; regular {nm.get(x['regular'], x['regular'])}, "
+            f"depth chart {nm.get(x['depth_qb1'], x['depth_qb1'])} ({x['rule']})" for x in alerts))
     return out, alerts
 
 

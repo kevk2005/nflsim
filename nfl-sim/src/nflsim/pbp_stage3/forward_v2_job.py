@@ -61,6 +61,7 @@ def sync_data(log) -> None:
     if not src:
         raise RuntimeError("V2_MAIN_DATA not set (path of the main checkout's data/ folder)")
     FW._run(["rsync", "-a", "--delete", "--exclude", "forward_odds/cron.log", "--exclude", "forward_odds/weekly.log",
+             "--exclude", "raw/rosters_weekly/",
              src.rstrip("/") + "/", str(ROOT / "data") + "/"], log)
 
 
@@ -150,6 +151,9 @@ def main(argv=None) -> int:
                 check_memory(log, "after the refresh")
         elif not a.dry_run:
             sync_data(log)
+        if not a.dry_run and not a.grade_only:
+            from .forward_v2 import fetch_rosters_weekly
+            log(f"weekly rosters: {fetch_rosters_weekly(a.season)}")
         if a.grade_only:
             for m in grade_pending(a.season, log):
                 FO.alert(m)

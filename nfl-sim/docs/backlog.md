@@ -90,3 +90,9 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - (2026-12-05, Stage 3 TD fix) Frozen v1 red-zone play: per team-game the engine scores ~9% too many rushing TDs
   (1.00 vs 0.92) and ~22% too many field goals (1.74 vs 1.42), passing TDs slightly low (1.61 vs 1.66); 150 control
   games 2019-22. Points are unbiased (anchored). Drives the RB1 anytime-TD over-prediction on 2019-22.
+
+## Forward v2.1 candidates (user 2026-12-05; not now, each a new tag run separately)
+- Engine rushing-TD excess: 1.00 vs 0.92 rushing TDs per team-game (2019-22 control), frozen v1 red-zone play.
+- RB1 anytime-TD over-prediction on 2019-22 (bins 0.2-0.5 and 0.6+ beyond 1 SE; 2023-24 fine).
+- TE1 slight under-prediction (2023-24 bins below 0.2: +1.7 and +1.9 SE).
+- RB2 top bin after the post-hoc calibration under-predicted (0.3-0.4: +1.5 SE 2019-22, +1.8 SE 2023-24).

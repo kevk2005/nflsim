@@ -93,13 +93,18 @@ healthcheck and alert Discord on failure.
 - Code: `pbp_stage3/forward_v2.py` (predictions), `forward_v2_grade.py` (grading), `forward_v2_job.py` (cron);
   fingerprint `config/forward_freeze_v2.json` covers every engine and Stage 3 source file, `players.py` and the configs.
 - Unplayed games, QB starter rule (user 2026-12-05; forward_v2.qb_starters): the regular starter (add_qb_flags rule)
-  unless his most recent injury report after his last start says Out / Doubtful, or he has been listed for an
-  injury since then (game status, or limited / no practice; "Not injury related" ignored): then the depth chart's
-  QB1 (its QB2 if that is him). Depth-chart QB1 differing with no injury listing: regular starter kept, both logged
-  in the games file (depth_qb1_*, regular_qb_*, qb_rule_*) and a Discord alert. The QB term compares the chosen
-  starter with the regular starter (live c). Week 14 on the Dec 5 data: NE DeVito for Maye (Maye Out wk 12, no
-  practice wk 13); regular kept with alerts for CLE (Watson vs Sanders), IND (Jones vs Richardson, Jones not on any
-  report: possibly IR, which the injury file does not show), PIT (Rodgers, absence wk 12 marked not injury related).
+  unless (a) his latest nflverse weekly-roster status is RES (reserve: IR, PUP, NFI, suspension) or his most recent
+  injury report since his last start says Out / Doubtful: depth-chart QB1 (QB2 if QB1 is him); (b) he has been
+  listed for an injury since his last start (game status or limited / no practice; "Not injury related" ignored)
+  and the depth chart has someone else at QB1: depth-chart QB1; (c) fallback: he did not start the team's most
+  recent game and has no injury listing: that game's starter, with a Discord alert. Otherwise the regular starter;
+  if the depth chart's QB1 differs, he is kept, both logged (games file: depth_qb1_*, regular_qb_*, qb_rule_*) and
+  a Discord alert. Week 14 on the Dec 5 data: NE DeVito (Maye listed), CLE Sanders (Watson RES), IND Richardson and
+  PIT Rudolph by the fallback (Jones and Rodgers cut), 2 alerts; the other 26 teams the regular starter. Weekly
+  rosters are fetched by the v2 job each run (data/raw/rosters_weekly, not in v1's refresh).
+- Saturday injury file, checked 2026-12-05: the 07:01 UTC build had Friday's game statuses for all 24 Sunday teams
+  of week 13 (144 players: 86 Questionable, 55 Out, 3 Doubtful). Monday's teams had none (their final report is
+  Saturday), so on Saturday the Monday game keeps its Tuesday prediction.
 - Usage history now runs through the seasons on disk (2016-2026; walk-forward by season, 2023-24 usage arrays
   identical to before to 1e-16).
 - Check on 2024 week 10 with the v2 code path vs the backtest re-measure (same games): QB1 pass yds 230.6 vs 230.6,
@@ -107,9 +112,7 @@ healthcheck and alert Discord on failure.
   anchors differ by design); per team-game correlation 0.95-0.996.
 - Data: the v2 checkout has its own data/. Tuesday and grade-only copy the main checkout's data (rsync, after v1's
   refresh); Saturday runs its own refresh (memory floor 3.2 GB as v1). v2 never writes to the main checkout.
-- Saturday: nflverse's injury file is rebuilt daily at about 07:00 UTC by a maintainer-triggered workflow (all runs
-  successful since 2026-11-28); Friday's final report should be in the Saturday 07:00 UTC build. To confirm on the
-  2026-12-05 build before the Saturday cron is enabled; the job also checks that the coming week has statuses for
+- Saturday: nflverse's injury file is rebuilt daily at about 07:00 UTC (confirmed above); the job also checks that the coming week has statuses for
   at least 75% of teams and otherwise skips with an alert (the Tuesday prediction stands). Questionable players:
   P(active | group, practice status) ([q_active], fit 2019-22; leave-one-season-out log loss better than one rate
   per group by 0.033, SE 0.006).
