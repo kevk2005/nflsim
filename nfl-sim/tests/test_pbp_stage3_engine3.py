@@ -129,3 +129,22 @@ def test_replacement_goes_to_depth_and_keeps_qb_share(setup):
     assert ra(r0, 4) == 0 and ra(r1, 4) > 0.8 * ra(base, 2)
     assert abs(ra(r1, 3) - ra(base, 3)) < 0.25 * ra(base, 3)
     assert ra(r0, 0) < 1.3 * ra(base, 0) and ra(r1, 0) < 1.3 * ra(base, 0)
+
+
+@pytest.mark.slow
+def test_pass_mix_zero_is_identical_and_shift_moves_dropbacks(setup):
+    """pm_k = 1 with zero shifts gives the same games; a +1 logit shift for the home team raises its dropbacks."""
+    from nflsim.pbp_engine.engine import TS
+    P, R = setup
+    n = 80
+    seeds = S.sim_seeds(14, n)
+    car, tgt = _shares()
+    sim = lambda u: E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0, usage=u)
+    a = sim(_usage(car, tgt))
+    b = sim(_usage(car, tgt) | {"pm_k": 1.0, "pm_shift": np.zeros((n, 2))})
+    for f in ("score", "team", "player"):
+        np.testing.assert_array_equal(getattr(a, f), getattr(b, f))
+    sh = np.zeros((n, 2)); sh[:, 0] = 1.0
+    c = sim(_usage(car, tgt) | {"pm_shift": sh})
+    db = lambda r, s: r.team[:, s, TS["dropbacks"]].mean() / r.team[:, s, TS["plays"]].mean()
+    assert db(c, 0) > db(a, 0) + 0.05

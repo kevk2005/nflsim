@@ -17,6 +17,8 @@ to v1 (tested). With ``usage`` (per sim, per team):
   gl_car (14,)       optional: carry multipliers per slot there (QB1 unused); gl_tgt (14,): target multipliers per
                      slot at the 20 or closer (stage3/goal_line.py)
   run_k              optional float (default 1): scale on the run matchup feature in the run-yards team term
+  pm_k, pm_shift     optional: pass/run mix ([pass_mix]): scale on the proe term in the pass-call logit; (n, 2) per-sim
+                     per-team logit shift on every pass call (stage3/pass_mix.py)
   qb_yds (2,)        optional: yards added to [scramble, designed QB run / sneak] draws ([qb_scramble])
 With usage, a kneel-down also counts as a QB rush attempt for -1 yard in the player stats (official stats count
 kneels; team designed runs do not change).
@@ -90,6 +92,16 @@ class _TT:
         self.base, self.g = base, game
 
     def logit_add(self, name, F, n_classes):
+        g = self.g
+        if name == "call_pass" and (g.pm_k != 1.0 or g.U_pm is not None):
+            # pass/run mix (stage3/pass_mix.py): proe term x k, per-sim per-team logit shift on the pass call
+            F = np.array(F, float, copy=True)
+            F[:, 0] *= g.pm_k
+            z = np.array(self.base.logit_add(name, F, n_classes), float, copy=True)
+            if g.U_pm is not None and g._cur_i is not None and len(g._cur_i) == len(F):
+                i = g._cur_i
+                z[:, 1] += g.U_pm[i, g.pos[i].astype(int)]
+            return z
         z = self.base.logit_add(name, F, n_classes)
         if name == "dropback" and getattr(self.g, "U_scr", None) is not None and self.g._cur_i is not None                 and len(self.g._cur_i) == len(F):
             i = self.g._cur_i
@@ -124,6 +136,10 @@ class Game3(E.Game):
             self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
             self._cur_i = None
             self.run_k = float(usage.get("run_k", 1.0))
+            self.pm_k = float(usage.get("pm_k", 1.0))            # pass/run mix: proe scale and per-game shifts
+            self.U_pm = None
+            if usage.get("pm_shift") is not None:
+                self.U_pm = np.ascontiguousarray(np.broadcast_to(usage["pm_shift"], (n, 2)), dtype=float)
             self.exit = None          # availability: team plays after which each slot player is out (0 = inactive)
             if usage.get("exit") is not None:
                 self.exit = np.ascontiguousarray(np.broadcast_to(usage["exit"], (n, 2, NS)), dtype=float)
@@ -136,7 +152,8 @@ class Game3(E.Game):
             if usage.get("gl_q") is not None:
                 self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
                 self.gl_car, self.gl_tgt = np.asarray(usage["gl_car"], float), np.asarray(usage["gl_tgt"], float)
-            if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None                     or self.run_k != 1.0:
+            pm = self.pm_k != 1.0 or self.U_pm is not None
+            if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None                     or self.run_k != 1.0 or pm:
                 self.P = copy.copy(self.P)
             if usage.get("qb_yds") is not None:
                 self.P.q = dict(self.P.q)
@@ -148,7 +165,7 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
-            if usage.get("scr") is not None or self.run_k != 1.0:
+            if usage.get("scr") is not None or self.run_k != 1.0 or pm:
                 self.P.tt = _TT(self.P.tt, self)
 
     def play_kneel(self, i):

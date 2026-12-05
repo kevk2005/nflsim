@@ -256,3 +256,14 @@ model = "plain"
 other_rate = { "2019" = [0.01836, 0.01471], "2020" = [0.02041, 0.01428], "2021" = [0.02675, 0.02127], "2022" = [0.03138, 0.02706], "2023" = [0.02682, 0.01898], "2024" = [0.02314, 0.01356] }
 carry_factor = { "QB1" = 1.0425, "QB2" = 0.9180, "RB1" = 1.0000, "RB2" = 0.9118, "RB3+FB" = 0.5634, "WR1" = 0.8301, "WR2" = 0.9878, "WR3" = 0.8609, "WR4+" = 0.8604, "TE1" = 0.8058, "TE2+" = 0.8679 }
 target_factor = { "RB1" = 0.9363, "RB2" = 0.9797, "RB3+FB" = 0.5931, "WR1" = 1.0000, "WR2" = 0.9772, "WR3" = 0.9626, "WR4+" = 0.5493, "TE1" = 1.0359, "TE2+" = 0.7127 }
+
+[pass_mix]
+# Pass/run mix (stage3/pass_mix.py): k = scale on the team pass-tendency term (beta_proe x proe) in the
+# play-call logit, ML on 2019-22 calls (kept at 1 unless it moves by more than 1 SE and 2023-24 agrees on the
+# side); sigma = SD of a
+# per-game logit shift on every pass call, drawn per sim and team at kickoff, ML on neutral situations
+# (Q1-3, score within 14) per team-game residuals net of sampling noise. 2023-24 checked.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+k = 1.0000   # fit 1.0447 (SE 0.0351); 2023-24 own fit 0.8821 (SE 0.0570)
+sigma = 0.2120   # SE 0.0119; 2023-24 own fit 0.1767

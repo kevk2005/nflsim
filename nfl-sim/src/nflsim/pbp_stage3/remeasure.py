@@ -37,6 +37,7 @@ from . import engine3 as E3
 from . import props_check as PC
 from . import usage as U
 from . import share_noise as SN
+from . import pass_mix as PM
 
 VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision (report())
 # 2026-12-05 variants: name -> (share model, mean fixes, goal-line carry share). Mean fixes = calibrated shares
@@ -47,7 +48,8 @@ MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True
           "plain_av": ("plain", True, False),      # 2026-12-05 next item 1: plain + non-QB availability
           "plain_av_prop": ("plain", True, False),
           **{f"plain_av_k{k}": ("plain", True, False) for k in (40, 160, 320)},
-          "plain_av_dir": ("plain", True, False)}   # 2026-12-05 next item 2: plain_av + per-game share variation   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
+          "plain_av_dir": ("plain", True, False),
+          "plain_av_dir_pm": ("plain", True, False)}   # 2026-12-05 next item 3: + pass/run mix   # 2026-12-05 next item 2: plain_av + per-game share variation   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -107,6 +109,14 @@ def _w(items, sims, flag):
             usage["exit"] = np.concatenate(ex_)
             if extra.get("repl") is not None:
                 usage["repl"] = extra["repl"]
+        if extra.get("pm") is not None:           # pass/run mix: proe scale, per-sim per-team pass-call shift
+            k_, sg_ = extra["pm"]
+            usage["pm_k"] = k_
+            sh_ = []
+            for it in items:
+                rng = np.random.default_rng([B.SEED, 13, int(it[0])])
+                sh_.append(PM.draw_shift(sg_, sims, rng))
+            usage["pm_shift"] = np.concatenate(sh_)
         if extra.get("dir") is not None:          # per-sim share multipliers (share_noise), own random stream
             for k, it in enumerate(items):
                 rng = np.random.default_rng([B.SEED, 11, int(it[0])])
@@ -133,6 +143,13 @@ def _w(items, sims, flag):
                 for st in PROP_STATS:
                     res[f"{st}@trail"] = _summ(v[st][tr], a.get(st) if it[5][side] else None)
             sides.append(res)
+        # game-level (Stage 2 checks, item 3 recheck): on the home side's rows; actual left empty
+        m_ = r.margin[sl].astype(float)
+        t_ = r.total[sl].astype(float)
+        sides[0] = dict(sides[0])
+        for nm, x_ in (("game_margin", m_), ("game_total", t_), ("game_blowout", (np.abs(m_) >= 21).astype(float)),
+                       ("game_onescore", (np.abs(m_) <= 8).astype(float)), ("game_ot", r.ot[sl].astype(float))):
+            sides[0][nm] = _summ(x_, None)
         out.append((it[0], sides))
     return out
 
@@ -145,7 +162,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV) + inspect.getsource(SN)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -216,7 +233,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
                 avi = AV.game_inputs(games)
                 extra["av"] = True
                 extra["repl"] = AV.repl_matrix() if base != "plain_av_prop" else np.zeros((14, 14))   # prop: r = 0, QB fixed
-                extra["dir"] = SN.concentration() if base == "plain_av_dir" else None
+                extra["dir"] = SN.concentration() if base in ("plain_av_dir", "plain_av_dir_pm") else None
+                pmc = PM.config() if base == "plain_av_dir_pm" else None
+                extra["pm"] = (float(pmc["k"]), float(pmc["sigma"])) if pmc else None
                 for k_, u_ in usage.items():
                     u_["av"] = avi.get(k_, (np.ones(14), np.zeros(14)))
             from . import goal_line as GL

@@ -101,3 +101,4 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - (2026-12-05) Touch-share history (usage.Data) still counts injury-exit games; item 1c only took them out of the snap history.
 - (2026-12-05) Proportional redistribution over-credits the main teammate when a slot player is out (RB2 0.56 vs 0.51 actual when RB1 is out; replacement was worse): RB2 rush_att bias +0.45 / +0.50, TE1 targets +0.36, WR2 rec_yds +1.1 / +3.5 in the screen. A partial chain rule could be tested on known-out games.
 - (2026-12-05) After items 1 + 2 some share VRs are slightly below 1 (0.81-0.93, RB2 carry share 2023-24 0.81): mildly wide.
+- (2026-12-05) One-score games about 9% under real (47.7% vs 52.5%) on the screen samples in every Stage 3 variant including plain (Stage 2 tolerance 8%); OT rate -22% (tolerance 35%). Pre-existing; check on the full Stage 2 pools.
