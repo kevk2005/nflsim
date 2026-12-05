@@ -67,4 +67,11 @@ playoffs. Nothing is frozen until this plan is approved.
 - Item 1c in 2026: stand-in only if it matches closely -> it doesn't; without 1c.
 - Cron Tue 12:00, Wed 12:00 grade-only, Sat 15:00 UTC: approved. Alerts on Discord only until the user sends
   the nflsim-weekly and nflsim-v21 healthcheck URLs.
-- Open: the final-mode run at the corrected estimate (about 68 min).
+- Final-mode run: approved (both variants, 3 h ceiling, 4 workers after two memory stops); done 2026-12-05,
+  diagnostics/pbp_stage3_final_v21.md. Pool workers now recycle and die with the runner (276a1a9).
+- Fresh-data tests: v2.1 Tuesday and Saturday (each from its own fresh copy) and v2 pass. A Saturday-first run
+  on a fresh checkout needed the Tuesday roles table: fixed (built when missing). Saturday simulation checked on a
+  synthetic week-14 report (nflverse had not published week 14).
+- Server memory: v2.1 is single-process like v1 / v2 (no pool, so no worker growth); full-week peak on the PC
+  2.05 GB Tuesday, 2.28 GB Saturday vs v2 2.09 GB (v2 measured 1.29 GB on the server).
+- Open: the user's OK to tag pbp-forward-v2.1.

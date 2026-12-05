@@ -256,10 +256,11 @@ def config(section: str = "availability") -> dict | None:
     return tomllib.loads(S3_CFG.read_text()).get(section)
 
 
-def game_inputs(games: pl.DataFrame, roles_path=None) -> dict:
+def game_inputs(games: pl.DataFrame, roles_path=None, section: str = "availability") -> dict:
     """(game_id, team) -> (p_active (14,), hazard (14,)) from the final injury report of the game's week; slots
-    not modelled (QBs, RB3+, WR4+, TE2+) are always active with hazard 0."""
-    av, qa = config(), tomllib.loads(S3_CFG.read_text())["q_active"]
+    not modelled (QBs, RB3+, WR4+, TE2+) are always active with hazard 0. section: "availability" (backtests,
+    fit 2019-22) or "availability_live" (forward v2.1, 2019-24 without 2021)."""
+    av, qa = config(section), tomllib.loads(S3_CFG.read_text())["q_active"]
     gids = games["game_id"].to_list()
     seasons = sorted({int(g[:4]) for g in gids})
     roles = pl.read_parquet(roles_path or SL.OUT).filter(pl.col("game_id").is_in(gids) & pl.col("position").is_in(["RB", "FB", "WR", "TE"]))
