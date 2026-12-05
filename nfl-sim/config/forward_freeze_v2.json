@@ -28,7 +28,7 @@
   "src/nflsim/pbp_stage3/backtest.py": "d259eace42461a5855b2fd84d6d8bab88fdc04fa2a928fb39f94bd0ffedc333c",
   "src/nflsim/pbp_stage3/engine3.py": "dec4d7d35dff3fb2fbc71e7dc6c2e67b2ba15d48ad620dca50f0a7e483e76bb5",
   "src/nflsim/pbp_stage3/fit_qb.py": "d96071797489312390a02c1b49b2167d801ed9c34bac8d8a4be78062b36e27f5",
-  "src/nflsim/pbp_stage3/forward_v2.py": "e8ad32e499ffd3617ed1eb7368fa4d7eb5d62659bb778a339ff9fa1c19c3a435",
+  "src/nflsim/pbp_stage3/forward_v2.py": "a9bf5eb59d31981146bcfeb5577a6174bf4ae96be47a166bd1677efbd1f41eb5",
   "src/nflsim/pbp_stage3/forward_v2_grade.py": "39fafba3c74b2e7541f686024ea460d97c20e2acdb976db7cdee74aed24069b6",
   "src/nflsim/pbp_stage3/forward_v2_job.py": "f0600c94968654c18b977c8094c010e998294afc3cf0be915cb7134c334f458a",
   "src/nflsim/pbp_stage3/goal_line.py": "e9648010ee35b3a1f621ad1d2c80e3f0ae273fa2dda257c8e8244c3f56012118",
