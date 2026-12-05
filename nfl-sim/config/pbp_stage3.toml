@@ -86,6 +86,9 @@ target.chosen_prior_bucketed = "bucketed, snap prior"
 # Plain vs bucketed decided on props (stage3/remeasure.py, screen, 2026-12-04): one-SE on scaled CRPS per
 # team-game, 2019-22: bucketed - plain +0.107 (SE 0.105) control, -0.024 (SE 0.089) QB-change -> plain (simpler).
 chosen_model = "plain"
+# Goal-line carry share tested 2026-12-05 (remeasure plain_gl): anytime-TD Brier vs plain within 1 SE for
+# RB1/RB2/WR1/TE1 on 2019-22; not adopted.
+goal_line = false
 chosen_date = "2026-12-04"
 
 [usage_calibration]
@@ -117,7 +120,7 @@ fit_seasons = [2019, 2020, 2021, 2022]
 history_from = 2016
 halflife = 1
 halflife_none = false
-enabled = true
+enabled = false
 
 [qb_scramble]
 # Walk-forward per-QB scramble rate (stage3/qb_scramble.py): shrunk to the previous seasons' league rate
@@ -130,3 +133,18 @@ halflife = 32
 halflife_none = false
 carry = 1.0
 enabled = true
+# Mean fix (2026-12-05): the engine's own scramble rate runs high (sim 2.23 vs real 1.50 scrambles per team-game,
+# 150 control games 2019-22, screen sims), so the starter's shift gets a constant offset log(1.50 / 2.23); yards
+# per scramble -0.17 and per designed QB run +0.19 (sim 7.48 / 4.25 vs real 2019-22 starters 7.31 / 4.44).
+engine_offset = -0.397
+qb_yds = [-0.17, 0.19]
+
+[qb_c_live]
+# Backup drop-off c for the LIVE v2 config only (user 2026-12-05): fit on 2023-25 with lam fixed at
+# [qb_ratings] lam. The 2025-26 holdout is spent; 2023-25 are no longer a clean check for c. Backtests keep
+# the constant [qb_ratings] c (the walk-forward c, [qb_c_walk], did not help 2023-24 and hurt 2019-22).
+fit_date = "2026-12-04"
+fit_seasons = [2023, 2024, 2025]
+c = -0.0292842
+c_se = 0.0120223
+n_team_games = 361

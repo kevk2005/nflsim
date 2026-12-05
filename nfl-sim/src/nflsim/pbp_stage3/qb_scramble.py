@@ -161,7 +161,8 @@ def game_shift(games: pl.DataFrame) -> dict:
     ev = tg.join(gd, on="game_id")
     r = rates(ev, hist, lg, q["K"], None if q["halflife_none"] else q["halflife"], q["carry"])
     l_ = np.array([lg[s] for s in ev["season"]])
-    return {(g, tm): float(np.log(a / b)) for g, tm, a, b in zip(ev["game_id"], ev["team"], r, l_)}
+    off = q.get("engine_offset", 0.0)
+    return {(g, tm): float(np.log(a / b)) + off for g, tm, a, b in zip(ev["game_id"], ev["team"], r, l_)}
 
 
 if __name__ == "__main__":

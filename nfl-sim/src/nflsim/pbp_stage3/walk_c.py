@@ -110,5 +110,38 @@ def game_c(keys) -> dict:
     return {(g, tm): x for g, tm, x in zip(ch["game_id"], ch["team"], c) if (g, tm) in keys}
 
 
+
+
+def fit_live(seasons=(2023, 2024, 2025)) -> None:
+    """Live v2 c (user 2026-12-05): dropback-weighted mean of (y - lam x gap) over the QB-change team-games of
+    `seasons`, lam fixed at the config value. Backtests keep the constant c ([qb_ratings] c)."""
+    q = tomllib.loads(S3_CFG.read_text())["qb_ratings"]
+    ctx = Q.team_context(S._side_params(tomllib.load(open(CFG, "rb")))["pass"])
+    prep = Q.Prep(Q.load_qb_games(), ctx)
+    ch = Q.change_rows(prep, ctx, RG.params(q), np.array(q["prior_coef"]), tuple(seasons))
+    ch = ch.filter(RG.pl_ok(ch))
+    g, y, n, se = ch["gap"].to_numpy(), ch["y"].to_numpy(), ch["n"].to_numpy(), ch["season"].to_numpy()
+    r = y - q["lam"] * g
+    c = float(np.sum(n * r) / np.sum(n))
+    var = np.sum(n ** 2 * (r - c) ** 2) / np.sum(n) ** 2
+    print("QB-change team-games by season:", {int(s_): int((se == s_).sum()) for s_ in np.unique(se)})
+    print(f"live c = {c:+.4f} (SE {np.sqrt(var):.4f}); backtest constant c {q['c']:+.4f}")
+    raw = S3_CFG.read_text()
+    NL = chr(10)
+    if NL + "[qb_c_live]" in raw:
+        pre, post = raw.split(NL + "[qb_c_live]", 1)
+        nxt = post.find(NL + "[")
+        raw = pre.rstrip(NL) + NL + (post[nxt:] if nxt >= 0 else "")
+    raw = raw.rstrip(NL) + NL + NL.join([
+        "", "[qb_c_live]",
+        "# Backup drop-off c for the LIVE v2 config only (user 2026-12-05): fit on 2023-25 with lam fixed at",
+        "# [qb_ratings] lam. The 2025-26 holdout is spent; 2023-25 are no longer a clean check for c. Backtests keep",
+        "# the constant [qb_ratings] c (the walk-forward c, [qb_c_walk], did not help 2023-24 and hurt 2019-22).",
+        f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = [{', '.join(map(str, seasons))}]",
+        f"c = {c:.6g}", f"c_se = {np.sqrt(var):.6g}", f"n_team_games = {len(r)}"]) + NL
+    tomllib.loads(raw)
+    S3_CFG.write_text(raw)
+
+
 if __name__ == "__main__":
     raise SystemExit(main())

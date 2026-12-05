@@ -81,6 +81,8 @@ def _w(items, sims, flag):
         extra = items[0][3][3] if len(items[0][3]) > 3 else {}
         if extra.get("yac_shift") is not None:
             usage["yac_shift"] = extra["yac_shift"]
+        if extra.get("qb_yds") is not None:
+            usage["qb_yds"] = extra["qb_yds"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -105,6 +107,10 @@ def _w(items, sims, flag):
             sides.append(res)
         out.append((it[0], sides))
     return out
+
+
+def v1_code_key() -> str:
+    return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + str(ANYTD)
 
 
 def code_key() -> str:
@@ -135,7 +141,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     games, R, shift, gap, d, W = c
     po = (games["game_type"] != "REG").to_numpy()
     sims, G = B.MODES[mode]["sims"], games.height
-    key = B._hash("remeasure", B.anchor_key(games, R, gap, None, po, mode), sims, variant, code_key(), str(U.ROLES[0]),
+    ck = code_key() if MODELS[base] is not None else v1_code_key()     # v1 doesn't use the usage code or config
+    key = B._hash("remeasure", B.anchor_key(games, R, gap, None, po, mode), sims, variant, ck, str(U.ROLES[0]),
                   U.ROLES[0].stat().st_mtime)
     out_dir = B.OUT / mode
     kf, of = out_dir / f"usage_{group}_{variant}.key", out_dir / f"usage_{group}_{variant}.parquet"
@@ -159,6 +166,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             import tomllib
             from . import qb_scramble as QS
             extra["yac_shift"] = np.array(tomllib.loads(U.S3_CFG.read_text())["ypt_calibration"]["yac_shift"])
+            extra["qb_yds"] = np.array(tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("qb_yds", [0.0, 0.0]))
             sc = QS.game_shift(games)
             extra["scr"] = bool(sc)
             for k_, u_ in usage.items():

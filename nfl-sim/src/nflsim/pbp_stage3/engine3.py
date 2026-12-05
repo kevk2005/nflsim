@@ -12,7 +12,10 @@ to v1 (tested). With ``usage`` (per sim, per team):
   yac_shift (6,)     optional: yards added to the YAC draw by target slot group (WR1, WR2, WR3+, TE1, TE2+, RB/QB;
                      config [ypt_calibration]); the engine's Params are copied, never changed
   scr (n, 2)         optional: logit shift on the scramble outcome of a dropback while the starter plays
-                     (log of his walk-forward scramble rate / league rate; stage3/qb_scramble.py)
+                     (log of his walk-forward scramble rate / league rate + the engine offset; stage3/qb_scramble.py)
+  qb_yds (2,)        optional: yards added to [scramble, designed QB run / sneak] draws ([qb_scramble])
+With usage, a kneel-down also counts as a QB rush attempt for -1 yard in the player stats (official stats count
+kneels; team designed runs do not change).
 
 a run or pass first draws the ball carrier / target from the shares of the current bucket (renormalized over
 the team's slots), so the touch shares are never capped or distorted by the on-field layer. Personnel is then
@@ -106,14 +109,27 @@ class Game3(E.Game):
             self.onf = onfield_table()
             self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
             self._cur_i = None
-            if usage.get("yac_shift") is not None or usage.get("scr") is not None:
+            if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None:
                 self.P = copy.copy(self.P)
+            if usage.get("qb_yds") is not None:
+                self.P.q = dict(self.P.q)
+                sy, dy = usage["qb_yds"]
+                self.P.q["scramble"] = _ShiftQ(self.P.q["scramble"], np.full(8, sy))
+                self.P.q["run"] = _ShiftQ(self.P.q["run"], np.array([0.0, dy, dy, 0.0]))
             if usage.get("yac_shift") is not None:
                 self.P.q = dict(self.P.q)
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
                 self.P.tt = _TT(self.P.tt, self)
+
+    def play_kneel(self, i):
+        if self.usage is not None:
+            p = self.pos[i]
+            qb = self.qb_slot(i)
+            self.padd(i, p, qb, "rush_att")
+            self.padd(i, p, qb, "rush_yds", -1)
+        return super().play_kneel(i)
 
     def team_F(self, i, kind):
         if self.usage is not None:
