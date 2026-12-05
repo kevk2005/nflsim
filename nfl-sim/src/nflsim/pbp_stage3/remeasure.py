@@ -44,7 +44,8 @@ MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True
           "plain_gl": ("plain", True, True),
           "plain_noscr": ("plain", True, False), "plain_nogl": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False),
           "plain_av": ("plain", True, False),      # 2026-12-05 next item 1: plain + non-QB availability
-          "plain_av_prop": ("plain", True, False)}  # same, proportional redistribution (r = 0; QB shares fixed)
+          "plain_av_prop": ("plain", True, False),
+          **{f"plain_av_k{k}": ("plain", True, False) for k in (40, 160, 320)}}   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -177,8 +178,15 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     usage, miss = None, 0
     if MODELS[base] is not None:
         model, fixes, gl = MODELS[base]
-        usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl,
-                             cal_section="usage_calibration_av" if base.startswith("plain_av") else "usage_calibration")
+        k1 = int(base.rsplit("_k", 1)[1]) if base.startswith("plain_av_k") else None
+        if k1 is not None:            # target K1 retest: shares with K1 = k1, calibration refit in memory (same rule)
+            U.K1_OVERRIDE["target"] = k1
+        try:
+            cal_ = U.fit_calibration(log=lambda *a: None, available=True, write=False) if k1 is not None else None
+            usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl, cal=cal_,
+                                 cal_section="usage_calibration_av" if base.startswith("plain_av") else "usage_calibration")
+        finally:
+            U.K1_OVERRIDE.clear()
         cut = U.cutoffs()
         extra = {}
         if fixes:
@@ -198,7 +206,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             if base.startswith("plain_av"):
                 avi = AV.game_inputs(games)
                 extra["av"] = True
-                extra["repl"] = AV.repl_matrix() if base == "plain_av" else np.zeros((14, 14))   # prop: r = 0, QB fixed
+                extra["repl"] = AV.repl_matrix() if base != "plain_av_prop" else np.zeros((14, 14))   # prop: r = 0, QB fixed
                 for k_, u_ in usage.items():
                     u_["av"] = avi.get(k_, (np.ones(14), np.zeros(14)))
             from . import goal_line as GL

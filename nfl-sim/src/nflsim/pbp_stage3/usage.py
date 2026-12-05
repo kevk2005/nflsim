@@ -432,7 +432,7 @@ def one_se(cv: dict, names: list[str]) -> str:
     return best
 
 
-def fit_calibration(log=print, available: bool = False):
+def fit_calibration(log=print, available: bool = False, write: bool = True):
     """available: fit on team-games where all six availability slots (RB1-2, WR1-3, TE1) played the whole game
     (no inactive, no injury exit), written to [usage_calibration_av] for the availability model (2026-12-05):
     the shares are then conditional on availability, and the engine's availability draws do the rest."""
@@ -461,6 +461,8 @@ def fit_calibration(log=print, available: bool = False):
         for kind in KINDS:
             log(f"{lab} {kind} bias per team-game (before -> after): " + ", ".join(
                 f"{c} {b0[kind][c]:+.2f}->{b1[kind][c]:+.2f}" for c in b0[kind] if c != "other" and abs(b0[kind][c]) + abs(b1[kind][c]) > 0.02))
+    if not write:
+        return F, other
     raw = S3_CFG.read_text()
     NL = chr(10)
     if NL + f"[{section}]" + NL in raw + NL:
@@ -524,6 +526,7 @@ def main(argv=None):
 
 # --------------------------------------------------------------------------- engine3 input
 VARIANTS = {"plain": False, "bucketed": True}
+K1_OVERRIDE: dict = {}       # kind -> K1, for screen tests only (e.g. {"target": 160}); empty = the config
 
 
 def settings(variant: str) -> dict:
@@ -534,7 +537,7 @@ def settings(variant: str) -> dict:
         name = q[kind][f"chosen_prior_{variant}"]
         st = q[kind][name.replace(", ", "_").replace(" ", "_")]
         out[kind] = (name.split(", ")[1].split(" ")[0], None if st["halflife_none"] else st["halflife"], st["carry"],
-                     st["K1"], st["K2"])
+                     K1_OVERRIDE.get(kind, st["K1"]), st["K2"])
     return out
 
 
@@ -679,7 +682,8 @@ def calibration(section: str = "usage_calibration") -> tuple[np.ndarray, dict] |
 
 
 def game_usage(games: list[str], variant: str, data: Data | None = None, calibrate: bool = True,
-               goal_line: bool = False, other: dict | None = None, cal_section: str = "usage_calibration") -> dict:
+               goal_line: bool = False, other: dict | None = None, cal_section: str = "usage_calibration",
+               cal: tuple | None = None) -> dict:
     """(game_id, team) -> {"car": (4, 14), "tgt": (4, 14), "onm": (14,)} for engine3 (slots by walk-forward snap
     rank; QB1 = the actual starter; empty slots get share 0 and on-field multiplier 0). With the config's
     [usage_calibration]: shares per team-game x slot-class factor, normalized to 1 - other rate, and the other
@@ -689,7 +693,7 @@ def game_usage(games: list[str], variant: str, data: Data | None = None, calibra
     prep = Prep(data, games)
     st = settings(variant)
     bucketed = VARIANTS[variant]
-    cal = calibration(cal_section) if calibrate else None
+    cal = (cal if cal is not None else calibration(cal_section)) if calibrate else None
     if cal is not None and other:        # live seasons past the config (forward v2): walk-forward other rates
         cal = (cal[0], {**cal[1], **{int(k): np.asarray(v) for k, v in other.items()}})
     S, other = {}, {}

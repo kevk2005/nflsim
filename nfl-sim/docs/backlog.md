@@ -96,3 +96,5 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - RB1 anytime-TD over-prediction on 2019-22 (bins 0.2-0.5 and 0.6+ beyond 1 SE; 2023-24 fine).
 - TE1 slight under-prediction (2023-24 bins below 0.2: +1.7 and +1.9 SE).
 - RB2 top bin after the post-hoc calibration under-predicted (0.3-0.4: +1.5 SE 2019-22, +1.8 SE 2023-24).
+
+- (2026-12-05) WR1 targets calibration slope 0.80 (2019-22) under plain_av: target K1 retest (diagnostics/pbp_stage3_k1_retest.md) keeps K1 = 80 (higher K1 fixes the WR1 slope but hurts CRPS for the other target stats). A WR1-specific prior or shrink could be tried later.
