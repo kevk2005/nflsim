@@ -121,3 +121,11 @@ healthcheck and alert Discord on failure.
 - Playoffs: the forward schedule includes WC/DIV/CON/SB; both tracks pick each round up on the next Tuesday once
   nflverse adds the matchups. No change needed; to verify after week 18.
 - Measured (PC): week 14 (15 games) 3 min 4 s at 200 final sims (anchor solve 119 s); a 2-game Saturday run 66 s.
+- Freeze history: pbp-forward-v2 was first tagged at b741a38; the first server run (2026-12-05, before any
+  prediction) failed because Tuesday mode read data/processed/stage3_roles.parquet, which only Saturday mode built
+  (the PC had an old copy). Fixed in b1063bb; with the user's OK the tag moved to the fixed commit and the
+  fingerprint was redone. The never-in-place rule runs from v2's first real prediction. Before any future freeze,
+  run `pytest -m slow tests/test_forward_v2_fresh_data.py` (Tuesday mode from a fresh data copy without Stage 3's
+  own processed tables or the cache; it fails on b741a38).
+- Server timing (2026-12-05, week 14, 15 games, 4,000 sims): 2 min 43 s (roles 19 s, anchors 61 s, final 76 s),
+  peak 1.29 GB.
