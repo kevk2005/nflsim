@@ -7,7 +7,7 @@
 Model: engine3 with plain walk-forward touch shares (calibrated), snap slots, the Stage 3 QB term (live c), slot YAC
 shift (live 2019-24 fit), per-QB scramble rate, run-yards matchup shrink, goal-line / red-zone usage; anchors solved
 with engine3 + usage (same targets as v1: the schedule's spread and total at run time); RB2 anytime-TD calibration
-on the output. Unplayed games: QB1 = the depth chart's QB1 (usage.starters); the QB term compares him with the
+on the output. Unplayed games: QB1 by the starter rule (qb_starters); the QB term compares him with the
 team's regular starter (team_ratings.add_qb_flags rule) as of the game date.
 
 Tuesday: roles without the injury report (tuesday.build). Saturday: roles with Out / Doubtful removed (the final
@@ -134,6 +134,75 @@ def live_qb_term(games: pl.DataFrame, cfg: dict, st: pl.DataFrame, log=print) ->
             chg[i, k] = True
             log(f"  QB change {gid} {t}: {qb} for regular {rq}, gap {gap[i, k]:+.3f}, pass-offense shift {shift[i, k]:+.3f}")
     return shift, gap, chg
+
+
+def qb_starters(games: pl.DataFrame, season: int, week: int, log=print) -> tuple[pl.DataFrame, list[dict]]:
+    """Projected starting QB per unplayed team-game (user rule 2026-12-05): the team's regular starter
+    (team_ratings.add_qb_flags rule, earlier games only) unless the injury report lists him Out / Doubtful or he has
+    a new injury designation (listed with a game status, or practising less than fully, for an injury on any report
+    after his last start; "Not injury related" entries ignored; Out / Doubtful counts only on his most recent
+    report); then the depth chart's QB1 (its QB2 if QB1 is the regular starter). If the depth chart's QB1 differs
+    from the regular starter with no injury listing, the regular starter is kept, both are logged and a Discord
+    alert is posted. Reports: weeks after his last start up to this week (Tuesday: last week's final report plus any
+    for this week; Saturday: this week's final report). Sets usage.PROJECTED so every Stage 3 input uses him.
+    Returns (game_id, team, qb, depth_qb1, regular_qb, rule) and the alerts."""
+    from nflsim import forward_odds as FO
+    gids = games["game_id"].to_list()
+    U.PROJECTED.clear()
+    st0 = U.starters(gids)                       # unplayed games: the depth chart's QB1
+    dc = dict(zip(zip(st0["game_id"], st0["team"]), st0["qb"]))
+    roles = pl.read_parquet(U.ROLES[0]).filter(pl.col("game_id").is_in(gids) & (pl.col("position") == "QB"))
+    rk = slot_ranks(roles.select("game_id", "team", "player_id", "position", "rank"))
+    qb2 = {(g, t): p for g, t, p in zip(roles["game_id"], roles["team"], roles["player_id"]) if rk.get((g, p), -1) == 1}
+    tg = TR.load_team_games().select("game_id", "posteam", "gdate", "starter")
+    inj = pl.read_parquet(D.RAW / "injuries" / f"{season}.parquet").filter(pl.col("week") <= week)
+    rows, alerts = [], []
+    for gid, h, a, day in zip(gids, games["home_team"], games["away_team"], games["gday"]):
+        for t in (h, a):
+            d1 = dc.get((gid, t))
+            hist = tg.filter((pl.col("posteam") == t) & (pl.col("gdate") < day))
+            row = pl.DataFrame({"game_id": [gid], "posteam": [t], "gdate": [day], "starter": [d1]}, schema=hist.schema)
+            reg = TR.add_qb_flags(pl.concat([hist, row])).filter(pl.col("game_id") == gid)["regular_qb"]
+            r = reg[0] if reg.len() else None
+            if r is None:
+                rows.append((gid, t, d1, d1, r, "no regular starter: depth chart"))
+                continue
+            last = hist.filter(pl.col("starter") == r).sort("gdate")["game_id"]
+            ls, lw = (int(last[-1].split("_")[0]), int(last[-1].split("_")[1])) if last.len() else (None, 0)
+            after = inj.filter((pl.col("gsis_id") == r) & (pl.col("week") > (lw if ls == season else 0))).sort("week")
+            injury = after.filter(~pl.coalesce("report_primary_injury", "practice_primary_injury", pl.lit(""))
+                                  .str.starts_with("Not injury related"))
+            latest = injury.filter(pl.col("week") == injury["week"].max()) if injury.height else injury
+            status = latest["report_status"][-1] if latest.height else None    # his most recent report only
+            listed = injury.filter(pl.col("report_status").is_not_null() | (pl.col("practice_status").is_not_null()
+                                   & ~pl.col("practice_status").str.starts_with("Full"))).height > 0
+            if status in ("Out", "Doubtful"):
+                qb = d1 if d1 != r else qb2.get((gid, t))
+                rule = f"regular starter {status}: depth chart"
+            elif listed and d1 != r:
+                qb, rule = d1, f"regular starter newly listed ({status or 'limited / no practice'}): depth chart QB1"
+            else:
+                qb, rule = r, "regular starter"
+                if d1 != r:
+                    rule = "regular starter kept: depth chart QB1 differs with no injury listing"
+                    alerts.append({"game_id": gid, "team": t, "regular": r, "depth_qb1": d1})
+            if qb is None:
+                qb, rule = d1, rule + " (no QB2 on the depth chart: QB1)"
+            rows.append((gid, t, qb, d1, r, rule))
+            if qb != d1:
+                U.PROJECTED[(gid, t)] = qb
+    out = pl.DataFrame(rows, schema={"game_id": pl.Utf8, "team": pl.Utf8, "qb": pl.Utf8, "depth_qb1": pl.Utf8,
+                                     "regular_qb": pl.Utf8, "rule": pl.Utf8}, orient="row")
+    nm = dict(zip(*pl.read_parquet(D.RAW / "players" / "players.parquet").select("gsis_id", "display_name")
+                  .to_dict(as_series=False).values()))
+    for x in out.filter(pl.col("rule") != "regular starter").iter_rows(named=True):
+        log(f"  QB {x['game_id']} {x['team']}: {nm.get(x['qb'], x['qb'])} ({x['rule']}; regular "
+            f"{nm.get(x['regular_qb'], x['regular_qb'])}, depth-chart QB1 {nm.get(x['depth_qb1'], x['depth_qb1'])})")
+    if alerts:
+        FO.alert("v2 QB rule: depth-chart QB1 differs from the regular starter with no injury listing; regular "
+                 "starter kept:" + chr(10) + chr(10).join(f"{x['game_id']} {x['team']}: regular {nm.get(x['regular'], x['regular'])}, "
+                                                 f"depth chart {nm.get(x['depth_qb1'], x['depth_qb1'])}" for x in alerts))
+    return out, alerts
 
 
 def slot_players(gids: list[str], st: pl.DataFrame) -> pl.DataFrame:
@@ -280,6 +349,7 @@ def predict(season: int, week: int, today: dt.date, saturday: bool = False, sims
     log(f"v2 {'Saturday' if saturday else 'Tuesday'} week {week}: {games.height} games; roles {U.ROLES[0].name} "
         f"({time.time() - t0:.0f} s)")
     gids = games["game_id"].to_list()
+    qbr, _ = qb_starters(games, season, week, log)
     st = U.starters(gids)
     sp = slot_players(gids, st)
     inactive, qtab = {}, None
@@ -381,7 +451,10 @@ def predict(season: int, week: int, today: dt.date, saturday: bool = False, sims
         qb_change_home=pl.Series(chg[:, 0]), qb_change_away=pl.Series(chg[:, 1]),
         qb_gap_home=pl.Series(gap[:, 0]), qb_gap_away=pl.Series(gap[:, 1]),
         qb1_home=pl.Series([dict(zip(zip(st["game_id"], st["team"]), st["qb"])).get((g, h)) for g, h in zip(gids, ht_)], dtype=pl.Utf8),
-        qb1_away=pl.Series([dict(zip(zip(st["game_id"], st["team"]), st["qb"])).get((g, a)) for g, a in zip(gids, at_)], dtype=pl.Utf8))
+        qb1_away=pl.Series([dict(zip(zip(st["game_id"], st["team"]), st["qb"])).get((g, a)) for g, a in zip(gids, at_)], dtype=pl.Utf8),
+        **{f"{c}_{side}": pl.Series([dict(zip(zip(qbr["game_id"], qbr["team"]), qbr[c])).get((g, t)) for g, t in zip(gids, tm)],
+                                     dtype=pl.Utf8) for side, tm in (("home", ht_), ("away", at_)) for c in ("depth_qb1", "regular_qb", "rule")})
+    gm = gm.rename({f"rule_{x}": f"qb_rule_{x}" for x in ("home", "away")})
     return gm, pl.DataFrame(rows, infer_schema_length=None), pl.DataFrame(prow, infer_schema_length=None)
 
 

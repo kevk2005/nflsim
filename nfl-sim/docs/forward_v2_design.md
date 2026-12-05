@@ -92,10 +92,14 @@ healthcheck and alert Discord on failure.
 
 - Code: `pbp_stage3/forward_v2.py` (predictions), `forward_v2_grade.py` (grading), `forward_v2_job.py` (cron);
   fingerprint `config/forward_freeze_v2.json` covers every engine and Stage 3 source file, `players.py` and the configs.
-- Unplayed games: QB1 = depth-chart QB1 (usage.starters, only for games with no play-by-play: backtests unchanged);
-  the QB term compares him with the regular starter (add_qb_flags rule) as of the game date with the live c.
-  v1 has no QB term for unplayed games, so a stale depth chart is a v2-only risk (week-14 check: NE's chart lists
-  Tommy DeVito as QB1 over Drake Maye).
+- Unplayed games, QB starter rule (user 2026-12-05; forward_v2.qb_starters): the regular starter (add_qb_flags rule)
+  unless his most recent injury report after his last start says Out / Doubtful, or he has been listed for an
+  injury since then (game status, or limited / no practice; "Not injury related" ignored): then the depth chart's
+  QB1 (its QB2 if that is him). Depth-chart QB1 differing with no injury listing: regular starter kept, both logged
+  in the games file (depth_qb1_*, regular_qb_*, qb_rule_*) and a Discord alert. The QB term compares the chosen
+  starter with the regular starter (live c). Week 14 on the Dec 5 data: NE DeVito for Maye (Maye Out wk 12, no
+  practice wk 13); regular kept with alerts for CLE (Watson vs Sanders), IND (Jones vs Richardson, Jones not on any
+  report: possibly IR, which the injury file does not show), PIT (Rodgers, absence wk 12 marked not injury related).
 - Usage history now runs through the seasons on disk (2016-2026; walk-forward by season, 2023-24 usage arrays
   identical to before to 1e-16).
 - Check on 2024 week 10 with the v2 code path vs the backtest re-measure (same games): QB1 pass yds 230.6 vs 230.6,

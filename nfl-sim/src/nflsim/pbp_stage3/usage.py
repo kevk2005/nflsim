@@ -546,6 +546,9 @@ OTHER_WINDOW = 2
 OTHER_SLOTS = {0: {"RB3": 1.0}, 1: {"WR5": 0.62, "RB3": 0.21, "TE3": 0.17}}   # position mix of 2019-22 "other" touches
 
 
+PROJECTED: dict = {}      # (game_id, team) -> projected starter for unplayed games (forward v2's QB rule)
+
+
 def starters(games: list[str]) -> pl.DataFrame:
     """(game_id, team, qb): the game's actual starting QB (team_ratings) where known, else the depth-chart QB1 of the
     roles table in use (unplayed games; forward v2). Played games always have the actual starter, so backtests are
@@ -560,6 +563,11 @@ def starters(games: list[str]) -> pl.DataFrame:
     proj = roles.filter(pl.Series([rk.get((g, p), -1) == 0 for g, p in zip(roles["game_id"], roles["player_id"])],
                                   dtype=pl.Boolean)).select("game_id", "team", pl.col("player_id").alias("qb"))
     proj = proj.unique(["game_id", "team"], keep="first").filter(~pl.col("game_id").is_in(list(played)))
+    if PROJECTED:
+        keys = [k for k in PROJECTED if k[0] in set(games) and k[0] not in played]
+        over = pl.DataFrame({"game_id": [k[0] for k in keys], "team": [k[1] for k in keys],
+                             "qb": [PROJECTED[k] for k in keys]}, schema={"game_id": pl.Utf8, "team": pl.Utf8, "qb": pl.Utf8})
+        proj = pl.concat([proj.join(over.select("game_id", "team"), on=["game_id", "team"], how="anti"), over])
     return pl.concat([act, proj])
 
 
