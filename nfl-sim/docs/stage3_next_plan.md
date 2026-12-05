@@ -1,4 +1,4 @@
-# Stage 3 next items: availability -> Dirichlet -> pass/run mix (plan, 2026-12-05, waiting for OK)
+# Stage 3 next items: availability -> Dirichlet -> pass/run mix (plan, 2026-12-05, approved 2026-12-05)
 
 All on stage3-qb in src/nflsim/pbp_stage3/; frozen v1 / v2 code, tags and server jobs untouched (the fingerprints
 would catch a change). Each item: fit 2019-22, check 2023-24, screen re-measure (control + QB-change samples,
@@ -43,6 +43,8 @@ Team dropbacks VR 1.5-1.8 (per-game spread too narrow) while designed-run counts
 - A shrink factor on the team pass-tendency term (as run_k did for run yards), fit by calibration slope on
   2019-22.
 - Anchors re-solved; team points, plays and pass / rush yards within their checks.
+- Then recheck the Stage 2 game-level checks (margin SD, total SD, blowout rate, one-score rate, OT rate): the
+  kickoff pass-rate shift must not double-count game script (user 2026-12-05).
 
 ## Estimates
 
