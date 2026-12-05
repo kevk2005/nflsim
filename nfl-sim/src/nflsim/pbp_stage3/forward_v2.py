@@ -368,8 +368,8 @@ def predict(season: int, week: int, today: dt.date, saturday: bool = False, sims
         games = games.filter(pl.col("game_id").is_in(only))
     if games.height == 0:
         return None
+    SL.build(log=lambda *a: None)          # snap-slot history (both modes; Saturday's slots for this week)
     if saturday:
-        SL.build(log=lambda *a: None)
         U.ROLES[0] = SL.OUT
     else:
         TU.build(log=lambda *a: None)
