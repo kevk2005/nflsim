@@ -300,3 +300,16 @@ fit_date = "2026-12-05"
 fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
 k = 1.0000
 sigma = 0.2007   # SE 0.0099; team-games 3196
+
+[shared_game_factor]
+# v2.2 (user 2026-12-05; not in any frozen tag): per sim one draw z ~ N(0, sd) added to BOTH offenses' pass and run
+# ratings (anchor-shift scale; stage3/remeasure.py _ratings, own random stream 17). Chosen by total noise (residual of
+# game totals against closing lines): the covariance target (+3.5 on 2019-22, +2.5 pooled 2019-25) would need sd
+# about 0.088 and overshoot total noise. Screen grid 0 / 0.025 / 0.04 / 0.055 on 989 games, 200 sims
+# (diagnostics/pbp_stage3_shared_factor.md). backtest: real total noise 13.17 on the 2019-22 games, checked on
+# 2023-24; live: pooled 2019-25 all games (13.11), with the sim's 2019-24 pooled response.
+fit_date = "2026-12-05"
+sd_backtest = 0.047
+fit_seasons_backtest = [2019, 2020, 2021, 2022]
+sd_live = 0.053
+fit_seasons_live = [2019, 2020, 2021, 2022, 2023, 2024, 2025]

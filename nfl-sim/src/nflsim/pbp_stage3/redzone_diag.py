@@ -110,5 +110,102 @@ def main(argv=None) -> int:
     return 0
 
 
+
+# --------------------------------------------------------------------------- long plays (user 2026-12-05)
+LP_MD = D.ROOT / "diagnostics" / "pbp_stage3_long_plays.md"
+BANDS = (("b40", "21-40"), ("b60", "41-60"), ("b80", "61-80"), ("b99", "81-99"))
+
+
+def real_lp(game_ids) -> pl.DataFrame:
+    """Per (game_id, team): the long-play tallies from pbp (same definitions as remeasure.lp_tally)."""
+    seasons = sorted({int(g[:4]) for g in game_ids})
+    p = pl.concat([pl.read_parquet(D.RAW / "pbp" / f"{s}.parquet", columns=[
+        "game_id", "posteam", "yardline_100", "play_type", "qb_scramble", "sack", "rush_touchdown", "pass_touchdown",
+        "td_team", "complete_pass", "yards_gained", "qb_kneel", "two_point_attempt", "air_yards", "pass_attempt"])
+        for s in seasons],
+        how="diagonal_relaxed").filter(pl.col("game_id").is_in(list(game_ids)) & pl.col("posteam").is_not_null()
+                                       & (pl.col("two_point_attempt") != 1) & pl.col("yardline_100").is_not_null())
+    y = pl.col("yardline_100")
+    p = p.with_columns(
+        band=pl.when(y <= 20).then(pl.lit("b20")).when(y <= 40).then(pl.lit("b40")).when(y <= 60).then(pl.lit("b60"))
+        .when(y <= 80).then(pl.lit("b80")).otherwise(pl.lit("b99")),
+        td=((pl.col("rush_touchdown") == 1) | (pl.col("pass_touchdown") == 1)) & (pl.col("td_team") == pl.col("posteam")),
+        g=pl.min_horizontal(pl.col("yards_gained").fill_null(0), y))
+    drop = (pl.col("play_type") == "pass") | (pl.col("qb_scramble") == 1) | (pl.col("sack") == 1)
+    kinds = {"run": (pl.col("play_type") == "run") & (pl.col("qb_scramble") != 1) & (pl.col("qb_kneel") != 1),
+             "scr": pl.col("qb_scramble") == 1, "cmp": (pl.col("complete_pass") == 1) & (pl.col("sack") != 1)}
+    rows = []
+    for t, cond in list(kinds.items()) + [("drop", drop)]:
+        thr = 30 if t == "cmp" else 20
+        a = p.filter(cond).group_by("game_id", "posteam", "band").agg(
+            n=pl.len(), td=pl.col("td").sum(), gl=(pl.col("g") >= thr).sum(), gtd=((pl.col("g") >= thr) & pl.col("td")).sum())
+        for r in a.iter_rows(named=True):
+            rows += [(r["game_id"], r["posteam"], f"lp:{r['band']}_{t}_n", float(r["n"])),
+                     (r["game_id"], r["posteam"], f"lp:{r['band']}_{t}_td", float(r["td"]))]
+            if t != "drop":
+                rows += [(r["game_id"], r["posteam"], f"lp:{r['band']}_{t}_g{thr}", float(r["gl"])),
+                         (r["game_id"], r["posteam"], f"lp:{r['band']}_{t}_gtd", float(r["gtd"]))]
+    th = p.filter((pl.col("pass_attempt") == 1) & (pl.col("sack") != 1) & pl.col("air_yards").is_not_null())
+    a = th.group_by("game_id", "posteam", "band").agg(
+        n=pl.len(), deep=(pl.col("air_yards") >= 20).sum(), deepc=((pl.col("air_yards") >= 20) & (pl.col("complete_pass") == 1)).sum(),
+        ez=(pl.col("air_yards") >= y).sum(), ezc=((pl.col("air_yards") >= y) & (pl.col("complete_pass") == 1)).sum())
+    for r in a.iter_rows(named=True):
+        for k in ("n", "deep", "deepc", "ez", "ezc"):
+            rows.append((r["game_id"], r["posteam"], f"lp:{r['band']}_att_{k}", float(r[k])))
+    return pl.DataFrame(rows, schema=["game_id", "team", "stat", "real"], orient="row")
+
+
+def lp_main() -> int:
+    sim = pl.concat([pl.read_parquet(B.OUT / "screen" / f"usage_{g}_{VAR}.parquet") for g in PC.GROUPS], how="diagonal_relaxed")
+    tg = sim.select("game_id", "team", "season").unique()
+    # remeasure saves the long-play tallies under "rz:lp:..." (they ride along with the red-zone counts)
+    s = sim.filter(pl.col("stat").str.starts_with("rz:lp:")).select(
+        "game_id", "team", pl.col("stat").str.slice(3), "mean")
+    r = real_lp(tg["game_id"].unique().to_list())
+    md = ["# Long plays, sim vs real (2026-12-05)", "",
+          "v2.1 on Part C's screen anchors, 50 sims per game, every play logged; real = pbp for the same games, per "
+          "team-game. Gains capped at the distance to the goal. 'long' = 20+ yards for runs and scrambles, 30+ for "
+          "completions. Rate of long plays splits 'too many long plays'; TD share of long plays splits 'long plays "
+          "score too often'.", ""]
+    for era, (a, b) in (("2019-22", (2019, 2022)), ("2023-24", (2023, 2024))):
+        t = tg.filter(pl.col("season").is_between(a, b)).select("game_id", "team")
+        n = t.height
+        S_ = dict(s.join(t, on=["game_id", "team"]).group_by("stat").agg(v=pl.col("mean").sum() / n).iter_rows())
+        R_ = dict(r.join(t, on=["game_id", "team"]).group_by("stat").agg(v=pl.col("real").sum() / n).iter_rows())
+        g = lambda dct, k: dct.get(f"lp:{k}", 0.0)
+        md += [f"## {era} ({n} team-games)", "",
+               "| from | play | plays / game sim | real | long rate sim | real | ratio | TD share of long sim | real | TDs / game sim | real | ratio |",
+               "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        tot = {"sim": {}, "real": {}}
+        for bk, bl in BANDS:
+            for ty, tl, thr in (("run", "designed run", 20), ("scr", "scramble", 20), ("cmp", "completion", 30)):
+                ns, nr = g(S_, f"{bk}_{ty}_n"), g(R_, f"{bk}_{ty}_n")
+                ls, lr = g(S_, f"{bk}_{ty}_g{thr}"), g(R_, f"{bk}_{ty}_g{thr}")
+                ts, tr_ = g(S_, f"{bk}_{ty}_td"), g(R_, f"{bk}_{ty}_td")
+                gs_, gr = g(S_, f"{bk}_{ty}_gtd"), g(R_, f"{bk}_{ty}_gtd")
+                q = lambda a_, b_: a_ / b_ if b_ else np.nan
+                md.append(f"| {bl} | {tl} | {ns:.2f} | {nr:.2f} | {q(ls, ns):.4f} | {q(lr, nr):.4f} | {q(q(ls, ns), q(lr, nr)):.2f} | "
+                          f"{q(gs_, ls):.3f} | {q(gr, lr):.3f} | {ts:.3f} | {tr_:.3f} | {q(ts, tr_):.2f} |")
+                for who, val in (("sim", ts), ("real", tr_)):
+                    tot[who][ty] = tot[who].get(ty, 0.0) + val
+        md += ["", "Throws (attempts with air yards; sacks and Hail Marys out):", "",
+               "| from | attempts / game sim | real | deep (20+ air) share sim | real | deep completion % sim | real | "
+               "end-zone throw share sim | real | end-zone completion % sim | real |", "|---|" + "---:|" * 10]
+        q = lambda a_, b_: a_ / b_ if b_ else np.nan
+        for bk, bl in (("b20", "1-20"),) + BANDS:
+            v = {w: [g(D_, f"{bk}_att_{k}") for k in ("n", "deep", "deepc", "ez", "ezc")] for w, D_ in (("s", S_), ("r", R_))}
+            md.append(f"| {bl} | {v['s'][0]:.2f} | {v['r'][0]:.2f} | {q(v['s'][1], v['s'][0]):.3f} | {q(v['r'][1], v['r'][0]):.3f} | "
+                      f"{q(v['s'][2], v['s'][1]):.3f} | {q(v['r'][2], v['r'][1]):.3f} | {q(v['s'][3], v['s'][0]):.3f} | "
+                      f"{q(v['r'][3], v['r'][0]):.3f} | {q(v['s'][4], v['s'][3]):.3f} | {q(v['r'][4], v['r'][3]):.3f} |")
+        md += ["", "| TDs from 21+ yards / team-game | sim | real | ratio |", "|---|---:|---:|---:|"]
+        for ty, tl in (("run", "designed runs"), ("scr", "scrambles"), ("cmp", "completions")):
+            md.append(f"| {tl} | {tot['sim'][ty]:.3f} | {tot['real'][ty]:.3f} | {tot['sim'][ty] / tot['real'][ty]:.2f} |")
+        md.append("")
+    LP_MD.write_text("\n".join(md) + "\n")
+    print("\n".join(md))
+    return 0
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import sys
+    raise SystemExit(lp_main() if "--long" in sys.argv else main())

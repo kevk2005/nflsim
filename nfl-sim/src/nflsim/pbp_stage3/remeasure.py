@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import inspect
+import re
 import time
 
 import numpy as np
@@ -165,6 +166,54 @@ def _rz_zone(yl):
     return "g05" if yl <= 5 else ("g10" if yl <= 10 else "g20")
 
 
+_RE_RUN = re.compile(r"(?:run|scrambles) for (-?\d+)")
+_RE_AIR = re.compile(r"(-?\d+) air")
+_RE_CMP = re.compile(r"\((-?\d+) air \+ (-?\d+) YAC\)")
+
+
+def lp_band(yl):
+    return "b20" if yl <= 20 else ("b40" if yl <= 40 else ("b60" if yl <= 60 else ("b80" if yl <= 80 else "b99")))
+
+
+def lp_tally(x, add):
+    """Long-play tallies (2026-12-05) by starting distance to the goal: designed runs (kneels out), scrambles,
+    completions and all dropbacks; gains capped at the distance (the log's gain is uncapped); lp:<band>_<type>_n /
+    _g20 (run, scramble: 20+ yards) / _g30 (completion: 30+) / _td, and _gtd = TDs among the long ones."""
+    k, s, d, yl = x["kind"], x["pos"], x["desc"], x["yl"]
+    b = lp_band(yl)
+    td = "TOUCHDOWN" in d and k != "pass"
+    if k in RZ_DROP:
+        add(s, f"lp:{b}_drop_n")
+        if td:
+            add(s, f"lp:{b}_drop_td")
+    if k in ("complete", "incomplete", "pass") and "Hail Mary" not in d:      # throws: depth and end-zone shots
+        m = _RE_AIR.search(d)
+        if m:
+            ay = int(m.group(1))
+            add(s, f"lp:{b}_att_n")
+            for nm, ok in (("deep", ay >= 20), ("ez", ay >= yl)):
+                if ok:
+                    add(s, f"lp:{b}_att_{nm}")
+                    if k == "complete":
+                        add(s, f"lp:{b}_att_{nm}c")
+    if k in ("run", "scramble"):
+        m = _RE_RUN.search(d)
+        g, t, thr = (int(m.group(1)) if m else 0), ("scr" if k == "scramble" else "run"), 20
+    elif k == "complete":
+        m = _RE_CMP.search(d)
+        g, t, thr = (int(m.group(1)) + int(m.group(2)) if m else 0), "cmp", 30
+    else:
+        return
+    g = min(g, yl)
+    add(s, f"lp:{b}_{t}_n")
+    if td:
+        add(s, f"lp:{b}_{t}_td")
+    if g >= thr:
+        add(s, f"lp:{b}_{t}_g{thr}")
+        if td:
+            add(s, f"lp:{b}_{t}_gtd")
+
+
 def rz_counts(rows) -> list[dict]:
     """Red-zone tallies for one sim's play log, per offense side (0 home, 1 away): plays inside the 20 by zone
     (1-5, 6-10, 11-20 yards to go to the goal) and type (designed run by a QB / by others, dropback), TDs on them
@@ -185,6 +234,7 @@ def rz_counts(rows) -> list[dict]:
         if s != cur:
             close()
             cur, trip, res = s, False, None
+        lp_tally(x, add)
         if x["yl"] > 20:
             continue
         if not trip:
@@ -284,7 +334,7 @@ def v1_code_key() -> str:
 
 def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
-    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage)) + PC.sim_code() + inspect.getsource(E3) + \
+    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
         inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
