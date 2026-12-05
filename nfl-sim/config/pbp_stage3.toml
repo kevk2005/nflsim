@@ -204,13 +204,17 @@ TE = { dnp = 0.4732, full = 0.8329, limited = 0.7249, none = 0.7069, pooled = 0.
 [availability]
 # Non-QB availability (stage3/availability.py): per group, in-game exit hazard per team offensive play
 # (injury-evidenced early stops before 60% of the team's plays, constant hazard) and P(inactive |
-# no game status on the final report). Questionable players use [q_active]. Fit 2019-22, checked 2023-24.
+# no game status on the final report). Questionable players use [q_active]. Fit 2019-22, checked 2023-24;
+# player-games on the COVID list (weekly rosters R59) that week or the next are left out (user 2026-12-05).
+# replace = share of an out player's touches given to the next man up at his position (RB3 / WR4 / TE2);
+# the rest goes to the other non-QB players in proportion (QB shares held fixed). RB1 and RB2 have their
+# own replace (fit 2019-22 on games with one slot player inactive). Used by the backtests (walk-forward).
 fit_date = "2026-12-05"
 fit_seasons = [2019, 2020, 2021, 2022]
 exit_window = 0.6
-RB = { hazard = 0.000549, p_inactive_none = 0.0449 }   # 2019-22 exits 110 / 4140, P(exit) per game 0.044; 2023-24 hazard 0.000460, P(inactive | none) 0.0282
-WR = { hazard = 0.000452, p_inactive_none = 0.0370 }   # 2019-22 exits 138 / 6299, P(exit) per game 0.036; 2023-24 hazard 0.000347, P(inactive | none) 0.0201
-TE = { hazard = 0.000405, p_inactive_none = 0.0241 }   # 2019-22 exits 42 / 2132, P(exit) per game 0.033; 2023-24 hazard 0.000278, P(inactive | none) 0.0101
+RB = { hazard = 0.000542, p_inactive_none = 0.0382, replace_RB1 = 0.179, replace_RB2 = 0.475 }   # 2019-22 exits 108 / 4115, P(exit) per game 0.043; 2023-24 hazard 0.000460, P(inactive | none) 0.0282
+WR = { hazard = 0.000454, p_inactive_none = 0.0310, replace = 0.629 }   # 2019-22 exits 138 / 6264, P(exit) per game 0.036; 2023-24 hazard 0.000347, P(inactive | none) 0.0201
+TE = { hazard = 0.000407, p_inactive_none = 0.0171, replace = 1.000 }   # 2019-22 exits 42 / 2120, P(exit) per game 0.033; 2023-24 hazard 0.000278, P(inactive | none) 0.0101
 
 [usage_calibration_av]
 # Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
@@ -224,3 +228,13 @@ model = "plain"
 other_rate = { "2019" = [0.01849, 0.01462], "2020" = [0.01996, 0.01440], "2021" = [0.02619, 0.02114], "2022" = [0.03116, 0.02676], "2023" = [0.02696, 0.01860], "2024" = [0.02304, 0.01322] }
 carry_factor = { "QB1" = 1.0456, "QB2" = 0.9200, "RB1" = 1.0000, "RB2" = 0.9178, "RB3+FB" = 0.5669, "WR1" = 0.8441, "WR2" = 0.9793, "WR3" = 0.8291, "WR4+" = 0.8679, "TE1" = 0.7916, "TE2+" = 0.9289 }
 target_factor = { "RB1" = 0.9392, "RB2" = 0.9819, "RB3+FB" = 0.6029, "WR1" = 1.0000, "WR2" = 0.9833, "WR3" = 0.9742, "WR4+" = 0.5570, "TE1" = 1.0379, "TE2+" = 0.7154 }
+
+[availability_live]
+# Same model for the forward track (a future v2.1 tag only): refit on 2019-24 without 2021 (user 2026-12-05),
+# COVID-list player-games left out; replace as fit on 2019-22.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2022, 2023, 2024]
+exit_window = 0.6
+RB = { hazard = 0.000516, p_inactive_none = 0.0324, replace_RB1 = 0.179, replace_RB2 = 0.475 }   # exits 131 / 5252, P(exit) per game 0.041
+WR = { hazard = 0.000399, p_inactive_none = 0.0258, replace = 0.629 }   # exits 154 / 7977, P(exit) per game 0.032
+TE = { hazard = 0.000359, p_inactive_none = 0.0142, replace = 1.000 }   # exits 47 / 2703, P(exit) per game 0.029

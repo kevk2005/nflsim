@@ -127,6 +127,11 @@ class Game3(E.Game):
             self.exit = None          # availability: team plays after which each slot player is out (0 = inactive)
             if usage.get("exit") is not None:
                 self.exit = np.ascontiguousarray(np.broadcast_to(usage["exit"], (n, 2, NS)), dtype=float)
+            # replacement (2026-12-05): (NS, NS) map; an out player's touch share x repl[k, d] and on-field weight
+            # x repl[k, d] go to depth slot d (next man up), the rest to everyone in proportion
+            self.repl = None
+            if usage.get("repl") is not None:
+                self.repl = np.asarray(usage["repl"], float)
             self.gl_q = None
             if usage.get("gl_q") is not None:
                 self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
@@ -179,6 +184,12 @@ class Game3(E.Game):
         off = None
         if self.exit is not None:
             off = self.T[i, p, E.TS["plays"]][:, None] >= self.exit[i, p]
+            if self.repl is not None:
+                n0 = W[:, 2:].sum(1)
+                W = W + (W * off) @ self.repl
+                W[off] = 0.0
+                n1 = W[:, 2:].sum(1)        # QB shares held fixed: the non-QB players fill the out player's part
+                W[:, 2:] *= np.where(n1 > 0, n0 / np.maximum(n1, 1e-12), 1.0)[:, None]
             W[off] = 0.0
         if passing.any():
             W[passing, :2] = 0.0
@@ -232,6 +243,8 @@ class Game3(E.Game):
         G = -np.log(-np.log(U))
         onm = self.U_onm[i, p]
         if off is not None:
+            if self.repl is not None:
+                onm = onm + (onm * off) @ self.repl
             onm = np.where(off, 0.0, onm)
         col = 0
         for pi, pos in enumerate(["RB", "TE", "WR"]):

@@ -43,7 +43,8 @@ VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision 
 MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True, False),
           "plain_gl": ("plain", True, True),
           "plain_noscr": ("plain", True, False), "plain_nogl": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False),
-          "plain_av": ("plain", True, False)}      # 2026-12-05 next item 1: plain + non-QB availability
+          "plain_av": ("plain", True, False),      # 2026-12-05 next item 1: plain + non-QB availability
+          "plain_av_prop": ("plain", True, False)}  # same, proportional redistribution (r = 0; QB shares fixed)
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -101,6 +102,8 @@ def _w(items, sims, flag):
                 rng = np.random.default_rng([B.SEED, 7, int(it[0])])
                 ex_.append(np.stack([AV.draw_exit(*it[3][s_]["av"], sims, rng) for s_ in (0, 1)], axis=1))
             usage["exit"] = np.concatenate(ex_)
+            if extra.get("repl") is not None:
+                usage["repl"] = extra["repl"]
     r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=usage)
     out = []
     for k, it in enumerate(items):
@@ -175,7 +178,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     if MODELS[base] is not None:
         model, fixes, gl = MODELS[base]
         usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl,
-                             cal_section="usage_calibration_av" if base == "plain_av" else "usage_calibration")
+                             cal_section="usage_calibration_av" if base.startswith("plain_av") else "usage_calibration")
         cut = U.cutoffs()
         extra = {}
         if fixes:
@@ -192,9 +195,10 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["scr"] = bool(sc)
             for k_, u_ in usage.items():
                 u_["scr"] = sc.get(k_, 0.0)
-            if base == "plain_av":
+            if base.startswith("plain_av"):
                 avi = AV.game_inputs(games)
                 extra["av"] = True
+                extra["repl"] = AV.repl_matrix() if base == "plain_av" else np.zeros((14, 14))   # prop: r = 0, QB fixed
                 for k_, u_ in usage.items():
                     u_["av"] = avi.get(k_, (np.ones(14), np.zeros(14)))
             from . import goal_line as GL

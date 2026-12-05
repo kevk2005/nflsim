@@ -106,3 +106,26 @@ def test_exit_zeroes_player_after_exit(setup):
         assert r.player[:, side, 2, PS["rush_att"]].sum() == 0 and r.player[:, side, 2, PS["targets"]].sum() == 0
         assert r.player[:, side, 6, PS["targets"]].max() <= 10
         assert r.player[:, side, 3, PS["rush_att"]].mean() > 1.5 * base.player[:, side, 3, PS["rush_att"]].mean()
+
+
+@pytest.mark.slow
+def test_replacement_goes_to_depth_and_keeps_qb_share(setup):
+    """RB1 inactive with replace 1 to RB3: RB3 takes his carries, RB2 keeps about its own, the QB's carries
+    don't scale up (QB share held fixed); with replace 0 (proportional, QB fixed) RB3 stays at 0."""
+    from nflsim.pbp_engine.engine import PS
+    P, R = setup
+    n = 120
+    seeds = S.sim_seeds(13, n)
+    car, tgt = _shares()
+    ex = np.full((n, 2, 14), np.inf)
+    ex[:, :, 2] = 0.0
+    M1 = np.zeros((14, 14)); M1[2, 4] = 1.0
+    run = lambda M: E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0,
+                                usage=_usage(car, tgt) | {"exit": ex, "repl": M})
+    base = E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0, usage=_usage(car, tgt))
+    r1, r0 = run(M1), run(np.zeros((14, 14)))
+    ra = lambda r, k: r.player[:, :, k, PS["rush_att"]].sum(1).mean()
+    assert ra(r1, 2) == 0 and ra(r0, 2) == 0
+    assert ra(r0, 4) == 0 and ra(r1, 4) > 0.8 * ra(base, 2)
+    assert abs(ra(r1, 3) - ra(base, 3)) < 0.25 * ra(base, 3)
+    assert ra(r0, 0) < 1.3 * ra(base, 0) and ra(r1, 0) < 1.3 * ra(base, 0)
