@@ -78,10 +78,8 @@ def _summ(x: np.ndarray, y) -> tuple:
     return base + (c,)
 
 
-def _w(items, sims, flag):
-    """items = [(game row, seeds, Rg, usage pair or None, [actuals side 0, side 1], [trailing side 0, side 1])]."""
-    seeds = np.concatenate([it[1] for it in items])
-    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+def _build_usage(items, sims):
+    """The engine's usage dict for a block of games (items as in _w); None for v1."""
     usage = None
     if items[0][3] is not None:
         usage = {k: np.concatenate([np.repeat(np.stack([it[3][0][k], it[3][1][k]])[None], sims, axis=0) for it in items])
@@ -124,7 +122,23 @@ def _w(items, sims, flag):
                 for s_ in (0, 1):
                     c_, t_ = SN.draw(it[3][s_]["car"], it[3][s_]["tgt"], sims, rng, extra["dir"])
                     usage["car"][sl, s_], usage["tgt"][sl, s_] = c_, t_
-    r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=usage)
+    return usage
+
+
+def _w_pts(items, sims, flag):
+    """Anchor solve (final mode): per game, mean home points and mean total under the variant's usage."""
+    seeds = np.concatenate([it[1] for it in items])
+    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+    r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=_build_usage(items, sims))
+    hp = r.team[:, 0, TS["points"]].astype(float).reshape(len(items), sims).mean(1)
+    return hp, r.total.astype(float).reshape(len(items), sims).mean(1)
+
+
+def _w(items, sims, flag):
+    """items = [(game row, seeds, Rg, usage pair or None, [actuals side 0, side 1], [trailing side 0, side 1])]."""
+    seeds = np.concatenate([it[1] for it in items])
+    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+    r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=_build_usage(items, sims))
     out = []
     for k, it in enumerate(items):
         sl = slice(k * sims, (k + 1) * sims)
@@ -155,12 +169,12 @@ def _w(items, sims, flag):
 
 
 def v1_code_key() -> str:
-    return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + str(ANYTD)
+    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage)) + PC.sim_code() + inspect.getsource(E3) + str(ANYTD)
 
 
 def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
-    return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + \
+    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
         inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
@@ -180,10 +194,14 @@ def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFr
 
 def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) -> pl.DataFrame:
     job = PC.GROUPS[group]
-    c = B.cached_anchor(job, mode)
-    if c is None:
-        raise SystemExit(f"no cached {mode} anchor shift for {job}")
-    games, R, shift, gap, d, W = c
+    if mode == "final":           # anchors re-solved below under this variant's engine and usage
+        games, R, shift, gap = B.select(job)
+        d, W = None, np.full((games.height, 2), 0.5)
+    else:
+        c = B.cached_anchor(job, mode)
+        if c is None:
+            raise SystemExit(f"no cached {mode} anchor shift for {job}")
+        games, R, shift, gap, d, W = c
     po = (games["game_type"] != "REG").to_numpy()
     sims, G = B.MODES[mode]["sims"], games.height
     ck = code_key() if MODELS[base] is not None else v1_code_key()     # v1 doesn't use the usage code or config
@@ -251,6 +269,17 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
                     usage[(gid[k], t)] = blank
                     miss += 1
     log(f"{group}/{variant}: inputs {time.time() - t0:.0f} s ({miss} team-games without usage rows)")
+    pair = (lambda k: None) if usage is None else (lambda k: (usage[(gid[k], ht[k])], usage[(gid[k], at[k])], cut, extra))
+    if d is None:
+        af = B.OUT / "cache" / f"anchor3_{B._hash('anchor3', key)}.npz"
+        if af.exists():
+            z = np.load(af)
+            d = z["d"]
+            log(f"{group}/{variant}: anchor shift from cache")
+        else:
+            d, info = solve_anchor(games, R, po, pair, ex, log=lambda m: log(f"{group}/{variant}: {m}"))
+            af.parent.mkdir(parents=True, exist_ok=True)
+            np.savez(af, d=d, **info)
     Ra = B.apply_shift(R, d, W)
     seeds = np.concatenate([S.sim_seeds(B.SEED + a, (min(G, a + B.CHUNK) - a) * sims) for a in range(0, G, B.CHUNK)])
     futs = []
@@ -288,6 +317,46 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     df.write_parquet(of)
     kf.write_text(key)
     return df
+
+
+def solve_anchor(games, R, po, pair, ex, log=print):
+    """Stage 2's anchor rule (as backtest.anchor_split with the equal split and forward_v2.anchor): one offense
+    shift per team on pass and run until mean points match the market's (spread / total), final-mode solve sims
+    and iterations, common random numbers across iterations, pooled secant slope; the sims run engine3 with the
+    variant's usage (exits, share noise, pass mix drawn from their own streams, fixed across iterations)."""
+    G, M = games.height, B.MODES["final"]
+    n = M["solve_sims"]
+    sp, tl = games["spread_line"].cast(pl.Float64).to_numpy(), games["total_line"].cast(pl.Float64).to_numpy()
+    tgt = np.column_stack([(tl + sp) / 2, (tl - sp) / 2])
+    ok = np.isfinite(tgt).all(1)
+    d = np.zeros((G, 2))
+    W = np.full((G, 2), 0.5)
+    slope = np.full((G, 2), S.ANCHOR_SLOPE0)
+    seeds = S.sim_seeds(B.SEED, G * n)
+    prev, times, errs = None, [], []
+    for it in range(M["iters"] + 1):
+        t0 = time.time()
+        Ra = B.apply_shift(R, d, W)
+        futs = [(blk, ex.submit(_w_pts, [(int(k), seeds[k * n:(k + 1) * n], Ra[k], pair(k)) for k in blk], n, flag))
+                for blk, flag in B._blocks(po, n, ex._max_workers)]
+        hp, tot = np.zeros(G), np.zeros(G)
+        for blk, f in futs:
+            hp[blk], tot[blk] = f.result()
+        pts = np.column_stack([hp, tot - hp])
+        err = np.where(ok[:, None], tgt - pts, 0.0)
+        if prev is not None:
+            dd, dp = d - prev[0], pts - prev[1]
+            if (dd ** 2).sum() > 0:
+                slope[:] = np.clip((dp * dd).sum() / (dd ** 2).sum(), 15.0, 150.0)
+        times.append(round(time.time() - t0, 1))
+        errs.append((float(np.abs(err).max()), float(np.abs(err).mean())))
+        log(f"anchor iteration {it}: max |error| {errs[-1][0]:.2f}, mean |error| {errs[-1][1]:.3f} points ({times[-1]:.0f} s)")
+        if np.abs(err).max() < S.ANCHOR_TOL or it == M["iters"]:
+            break
+        prev = (d.copy(), pts.copy())
+        d = d + err / slope
+    d = np.where(np.isfinite(d), d, 0.0)
+    return d, {"times": np.array(times), "errs": np.array(errs), "slope": np.array(slope[0, 0])}
 
 
 # --------------------------------------------------------------------------- report
@@ -631,6 +700,7 @@ def main(argv=None):
     ap.add_argument("--report-only", action="store_true", help="report from the stored parquets (no key check)")
     ap.add_argument("--runtime", default="")
     ap.add_argument("--fixes", action="store_true", help="write the mean-bias fixes report")
+    ap.add_argument("--mode", default="screen", choices=list(B.MODES))
     a = ap.parse_args(argv)
     t0 = time.time()
     if a.report_only:
@@ -641,9 +711,11 @@ def main(argv=None):
         with B.make_pool(max(1, min(a.workers, int(B.free_mem_gb() // B.MEM_PER_WORKER_GB)))) as ex:
             for v in a.variants:
                 for g in PC.GROUPS:
-                    dfs[(g, v)] = run_variant(g, v, "screen", ex)
+                    dfs[(g, v)] = run_variant(g, v, a.mode, ex)
         runtime = f"{time.time() - t0:.0f} s"
         print(f"runtime {runtime}")
+        if a.mode != "screen":       # final-mode outputs are reported by stage3/final_report.py
+            return 0
         dfs = load(VARIANTS + [v + "_tue" for v in VARIANTS]) | dfs
     if a.fixes:
         dfs = load(list(MODELS) + ["v1_c0"]) | {k: v for k, v in dfs.items()}

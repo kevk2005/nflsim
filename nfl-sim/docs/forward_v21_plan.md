@@ -1,4 +1,4 @@
-# Forward track v2.1: freeze plan (draft 2026-12-05, waiting for OK)
+# Forward track v2.1: freeze plan (approved 2026-12-05 in parts; freeze waits for the final-mode results and the fresh-data test)
 
 v2.1 = v2 plus Stage 3 items 1-3, run beside v1 and v2 (both untouched) for the rest of the 2026 season and the
 playoffs. Nothing is frozen until this plan is approved.
@@ -17,20 +17,18 @@ playoffs. Nothing is frozen until this plan is approved.
 ## Live configs (to fit before the freeze; each with its fit date)
 
 - [availability_live]: done (2019-24 without 2021, COVID-list player-games out).
-- [usage_calibration_av_live]: factors refit on 2019-24 full-availability team-games (backtest version: 2019-22).
-- [share_noise_live]: concentrations refit on 2019-24.
-- [pass_mix_live]: sigma refit on 2019-24 (k stays 1).
+- [usage_calibration_av_live]: done 2026-12-05 (74f2ae8), factors on 2019-24 full-availability team-games.
+- [share_noise_live]: done 2026-12-05, concentrations on 2019-24 (e.g. carry RB1 11.9 vs 11.5, target WR1 91.4 vs 93.6).
+- [pass_mix_live]: done 2026-12-05, sigma 0.2007 (SE 0.0099) on 2019-24; k = 1 (user).
 - 2021 is left out only for availability (your rule); the others use 2019-24. 2025-26 is not used for fitting
   (holdout spent; not tuned to).
 
 ## Forward-time inputs
 
-- **Item 1c in 2026:** play-level participation data for 2026 is not on disk (2016-25 are), so 2026 exits can't be
-  found the backtest way. Proposal: a snap-count proxy (PFR snap share below 60% of his walk-forward estimate,
-  plus the same injury evidence), validated on 2019-25 against the participation-based exits (precision /
-  recall reported) before the freeze. If nflverse publishes 2026 participation, use it instead. On Tuesdays the
-  last game's evidence (next week's injury listing) is not out yet, so that game stays in the history until
-  Saturday's run.
+- **Item 1c in 2026:** no 2026 participation data. The snap-count stand-in (stage3/exit_proxy.py,
+  diagnostics/pbp_stage3_exit_proxy.md) failed the rule set before its results (2023-25: recall 0.82, precision
+  0.44, slot agreement 98.8% < 99%), so per the user's rule v2.1 runs **without 1c for 2026 games**: 2026 exit
+  games stay in the snap history; 2016-25 history keeps participation exits out (as the backtest).
 - **Tuesday:** every slot player has P(inactive / no status) and the exit hazard; the QB rule as in v2.
 - **Saturday:** final report: Out / Doubtful leave the slots (as v2), Questionable via [q_active], others
   P(inactive / no status); re-simulates only games with a listed slot player (as v2).
@@ -39,8 +37,9 @@ playoffs. Nothing is frozen until this plan is approved.
 ## Validation before the freeze
 
 1. Final-mode run (re-solved anchors) of plain vs plain_av_dir_pm on the control + QB-change samples, as the
-   plan requires once per adopted item, done once for the bundle. **Estimate about 35-40 min (two variants,
-   about 15-20 min each). Over 20 min, so it needs your OK; hard stop at 1.5x (60 min).**
+   plan requires once per adopted item, done once for the bundle. Approved with a 60 min hard stop on a 35-40 min
+   estimate; the timed probe (one anchor iteration, 400 games x 300 sims: 74 s) puts it at about 68 min, since
+   the solve always runs all 9 iterations (max error never reaches 0.25 at 300 sims). Re-asked 2026-12-05.
 2. Fresh-data tests for v2.1 Tuesday and Saturday modes (copy of src / config / raw / v1-processed files, no
    stage3_* tables, no cache), plus the v2 test still passing.
 3. All fast and slow tests; walk-forward tests.
@@ -62,9 +61,10 @@ playoffs. Nothing is frozen until this plan is approved.
   to create it).
 - First run timed and reported; memory check as v2 (RAM + swap >= 2.5 GB).
 
-## Open decisions
+## Decisions (user 2026-12-05)
 
-1. OK for the ~35-40 min final-mode run.
-2. Live refits on 2019-24 as listed (or keep the 2019-22 fits for some).
-3. The 2026 exit proxy for item 1c (or run v2.1 without 1c for 2026 games).
-4. Cron times and the healthcheck URL.
+- Live refits on 2019-24: approved, done. Proportional with QB fixed for RB / WR / TE: approved.
+- Item 1c in 2026: stand-in only if it matches closely -> it doesn't; without 1c.
+- Cron Tue 12:00, Wed 12:00 grade-only, Sat 15:00 UTC: approved. Alerts on Discord only until the user sends
+  the nflsim-weekly and nflsim-v21 healthcheck URLs.
+- Open: the final-mode run at the corrected estimate (about 68 min).
