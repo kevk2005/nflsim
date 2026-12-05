@@ -133,10 +133,85 @@ def _build_usage(items, sims):
     return usage
 
 
+# Shared game-level factor (v2.2 work, user 2026-12-05): per sim, one draw z ~ N(0, gs) added to BOTH offenses'
+# anchor shift (pass and run, as backtest.apply_shift with W = 0.5), own random stream 17, fixed per game. gs on
+# the anchor-shift scale (about 75-90 points per unit for a team's own points).
+GS = {0: 0.0, 1: 0.025, 2: 0.04, 3: 0.055}
+
+
+def _ratings(items, sims):
+    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+    ex_ = items[0][3][3] if items[0][3] is not None and len(items[0][3]) > 3 else {}
+    gs = ex_.get("gs", 0.0)
+    if gs:
+        io, ir = S.RCOLS.index("off_pass"), S.RCOLS.index("off_run")
+        z = np.concatenate([np.random.default_rng([B.SEED, 17, int(it[0])]).normal(0.0, gs, sims) for it in items])
+        Rr = Rr.copy()
+        Rr[:, :, io] += z[:, None]
+        Rr[:, :, ir] += z[:, None]
+    return Rr
+
+
+def _corr(a, b):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else np.nan
+
+
+RZ_OFF = {"run", "complete", "incomplete", "sack", "scramble", "pass", "fg", "punt", "downs"}
+RZ_DROP = {"complete", "incomplete", "sack", "scramble", "pass"}
+
+
+def _rz_zone(yl):
+    return "g05" if yl <= 5 else ("g10" if yl <= 10 else "g20")
+
+
+def rz_counts(rows) -> list[dict]:
+    """Red-zone tallies for one sim's play log, per offense side (0 home, 1 away): plays inside the 20 by zone
+    (1-5, 6-10, 11-20 yards to go to the goal) and type (designed run by a QB / by others, dropback), TDs on them
+    (offensive), 4th-down calls (fg / punt / go) and red-zone trips with their result (TD, FG, other). Rows are the
+    engine's play log (state before the play; yl = yards to the opponent's goal)."""
+    c = [{}, {}]
+    add = lambda s, k: c[s].__setitem__(k, c[s].get(k, 0) + 1)
+    cur, trip, res = None, False, None
+
+    def close():
+        if cur is not None and trip:
+            add(cur, f"trip_{res or 'other'}")
+    for x in rows:
+        k = x["kind"]
+        if k not in RZ_OFF:
+            continue
+        s = x["pos"]
+        if s != cur:
+            close()
+            cur, trip, res = s, False, None
+        if x["yl"] > 20:
+            continue
+        if not trip:
+            trip = True
+            add(s, "trips")
+        z, td = _rz_zone(x["yl"]), "TOUCHDOWN" in x["desc"] and k != "pass"
+        if x["down"] == 4:
+            add(s, f"d4_{'fg' if k == 'fg' else ('punt' if k == 'punt' else ('downs' if k == 'downs' else 'go'))}")
+        if k == "fg":
+            if "GOOD" in x["desc"]:
+                res = "fg"
+            continue
+        if k in ("punt", "downs"):
+            continue
+        t = "drop" if k in RZ_DROP else ("qbrun" if x["desc"].startswith("QB") else "run")
+        add(s, f"{z}_{t}")
+        if td:
+            add(s, f"{z}_{t}_td")
+            res = "td"
+    close()
+    return c
+
+
 def _w_pts(items, sims, flag):
     """Anchor solve (final mode): per game, mean home points and mean total under the variant's usage."""
     seeds = np.concatenate([it[1] for it in items])
-    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+    Rr = _ratings(items, sims)
     r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=_build_usage(items, sims))
     hp = r.team[:, 0, TS["points"]].astype(float).reshape(len(items), sims).mean(1)
     return hp, r.total.astype(float).reshape(len(items), sims).mean(1)
@@ -145,8 +220,10 @@ def _w_pts(items, sims, flag):
 def _w(items, sims, flag):
     """items = [(game row, seeds, Rg, usage pair or None, [actuals side 0, side 1], [trailing side 0, side 1])]."""
     seeds = np.concatenate([it[1] for it in items])
-    Rr = np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
-    r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=_build_usage(items, sims))
+    Rr = _ratings(items, sims) if items[0][3] is not None else np.concatenate([np.repeat(it[2][None], sims, axis=0) for it in items])
+    rzl = items[0][3] is not None and len(items[0][3]) > 3 and items[0][3][3].get("rzlog")
+    r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=len(seeds) if rzl else 0,
+                    usage=_build_usage(items, sims))
     out = []
     for k, it in enumerate(items):
         sl = slice(k * sims, (k + 1) * sims)
@@ -178,6 +255,25 @@ def _w(items, sims, flag):
             for nm, c_ in (("tm_rush_td", "rush_td"), ("tm_pass_td", "pass_td"), ("tm_fg_made", "fg_made"),
                            ("tm_drives", "drives")):
                 sides[side][nm] = _summ(tm_[:, side, TS[c_]].astype(float), None)
+        # same-game correlations across sims (v2.2 work): QB1 vs QB1 passing yards (home side's rows), each team's
+        # points vs its QB1 pass / RB1 rush+rec / WR1 / TE1 receiving yards; mean column = correlation
+        vv = [PC.sim_stats(r.player[sl], r.team[sl], s_) for s_ in (0, 1)]
+        nan7 = (np.nan,) * 7
+        sides[0]["cor_qb_qb"] = (_corr(vv[0]["QB1_pass_yds"], vv[1]["QB1_pass_yds"]),) + nan7
+        for side in (0, 1):
+            v_ = vv[side]
+            for nm, x_ in (("QB1", v_["QB1_pass_yds"]), ("RB1", v_["RB1_rush_yds"] + v_["RB1_rec_yds"]),
+                           ("WR1", v_["WR1_rec_yds"]), ("TE1", v_["TE1_rec_yds"])):
+                sides[side][f"cor_pts_{nm}"] = (_corr(v_["team_points"], x_),) + nan7
+        if rzl:                   # red-zone tallies per team-game (mean over sims in the mean column)
+            tot = [{}, {}]
+            for i_ in range(k * sims, (k + 1) * sims):
+                for s_, cc in enumerate(rz_counts(r.logs.get(i_, []))):
+                    for kk, vv_ in cc.items():
+                        tot[s_][kk] = tot[s_].get(kk, 0) + vv_
+            for s_ in (0, 1):
+                for kk, vv_ in tot[s_].items():
+                    sides[s_][f"rz:{kk}"] = (vv_ / sims,) + nan7
         out.append((it[0], sides))
     return out
 
@@ -207,9 +303,17 @@ def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFr
 
 
 def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) -> pl.DataFrame:
+    gs = None
+    if "_gs" in base:            # <model>_gs<n>: shared game factor GS[n], anchors = Part C's screen re-solve (plain_rs)
+        base, gsn = base.split("_gs")
+        gs = GS[int(gsn.split("_")[0])]
     job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
-    resolve = (mode == "final" and MODELS[base] is not None) or base.endswith("_rs")
-    if resolve:                   # anchors re-solved below under this variant's engine and usage (v1: its own = cached)
+    resolve = (mode == "final" and MODELS[base] is not None) or variant.endswith("_rs")
+    if gs is not None and mode == "screen" and not variant.endswith("_rs"):
+        games, R, shift, gap = B.select(job)
+        d, W = np.load(B.OUT / "cache" / f"anchor3_plain_rs_{group}_screen.npz")["d"], np.full((games.height, 2), 0.5)
+        resolve = False
+    elif resolve:                   # anchors re-solved below under this variant's engine and usage (v1: its own = cached)
         games, R, shift, gap = B.select(job)
         d, W = None, np.full((games.height, 2), 0.5)
     else:
@@ -218,7 +322,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             raise SystemExit(f"no cached {mode} anchor shift for {job}")
         games, R, shift, gap, d, W = c
     po = (games["game_type"] != "REG").to_numpy()
-    sims, G = B.MODES[mode]["sims"], games.height
+    sims, G = (50 if variant.endswith("_rz") else B.MODES[mode]["sims"]), games.height
     ck = code_key() if MODELS[base] is not None else v1_code_key()     # v1 doesn't use the usage code or config
     key = B._hash("remeasure", B.anchor_key(games, R, gap, None, po, mode), sims, variant, ck, str(U.ROLES[0]),
                   U.ROLES[0].stat().st_mtime)
@@ -247,7 +351,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
         finally:
             U.K1_OVERRIDE.clear()
         cut = U.cutoffs()
-        extra = {}
+        extra = {} if gs is None else {"gs": gs}
+        if variant.endswith("_rz"):
+            extra["rzlog"] = True
         if fixes:
             import tomllib
             from . import qb_scramble as QS
