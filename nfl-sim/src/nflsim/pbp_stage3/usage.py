@@ -430,10 +430,51 @@ def one_se(cv: dict, names: list[str]) -> str:
     return best
 
 
+def fit_calibration(log=print):
+    model = tomllib.loads(S3_CFG.read_text())["usage_shares"]["chosen_model"]
+    data = Data(cutoffs(), log=lambda *a: None)
+    other = other_rates(data)
+    games = data.t.filter(pl.col("season") >= 2019)["game_id"].unique().to_list()
+    prep = Prep(data, games)
+    st = settings(model)
+    S = {}
+    for kind, name in enumerate(KINDS):
+        prior, h, c, K1, K2 = st[name]
+        S[kind] = _shares(prep, h, c, K1, K2, VARIANTS[model], prior)[:, kind, :]
+    F = fit_factors(prep, S, other)
+    zero = {s_: np.zeros(2) for s_ in other}
+    for lab, ss in (("2019-22", FIT), ("2023-24", (2023, 2024))):
+        b0 = class_bias(prep, S, zero, None, ss)
+        b1 = class_bias(prep, S, other, F, ss)
+        for kind in KINDS:
+            log(f"{lab} {kind} bias per team-game (before -> after): " + ", ".join(
+                f"{c} {b0[kind][c]:+.2f}->{b1[kind][c]:+.2f}" for c in b0[kind] if c != "other" and abs(b0[kind][c]) + abs(b1[kind][c]) > 0.02))
+    raw = S3_CFG.read_text()
+    NL = chr(10)
+    if NL + "[usage_calibration]" in raw:
+        pre, post = raw.split(NL + "[usage_calibration]", 1)
+        nxt = post.find(NL + "[")
+        raw = pre.rstrip(NL) + NL + (post[nxt:] if nxt >= 0 else "")
+    lines = ["", "[usage_calibration]",
+             "# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /",
+             "# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons",
+             "# (placed on untracked slots); factors per slot class fit on 2019-22 so predicted touches by class match.",
+             f"fit_date = \"{dt.date.today().isoformat()}\"", "fit_seasons = [2019, 2020, 2021, 2022]", f"model = \"{model}\"",
+             "other_rate = { " + ", ".join(f'"{s_}" = [{v[0]:.5f}, {v[1]:.5f}]' for s_, v in sorted(other.items())) + " }"]
+    for k, kind in enumerate(KINDS):
+        cs = [c for c in CLS if c != "other" and not (k == 1 and c in ("QB1", "QB2"))]
+        lines.append(f"{kind}_factor = {{ " + ", ".join(f'"{c}" = {F[CLS.index(c), k]:.4f}' for c in cs) + " }")
+    raw = raw.rstrip(NL) + NL + NL.join(lines) + NL
+    tomllib.loads(raw)
+    S3_CFG.write_text(raw)
+    log("factors: " + str({KINDS[k]: {c: round(F[CLS.index(c), k], 3) for c in CLS[:11]} for k in (0, 1)}))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--cutoffs", action="store_true")
     ap.add_argument("--tune", action="store_true")
+    ap.add_argument("--calibrate", action="store_true", help="fit [usage_calibration] for the chosen model")
     a = ap.parse_args(argv)
     if a.cutoffs:
         f = fit_cutoffs()
@@ -457,11 +498,11 @@ def main(argv=None):
                 print(f"   {n}: CV {cv[n].mean():.4f}, diff vs best {d.mean():+.4f} (SE {d.std(ddof=1) / np.sqrt(len(d)):.4f})")
             print(f"   chosen prior: {v['chosen']}")
         write_settings(sel)
+    if a.calibrate:
+        fit_calibration()
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
 
 
 # --------------------------------------------------------------------------- engine3 input
@@ -494,27 +535,136 @@ def slot_snap_means() -> np.ndarray:
     return m
 
 
-def game_usage(games: list[str], variant: str, data: Data | None = None) -> dict:
+# --------------------------------------------------------------------------- mean calibration (2026-12-05)
+# Touches to players outside the candidate set (unlisted backs, elevated players: 4.0% of carries and 2.8% of
+# targets in 2019-22, 2.9% / 1.9% in 2023-24) go to an "other" mass on untracked slots, at the walk-forward
+# rate of the previous OTHER_WINDOW seasons; and one factor per slot class and kind (fit 2019-22) removes the
+# shrinkage drift of share from the top slots to the low ones.
+OTHER_WINDOW = 2
+OTHER_SLOTS = {0: {"RB3": 1.0}, 1: {"WR5": 0.62, "RB3": 0.21, "TE3": 0.17}}   # position mix of 2019-22 "other" touches
+
+
+def other_rates(data: Data) -> dict:
+    """season -> (2,) share of team carries / targets going to non-candidates, from the previous OTHER_WINDOW
+    seasons (walk-forward)."""
+    games = data.t.filter(pl.col("season") >= 2017)["game_id"].unique().to_list()
+    prep = Prep(data, games)
+    tot = data.t.group_by("season", "kind").len("n")
+    T = {(a, k): n for a, k, n in tot.iter_rows()}
+    cov = {}
+    for k in (0, 1):
+        for s_ in np.unique(prep.tg_season):
+            m = np.isin(prep.grp, np.flatnonzero(prep.tg_season == s_))
+            cov[(int(s_), k)] = prep.Y[m, k, :].sum()
+    out = {}
+    for s_ in range(2019, 2025):
+        prev = [x for x in range(s_ - OTHER_WINDOW, s_) if (x, 0) in cov]
+        out[s_] = np.array([1 - sum(cov[(x, k)] for x in prev) / sum(T[(x, k)] for x in prev) for k in (0, 1)])
+    return out
+
+
+def normalize(prep: Prep, S: np.ndarray, kind: int, factor: np.ndarray | None, other: np.ndarray) -> np.ndarray:
+    """Shares (rows, 4) of one kind -> per team-game shares over candidates x class factor, summing to 1 - other."""
+    cls = prep.ev["cls"].to_numpy()
+    v = np.maximum(S, 1e-6) * (factor[cls][:, None] if factor is not None else 1.0)
+    if kind == 1:
+        v = np.where((cls == 0)[:, None], 0.0, v)
+    out = np.zeros_like(v)
+    for b in range(v.shape[1]):
+        den = np.bincount(prep.grp, weights=v[:, b], minlength=prep.ng)
+        out[:, b] = v[:, b] / den[prep.grp]
+    return out * (1 - other[prep.grp])[:, None]
+
+
+def fit_factors(prep: Prep, S: dict, other: dict, seasons=FIT, iters=25) -> np.ndarray:
+    """(classes, 2) multiplicative factors so that predicted touches by slot class = actual over the fit seasons."""
+    cls = prep.ev["cls"].to_numpy()
+    F = np.ones((len(CLS), 2))
+    tm = np.isin(prep.tg_season, list(seasons))
+    rows = tm[prep.grp]
+    for k in (0, 1):
+        o = np.array([other[int(x)][k] for x in prep.tg_season])
+        T = np.bincount(prep.grp, weights=prep.Y[:, k, :].sum(1), minlength=prep.ng) / (1 - o)   # team touches
+        y = prep.Y[:, k, :].sum(1)
+        for _ in range(iters):
+            pr = normalize(prep, S[k], k, F[:, k], o)[:, 0] * T[prep.grp]
+            a = np.bincount(cls[rows], weights=y[rows], minlength=len(CLS))
+            q = np.bincount(cls[rows], weights=pr[rows], minlength=len(CLS))
+            F[:, k] *= np.where(q > 0, a / np.maximum(q, 1e-9), 1.0)
+        F[:, k] /= F[2 if k == 0 else 5, k]                  # scale-free: RB1 (carries) / WR1 (targets) = 1
+    return F
+
+
+def class_bias(prep: Prep, S: dict, other: dict, F, seasons) -> dict:
+    """Per kind: predicted minus actual touches per team-game by slot class (data level)."""
+    cls = prep.ev["cls"].to_numpy()
+    tm = np.isin(prep.tg_season, list(seasons))
+    rows = tm[prep.grp]
+    out = {}
+    for k in (0, 1):
+        o = np.array([other[int(x)][k] for x in prep.tg_season])
+        oo = o if other is not None else np.zeros(prep.ng)
+        T = np.bincount(prep.grp, weights=prep.Y[:, k, :].sum(1), minlength=prep.ng) / (1 - oo)
+        pr = normalize(prep, S[k], k, None if F is None else F[:, k], oo)[:, 0] * T[prep.grp]
+        y = prep.Y[:, k, :].sum(1)
+        out[KINDS[k]] = {CLS[c]: (pr[rows & (cls == c)].sum() - y[rows & (cls == c)].sum()) / tm.sum()
+                         for c in range(len(CLS)) if (rows & (cls == c)).any()}
+    return out
+
+
+def calibration() -> tuple[np.ndarray, dict] | None:
+    q = tomllib.loads(S3_CFG.read_text()).get("usage_calibration")
+    if q is None:
+        return None
+    F = np.ones((len(CLS), 2))
+    for k, kind in enumerate(KINDS):
+        for c, v in q[f"{kind}_factor"].items():
+            F[CLS.index(c), k] = v
+    return F, {int(s_): np.array(v) for s_, v in q["other_rate"].items()}
+
+
+def game_usage(games: list[str], variant: str, data: Data | None = None, calibrate: bool = True,
+               goal_line: bool = False) -> dict:
     """(game_id, team) -> {"car": (4, 14), "tgt": (4, 14), "onm": (14,)} for engine3 (slots by walk-forward snap
-    rank; QB1 = the actual starter; empty slots get share 0 and on-field multiplier 0)."""
+    rank; QB1 = the actual starter; empty slots get share 0 and on-field multiplier 0). With the config's
+    [usage_calibration]: shares per team-game x slot-class factor, normalized to 1 - other rate, and the other
+    rate placed on untracked slots (OTHER_SLOTS). goal_line: carries in the short yardage / goal line bucket use
+    the bucketed model's bucket share (its fitted settings), all other situations the variant's shares."""
     data = data or Data(cutoffs(), log=lambda *a: None)
     prep = Prep(data, games)
     st = settings(variant)
     bucketed = VARIANTS[variant]
-    S = {}
+    cal = calibration() if calibrate else None
+    S, other = {}, {}
     for kind, name in enumerate(KINDS):
         prior, h, c, K1, K2 = st[name]
         S[kind] = _shares(prep, h, c, K1, K2, bucketed, prior)[:, kind, :]      # (rows, 4)
+        if goal_line and kind == 0:
+            pb, hb, cb, K1b, K2b = settings("bucketed")[name]
+            S[kind] = S[kind].copy()
+            S[kind][:, 2] = _shares(prep, hb, cb, K1b, K2b, True, pb)[:, kind, 2]
+        if cal is not None:
+            o = np.array([cal[1][int(x)][kind] for x in prep.tg_season])
+            S[kind] = normalize(prep, S[kind], kind, cal[0][:, kind], o)
+            other[kind] = o
     sm = slot_snap_means()
     ev = prep.ev
     out = {}
-    for r, (g, t, sl, se) in enumerate(zip(ev["game_id"], ev["team"], ev["slot"], ev["snap_est"])):
+    for r, (g, t, sl, se, gi) in enumerate(zip(ev["game_id"], ev["team"], ev["slot"], ev["snap_est"], prep.grp)):
         u = out.setdefault((g, t), {"car": np.zeros((4, len(SLOTS))), "tgt": np.zeros((4, len(SLOTS))),
-                                    "onm": np.r_[1.0, 1.0, np.zeros(len(SLOTS) - 2)]})
-        u["car"][:, sl] = S[0][r]
+                                    "onm": np.r_[1.0, 1.0, np.zeros(len(SLOTS) - 2)], "gi": gi})
+        # several players can share an overflow slot (RB3 and below, WR5, TE3): their shares add up (bug fix
+        # 2026-12-05: they were overwritten, losing ~3.5% of the carry share and inflating everyone else)
+        u["car"][:, sl] += S[0][r]
         if sl >= 2:
-            u["tgt"][:, sl] = S[1][r]
-            u["onm"][sl] = max(se if se is not None and np.isfinite(se) else 0.0, 0.01) / sm[sl]
+            u["tgt"][:, sl] += S[1][r]
+            u["onm"][sl] = max(u["onm"][sl], max(se if se is not None and np.isfinite(se) else 0.0, 0.01) / sm[sl])
+    for u in out.values():
+        gi = u.pop("gi")
+        if cal is not None:
+            for kind, key in ((0, "car"), (1, "tgt")):
+                for sn, w in OTHER_SLOTS[kind].items():
+                    u[key][:, SLOTS.index(sn)] += other[kind][gi] * w
     return out
 
 
@@ -525,3 +675,7 @@ def snap_slot_table(games: list[str]) -> pl.DataFrame:
     s = [rk.get((g, p), -1) for g, p in zip(roles["game_id"], roles["player_id"])]
     return roles.select("game_id", "team", "player_id").with_columns(
         slot=pl.Series([SLOTS[k] if k >= 0 else None for k in s])).drop_nulls("slot")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

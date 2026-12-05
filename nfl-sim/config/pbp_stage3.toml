@@ -87,3 +87,46 @@ target.chosen_prior_bucketed = "bucketed, snap prior"
 # team-game, 2019-22: bucketed - plain +0.107 (SE 0.105) control, -0.024 (SE 0.089) QB-change -> plain (simpler).
 chosen_model = "plain"
 chosen_date = "2026-12-04"
+
+[usage_calibration]
+# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
+# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons
+# (placed on untracked slots); factors per slot class fit on 2019-22 so predicted touches by class match.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+model = "plain"
+other_rate = { "2019" = [0.02319, 0.01763], "2020" = [0.02401, 0.01613], "2021" = [0.03505, 0.02413], "2022" = [0.04857, 0.03665], "2023" = [0.04387, 0.03147], "2024" = [0.03518, 0.01937] }
+carry_factor = { "QB1" = 1.1196, "QB2" = 0.9584, "RB1" = 1.0000, "RB2" = 0.9499, "RB3+FB" = 0.7650, "WR1" = 0.8883, "WR2" = 0.9811, "WR3" = 0.8459, "WR4+" = 0.9925, "TE1" = 0.8385, "TE2+" = 0.8697 }
+target_factor = { "RB1" = 0.9228, "RB2" = 0.9514, "RB3+FB" = 0.7520, "WR1" = 1.0000, "WR2" = 0.9661, "WR3" = 0.9331, "WR4+" = 0.7089, "TE1" = 1.0392, "TE2+" = 0.7790 }
+
+[ypt_calibration]
+# Slot-level yards-per-target calibration (stage3/engine3.py, 2026-12-05): yards added to the YAC draw on
+# completions, by target slot group [WR1, WR2, WR3+, TE1, TE2+, RB/QB]; = actual minus sim receiving yards per
+# reception, 2019-22 screen re-measure games (plain shares, control + QB-change), sim yards per target x actual
+# targets. TE2+ not calibrated. Completion rates unchanged.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+yac_shift = [0.51, 0.73, 0.02, 0.46, 0.0, 0.21]
+
+[qb_c_walk]
+# Walk-forward backup drop-off c (stage3/walk_c.py): per game, the dropback- and recency-weighted mean of
+# (y - lam x gap) over earlier QB-change team-games from 2016; replaces the constant c in qb_term.
+# 2019-22 cannot separate half-lives (all within one SE); 1 season chosen a priori (recency weighting), 2023-24 check.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+history_from = 2016
+halflife = 1
+halflife_none = false
+enabled = true
+
+[qb_scramble]
+# Walk-forward per-QB scramble rate (stage3/qb_scramble.py): shrunk to the previous seasons' league rate
+# with K dropbacks; engine3 adds log(rate / league) to the scramble logit while the starter plays.
+# Fit 2019-22 starters, binomial log-likelihood, one SE (most shrinkage, longest memory).
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+K = 50
+halflife = 32
+halflife_none = false
+carry = 1.0
+enabled = true

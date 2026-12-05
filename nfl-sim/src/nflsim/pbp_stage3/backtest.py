@@ -98,7 +98,17 @@ def qb_term(games: pl.DataFrame, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
     has = np.zeros((G, 2), bool)
     for i, (gid, h, a) in enumerate(zip(games["game_id"], games["home_team"], games["away_team"])):
         has[i] = [(gid, h) in gap, (gid, a) in gap]
-    return np.where(has, q["c"] + q["lam"] * gp, 0.0), np.where(has, gp, 0.0)
+    c = np.full((G, 2), q["c"])
+    cw = tomllib.load(open(S3_CFG, "rb")).get("qb_c_walk", {})
+    if cw.get("enabled"):      # walk-forward, recency-weighted c (stage3/walk_c.py)
+        from .walk_c import game_c
+        keys = {(gid, t) for gid, h, a in zip(games["game_id"], games["home_team"], games["away_team"]) for t in (h, a)}
+        gc = game_c(keys)
+        for i, (gid, h, a) in enumerate(zip(games["game_id"], games["home_team"], games["away_team"])):
+            for k, t in ((0, h), (1, a)):
+                if (gid, t) in gc and np.isfinite(gc[(gid, t)]):
+                    c[i, k] = gc[(gid, t)]
+    return np.where(has, c + q["lam"] * gp, 0.0), np.where(has, gp, 0.0)
 
 
 def pass_weight(d: np.ndarray, gap: np.ndarray, rule) -> np.ndarray:

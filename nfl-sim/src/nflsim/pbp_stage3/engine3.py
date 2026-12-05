@@ -9,6 +9,10 @@ to v1 (tested). With ``usage`` (per sim, per team):
   tgt (n, 2, 4, 14)  target shares per bucket and slot (QB slots 0)
   onm (n, 2, 14)     on-field multiplier per slot from recorded snap share (0 = no player in the slot)
   cut dict           bucket cutoffs (config/pbp_stage3.toml [usage_buckets])
+  yac_shift (6,)     optional: yards added to the YAC draw by target slot group (WR1, WR2, WR3+, TE1, TE2+, RB/QB;
+                     config [ypt_calibration]); the engine's Params are copied, never changed
+  scr (n, 2)         optional: logit shift on the scramble outcome of a dropback while the starter plays
+                     (log of his walk-forward scramble rate / league rate; stage3/qb_scramble.py)
 
 a run or pass first draws the ball carrier / target from the shares of the current bucket (renormalized over
 the team's slots), so the touch shares are never capped or distorted by the on-field layer. Personnel is then
@@ -20,6 +24,7 @@ the carrier / target is v1 (yards, fumbles, air yards, ...).
 """
 from __future__ import annotations
 
+import copy
 import tomllib
 
 import numpy as np
@@ -54,6 +59,40 @@ def bucket(qtr, hsecs, gsecs, sd, down, togo, yl, cut) -> np.ndarray:
     return np.where(short_goal, 2, np.where(red, 3, np.where(passing, 1, 0)))
 
 
+class _ShiftQ:
+    """A quantile table whose draws are shifted by a per-first-key amount (the slot group for YAC)."""
+
+    def __init__(self, base, shift):
+        self.base, self.shift = base, np.asarray(shift, float)
+
+    def draw(self, u, *keys, shift=0.0, stretch=1.0, integer=True):
+        return self.base.draw(u, *keys, shift=shift + self.shift[np.asarray(keys[0], int)], stretch=stretch,
+                              integer=integer)
+
+    def __getattr__(self, k):
+        return getattr(self.base, k)
+
+
+class _TT:
+    """Team terms wrapper: adds the per-sim scramble shift to the dropback logits (column 2 = scramble)."""
+
+    def __init__(self, base, game):
+        self.base, self.g = base, game
+
+    def logit_add(self, name, F, n_classes):
+        z = self.base.logit_add(name, F, n_classes)
+        if name == "dropback" and self.g._cur_i is not None and len(self.g._cur_i) == len(F):
+            i = self.g._cur_i
+            p = self.g.pos[i].astype(int)
+            sh = np.where(self.g.qb_out[i, p], 0.0, self.g.U_scr[i, p])
+            z = np.array(z, float, copy=True)
+            z[:, 2] += sh
+        return z
+
+    def __getattr__(self, k):
+        return getattr(self.base, k)
+
+
 class Game3(E.Game):
     def __init__(self, *a, usage=None, **k):
         super().__init__(*a, **k)
@@ -66,6 +105,20 @@ class Game3(E.Game):
             self.cut = usage["cut"]
             self.onf = onfield_table()
             self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
+            self._cur_i = None
+            if usage.get("yac_shift") is not None or usage.get("scr") is not None:
+                self.P = copy.copy(self.P)
+            if usage.get("yac_shift") is not None:
+                self.P.q = dict(self.P.q)
+                self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
+            if usage.get("scr") is not None:
+                self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
+                self.P.tt = _TT(self.P.tt, self)
+
+    def team_F(self, i, kind):
+        if self.usage is not None:
+            self._cur_i = i
+        return super().team_F(i, kind)
 
     def bucket(self, i):
         return bucket(self.qtr[i], self.hsecs(i), self.gsecs(i), self.sd(i), self.down[i], self.togo[i], self.yl[i],

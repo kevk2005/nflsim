@@ -36,7 +36,13 @@ from . import engine3 as E3
 from . import props_check as PC
 from . import usage as U
 
-VARIANTS = ["v1", "plain", "bucketed"]
+VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision (report())
+# 2026-12-05 variants: name -> (share model, mean fixes, goal-line carry share). Mean fixes = calibrated shares
+# ([usage_calibration]), slot YAC shift ([ypt_calibration]) and per-QB scramble shift ([qb_scramble]).
+MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True, False),
+          "plain_gl": ("plain", True, True), "bucketed": ("bucketed", False, False)}
+ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
+         "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
 PROP_STATS = ([f"{s}_{st}" for s in ("RB1", "RB2") for st in ("rush_att", "rush_yds", "rush_td", "targets", "rec",
                                                                "rec_yds", "rec_td")]
@@ -46,6 +52,7 @@ SHARE_STATS = [f"{s}_carry_share" for s in ("RB1", "RB2")] + [f"{s}_target_share
 TEAM_STATS = ["team_points", "team_plays", "team_dropbacks", "team_designed_runs", "team_pass_rate", "team_pass_yds",
               "QB1_pass_yds", "QB1_rush_att", "QB1_rush_yds"]
 MD = ROOT / "diagnostics" / "pbp_stage3_usage_screen.md"
+MDF = ROOT / "diagnostics" / "pbp_stage3_meanfix_screen.md"
 
 
 def crps(x: np.ndarray, y: float) -> float:
@@ -71,6 +78,12 @@ def _w(items, sims, flag):
         usage = {k: np.concatenate([np.repeat(np.stack([it[3][0][k], it[3][1][k]])[None], sims, axis=0) for it in items])
                  for k in ("car", "tgt", "onm")}
         usage["cut"] = items[0][3][2]
+        extra = items[0][3][3] if len(items[0][3]) > 3 else {}
+        if extra.get("yac_shift") is not None:
+            usage["yac_shift"] = extra["yac_shift"]
+        if extra.get("scr"):
+            usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
+                                                     sims, axis=0) for it in items])
     r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=usage)
     out = []
     for k, it in enumerate(items):
@@ -81,6 +94,10 @@ def _w(items, sims, flag):
             v = PC.sim_stats(r.player[sl], r.team[sl], side)
             a = it[4][side]
             res = {st: _summ(x, a.get(st)) for st, x in v.items()}
+            for sn, tds in ANYTD.items():
+                ind = (sum(v[f"{sn}_{t}"] for t in tds) >= 1).astype(float)
+                ya = [a.get(f"{sn}_{t}") for t in tds]
+                res[f"{sn}_anytd"] = _summ(ind, None if any(y is None for y in ya) else float(sum(ya) >= 1))
             tr = (pts[:, side] - pts[:, 1 - side]) <= -TRAIL
             if tr.sum() >= 20:
                 for st in PROP_STATS:
@@ -91,12 +108,14 @@ def _w(items, sims, flag):
 
 
 def code_key() -> str:
+    from . import qb_scramble as QS, walk_c as WC
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + \
-        inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text()
+        inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + \
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
-    """variant: v1 / plain / bucketed, with suffix _tue for the Tuesday-information player set."""
+    """variant: a MODELS key, with suffix _tue for the Tuesday-information player set."""
     if variant.endswith("_tue"):
         from . import tuesday as TU
         keep = U.ROLES[0]
@@ -131,9 +150,19 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
         am.setdefault((g, tt), {})[st] = y
     hs, as_ = games["home_score"].to_numpy(), games["away_score"].to_numpy()
     usage, miss = None, 0
-    if base != "v1":
-        usage = U.game_usage(gid, base)
+    if MODELS[base] is not None:
+        model, fixes, gl = MODELS[base]
+        usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl)
         cut = U.cutoffs()
+        extra = {}
+        if fixes:
+            import tomllib
+            from . import qb_scramble as QS
+            extra["yac_shift"] = np.array(tomllib.loads(U.S3_CFG.read_text())["ypt_calibration"]["yac_shift"])
+            sc = QS.game_shift(games)
+            extra["scr"] = bool(sc)
+            for k_, u_ in usage.items():
+                u_["scr"] = sc.get(k_, 0.0)
         blank = {"car": np.zeros((4, 14)), "tgt": np.zeros((4, 14)), "onm": np.ones(14)}
         for k in range(G):
             for t in (ht[k], at[k]):
@@ -147,7 +176,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     t1 = time.time()
     for blk, flag in B._blocks(po, sims, ex._max_workers):
         items = [(int(k), seeds[k * sims:(k + 1) * sims], Ra[k],
-                  None if usage is None else (usage[(gid[k], ht[k])], usage[(gid[k], at[k])], cut),
+                  None if usage is None else (usage[(gid[k], ht[k])], usage[(gid[k], at[k])], cut, extra),
                   [am.get((gid[k], ht[k]), {}), am.get((gid[k], at[k]), {})],
                   [hs[k] - as_[k] <= -TRAIL, as_[k] - hs[k] <= -TRAIL]) for k in blk]
         futs.append(ex.submit(_w, items, sims, flag))
@@ -344,6 +373,166 @@ def tuesday_section(dfs: dict, pairs) -> list[str]:
     return md
 
 
+MAIN_PROPS = ["QB1_pass_yds", "QB1_rush_yds", "RB1_rush_att", "RB1_rush_yds", "RB2_rush_att", "RB2_rush_yds"] + \
+    [f"{s}_{st}" for s in ("WR1", "WR2", "WR3", "TE1") for st in ("targets", "rec", "rec_yds")]
+TD_BINS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1.01]
+
+
+def _grp(dfs, g, v):
+    d = dfs[(g, v)]
+    return d.filter(pl.col("qb_change")) if g == "chg" else d
+
+
+def _sc(d, st, ss, rng):
+    return PC.metrics(d.filter((pl.col("stat") == st) & pl.col("season").is_in(list(ss))), rng)
+
+
+def _crps_tg(d, st, ss):
+    x = d.filter((pl.col("stat") == st) & pl.col("season").is_in(list(ss)) & pl.col("crps").is_not_nan()
+                 & pl.col("actual").is_not_null()).select("game_id", "team", "crps")
+    return x
+
+
+def td_table(d: pl.DataFrame, st: str, ss) -> tuple[list[str], np.ndarray, np.ndarray]:
+    """Anytime-TD rows: sim P(TD) (mean of the indicator) and the actual indicator from the TD stats."""
+    sl = st.split("_")[0]
+    act = d.filter(pl.col("stat").is_in([f"{sl}_{t}" for t in ANYTD[sl]]) & pl.col("actual").is_not_null()).group_by(
+        "game_id", "team").agg(td_actual=(pl.col("actual").sum() >= 1).cast(pl.Float64), k=pl.len())
+    act = act.filter(pl.col("k") == len(ANYTD[sl])).drop("k")
+    x = d.filter((pl.col("stat") == st) & pl.col("season").is_in(list(ss)) & pl.col("mean").is_not_nan()).drop(
+        "actual").join(act, on=["game_id", "team"], how="inner").rename({"td_actual": "actual"})
+    p, y = x["mean"].to_numpy(), x["actual"].to_numpy()
+    rows = []
+    for lo, hi in zip(TD_BINS[:-1], TD_BINS[1:]):
+        m = (p >= lo) & (p < hi)
+        if m.sum():
+            rows.append(f"{lo:.1f}-{min(hi, 1):.1f}: {p[m].mean():.2f} vs {y[m].mean():.2f} (n {m.sum()})")
+    return rows, p, y
+
+
+def report_fixes(dfs: dict, runtime: str) -> list[str]:
+    rng = np.random.default_rng(B.SEED)
+    E1, E2 = PC.FIT, PC.CHECK
+    md = [f"# Stage 3: mean-bias fixes, screen re-measure ({dt.date.today().isoformat()})", "",
+          "200 sims per game, common seeds. Anchors: control = cached screen solve; QB-change = re-solved screen anchors "
+          "with the walk-forward c (screen mode keeps the v1-engine anchors; final mode will re-solve with usage). "
+          "Snap slots for all. Variants: v1 = no usage hook; plain0 = plain shares as chosen 2026-12-04; plain = plain + "
+          "share calibration (other-player rate, slot-class factors) + slot YAC shift + per-QB scramble rate; plain_gl = "
+          f"plain + a goal-line carry share. Runtime: {runtime}.", ""]
+    md += ["## RB carry means (bias per team-game: plain0 -> plain)", "",
+           "| group | seasons | RB1 carries | RB1 rush yds | RB2 carries | RB2 rush yds |", "|---|---|---:|---:|---:|---:|"]
+    for g, gn in (("ctl", "control"), ("chg", "QB-change")):
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            cells = []
+            for st in ("RB1_rush_att", "RB1_rush_yds", "RB2_rush_att", "RB2_rush_yds"):
+                a, b = (_sc(_grp(dfs, g, v), st, ss, rng) for v in ("plain0", "plain"))
+                cells.append(f"{a['bias']:+.2f} -> {b['bias']:+.2f}")
+            md.append(f"| {gn} | {lab} | " + " | ".join(cells) + " |")
+    md.append("")
+    md += ["## Receiving yards (bias per team-game: plain0 -> plain; slot YAC shift fit 2019-22)", "",
+           "| group | seasons | " + " | ".join(f"{s} rec yds" for s in ("RB1", "RB2", "WR1", "WR2", "WR3", "TE1")) + " | team pass yds |",
+           "|---|---|" + "---:|" * 7]
+    for g, gn in (("ctl", "control"), ("chg", "QB-change")):
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            cells = []
+            for st in [f"{s}_rec_yds" for s in ("RB1", "RB2", "WR1", "WR2", "WR3", "TE1")] + ["team_pass_yds"]:
+                a, b = (_sc(_grp(dfs, g, v), st, ss, rng) for v in ("plain0", "plain"))
+                cells.append(f"{a['bias']:+.1f} -> {b['bias']:+.1f}")
+            md.append(f"| {gn} | {lab} | " + " | ".join(cells) + " |")
+    md.append("")
+    md += ["## Backup QB: walk-forward c (QB-change side; v1 engine, old constant c -> walk-forward c)", "",
+           "| seasons | team-games | QB1 pass yds bias | VR | CRPS mean | CRPS diff (SE) | team points bias |", "|---|---:|---:|---:|---:|---:|---:|"]
+    if ("chg", "v1_c0") in dfs:
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            a, b = (_sc(_grp(dfs, "chg", v), "QB1_pass_yds", ss, rng) for v in ("v1_c0", "v1"))
+            pa, pb = (_sc(_grp(dfs, "chg", v), "team_points", ss, rng) for v in ("v1_c0", "v1"))
+            ca, cb = (_crps_tg(_grp(dfs, "chg", v), "QB1_pass_yds", ss) for v in ("v1_c0", "v1"))
+            j = ca.join(cb, on=["game_id", "team"], suffix="_b")
+            dl = (j["crps_b"] - j["crps"]).to_numpy()
+            md.append(f"| {lab} | {a['n']} | {a['bias']:+.2f} -> {b['bias']:+.2f} | {a['vr']:.2f} -> {b['vr']:.2f} | "
+                      f"{j['crps'].mean():.2f} -> {j['crps_b'].mean():.2f} | {dl.mean():+.3f} ({dl.std(ddof=1) / np.sqrt(len(dl)):.3f}) | "
+                      f"{pa['bias']:+.2f} -> {pb['bias']:+.2f} |")
+    md.append("")
+    md += ["## QB rushing (plain0 -> plain: designed-run share calibration + per-QB scramble rate)", "",
+           "| group | seasons | stat | bias | VR | calib. slope | CRPS diff (SE) |", "|---|---|---|---:|---:|---:|---:|"]
+    for g, gn in (("ctl", "control"), ("chg", "QB-change")):
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            for st in ("QB1_rush_att", "QB1_rush_yds"):
+                a, b = (_sc(_grp(dfs, g, v), st, ss, rng) for v in ("plain0", "plain"))
+                ca, cb = (_crps_tg(_grp(dfs, g, v), st, ss) for v in ("plain0", "plain"))
+                j = ca.join(cb, on=["game_id", "team"], suffix="_b")
+                dl = (j["crps_b"] - j["crps"]).to_numpy()
+                md.append(f"| {gn} | {lab} | {st} | {a['bias']:+.2f} -> {b['bias']:+.2f} | {a['vr']:.2f} -> {b['vr']:.2f} | "
+                          f"{a['slope']:.2f} -> {b['slope']:.2f} | {dl.mean():+.3f} ({dl.std(ddof=1) / np.sqrt(len(dl)):.3f}) |")
+    md.append("")
+    md += ["## Anytime TD calibration (predicted P(TD) bin: mean predicted / actual rate (n)), both groups pooled", "",
+           "Brier difference plain_gl - plain per team-game (negative = goal-line share better); 2019-22 decides.", ""]
+    for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+        md += [f"### {lab}", "", "| slot | variant | calibration by bin | Brier |", "|---|---|---|---:|"]
+        for sl in ("RB1", "RB2", "WR1", "TE1"):
+            br = {}
+            for v in ("v1", "plain0", "plain", "plain_gl"):
+                p, y = [], []
+                for g in ("ctl", "chg"):
+                    _, p_, y_ = td_table(_grp(dfs, g, v), f"{sl}_anytd", ss)
+                    p.append(p_)
+                    y.append(y_)
+                p, y = np.concatenate(p), np.concatenate(y)
+                rows = []
+                for lo, hi in zip(TD_BINS[:-1], TD_BINS[1:]):
+                    m = (p >= lo) & (p < hi)
+                    if m.sum():
+                        rows.append(f"{lo:.1f}-{min(hi, 1):.1f}: {p[m].mean():.2f}/{y[m].mean():.2f} ({m.sum()})")
+                br[v] = (p - y) ** 2
+                md.append(f"| {sl} | {v} | " + "; ".join(rows) + f" | {br[v].mean():.4f} |")
+            if len(br["plain"]) == len(br["plain_gl"]):
+                dl = br["plain_gl"] - br["plain"]
+                md.append(f"| {sl} | plain_gl - plain | | {dl.mean():+.4f} (SE {dl.std(ddof=1) / np.sqrt(len(dl)):.4f}) |")
+        md.append("")
+    md += ["## Calibration slope (actual on sim mean) for the main props; < 0.85 flagged", "",
+           "| group | seasons | stat | v1 | plain0 | plain | plain_gl |", "|---|---|---|---:|---:|---:|---:|"]
+    for g, gn in (("ctl", "control"), ("chg", "QB-change")):
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            for st in MAIN_PROPS:
+                cells = []
+                for v in ("v1", "plain0", "plain", "plain_gl"):
+                    m = _sc(_grp(dfs, g, v), st, ss, rng)
+                    cells.append(f"**{m['slope']:.2f}** (flag)" if m["slope"] < 0.85 else f"{m['slope']:.2f}")
+                md.append(f"| {gn} | {lab} | {st} | " + " | ".join(cells) + " |")
+    md.append("")
+    md += ["## Overall: scaled CRPS per team-game over the RB1/RB2, WR1-3, TE1 props (no TDs)", "",
+           "| group | seasons | plain - plain0 (SE) | plain_gl - plain (SE) |", "|---|---|---:|---:|"]
+    stats = [x for x in PROP_STATS if not x.endswith("_td")]
+    for g, gn in (("ctl", "control"), ("chg", "QB-change")):
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            base = _grp(dfs, g, "plain0").filter(pl.col("stat").is_in(stats) & pl.col("season").is_in(list(ss))
+                                                 & pl.col("crps").is_not_nan() & pl.col("actual").is_not_null())
+            scale = dict(base.group_by("stat").agg(pl.col("crps").mean()).iter_rows())
+            tot = {}
+            for v in ("plain0", "plain", "plain_gl"):
+                x = _grp(dfs, g, v).filter(pl.col("stat").is_in(stats) & pl.col("season").is_in(list(ss))
+                                           & pl.col("crps").is_not_nan() & pl.col("actual").is_not_null())
+                tot[v] = x.with_columns(sc=pl.col("crps") / pl.col("stat").replace_strict(scale, default=None)).group_by(
+                    "game_id", "team").agg(pl.col("sc").sum())
+            j = tot["plain0"].join(tot["plain"], on=["game_id", "team"], suffix="_p").join(
+                tot["plain_gl"], on=["game_id", "team"], suffix="_g")
+            d1 = (j["sc_p"] - j["sc"]).to_numpy()
+            d2 = (j["sc_g"] - j["sc_p"]).to_numpy()
+            md.append(f"| {gn} | {lab} | {d1.mean():+.3f} ({d1.std(ddof=1) / np.sqrt(len(d1)):.3f}) | "
+                      f"{d2.mean():+.3f} ({d2.std(ddof=1) / np.sqrt(len(d2)):.3f}) |")
+    md.append("")
+    md += ["## Team totals (bias: v1 / plain0 / plain)", "", "| group | seasons | " + " | ".join(TEAM_STATS) + " |",
+           "|---|---|" + "---:|" * len(TEAM_STATS)]
+    for g, gn in (("ctl", "control"), ("chg", "QB-change")):
+        for lab, ss in (("2019-22", E1), ("2023-24", E2)):
+            cells = []
+            for st in TEAM_STATS:
+                cells.append(" / ".join(f"{_sc(_grp(dfs, g, v), st, ss, rng)['bias']:+.2f}" for v in ("v1", "plain0", "plain")))
+            md.append(f"| {gn} | {lab} | " + " | ".join(cells) + " |")
+    md.append("")
+    return md
+
+
 def load(variants) -> dict:
     dfs = {}
     for v in variants:
@@ -360,6 +549,7 @@ def main(argv=None):
     ap.add_argument("--variants", nargs="*", default=VARIANTS)
     ap.add_argument("--report-only", action="store_true", help="report from the stored parquets (no key check)")
     ap.add_argument("--runtime", default="")
+    ap.add_argument("--fixes", action="store_true", help="write the mean-bias fixes report")
     a = ap.parse_args(argv)
     t0 = time.time()
     if a.report_only:
@@ -374,6 +564,11 @@ def main(argv=None):
         runtime = f"{time.time() - t0:.0f} s"
         print(f"runtime {runtime}")
         dfs = load(VARIANTS + [v + "_tue" for v in VARIANTS]) | dfs
+    if a.fixes:
+        dfs = load(list(MODELS) + ["v1_c0"]) | {k: v for k, v in dfs.items()}
+        MDF.write_text(chr(10).join(report_fixes(dfs, runtime)) + chr(10))
+        print(f"wrote {MDF.relative_to(ROOT)}")
+        return 0
     if all((g, v) in dfs for g in PC.GROUPS for v in VARIANTS):
         md = report(dfs, runtime) + availability(dfs, VARIANTS)
         tue = [v for v in VARIANTS if all((g, v + "_tue") in dfs for g in PC.GROUPS)]
