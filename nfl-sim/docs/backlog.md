@@ -86,3 +86,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   rating was -0.059 EPA per dropback in 2019-22 and -0.024 in 2023-24. The Stage 3 constant c (refit on 2019-24
   pooled, -0.037) predicts -0.046 and -0.049, fitting neither period. Revisit with 2025-26 data: a time trend,
   recency-weighted c, or a cause (backup quality, scheme) instead of a constant.
+
+- (2026-12-05, Stage 3 TD fix) Frozen v1 red-zone play: per team-game the engine scores ~9% too many rushing TDs
+  (1.00 vs 0.92) and ~22% too many field goals (1.74 vs 1.42), passing TDs slightly low (1.61 vs 1.66); 150 control
+  games 2019-22. Points are unbiased (anchored). Drives the RB1 anytime-TD over-prediction on 2019-22.

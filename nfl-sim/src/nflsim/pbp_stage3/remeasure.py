@@ -41,7 +41,7 @@ VARIANTS = ["v1", "plain", "bucketed"]          # the 2026-12-04 usage decision 
 # ([usage_calibration]), slot YAC shift ([ypt_calibration]) and per-QB scramble shift ([qb_scramble]).
 MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True, False),
           "plain_gl": ("plain", True, True),
-          "plain_noscr": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False)}
+          "plain_noscr": ("plain", True, False), "plain_nogl": ("plain", True, False), "plain_scrraw": ("plain", True, False), "bucketed": ("bucketed", False, False)}
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -89,6 +89,10 @@ def _w(items, sims, flag):
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
+        if extra.get("gl_car") is not None:
+            usage["gl_car"], usage["gl_tgt"] = extra["gl_car"], extra["gl_tgt"]
+            usage["gl_q"] = np.concatenate([np.repeat(np.array([[it[3][0].get("gl_q", np.nan), it[3][1].get("gl_q", np.nan)]]),
+                                                      sims, axis=0) for it in items])
     r = E3.simulate(seeds=seeds, params=B._P, ratings=Rr, playoff=flag, log_sample=0, usage=usage)
     out = []
     for k, it in enumerate(items):
@@ -117,9 +121,9 @@ def v1_code_key() -> str:
 
 
 def code_key() -> str:
-    from . import qb_scramble as QS, walk_c as WC
+    from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w)) + PC.sim_code() + inspect.getsource(E3) + \
-        inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + \
+        inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
         inspect.getsource(WC) + str(MODELS) + str(ANYTD)
 
 
@@ -179,6 +183,12 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["scr"] = bool(sc)
             for k_, u_ in usage.items():
                 u_["scr"] = sc.get(k_, 0.0)
+            from . import goal_line as GL
+            gli = GL.game_inputs(games) if base != "plain_nogl" else None
+            if gli is not None:
+                qd, extra["gl_car"], extra["gl_tgt"] = gli
+                for k_, u_ in usage.items():
+                    u_["gl_q"] = qd.get(k_, np.nan)
         blank = {"car": np.zeros((4, 14)), "tgt": np.zeros((4, 14)), "onm": np.ones(14)}
         for k in range(G):
             for t in (ht[k], at[k]):

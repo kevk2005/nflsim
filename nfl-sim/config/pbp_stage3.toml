@@ -167,3 +167,27 @@ fit_date = "2026-12-05"
 fit_seasons = [2019, 2020, 2021, 2022]
 k = 0.21
 k_se = 0.19
+
+[goal_line_usage]
+# Goal-line carries / red-zone targets (stage3/goal_line.py, user 2026-12-05): per-QB walk-forward share of
+# team designed carries at the 10 or closer (shrunk to the league starter rate with K carries), RB1/RB2/rest
+# carry multipliers there, red-zone (20 or closer) target multipliers by slot group. Fit 2019-22.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+K = 20
+halflife = 0
+halflife_none = true
+carry = 0.5
+car_mult = [1.0000, 0.9166, 0.9314]    # RB1, RB2, rest
+tgt_mult = [1.0000, 0.9752, 0.9560, 1.2490, 1.3572, 1.0577]    # WR1, WR2, WR3+, TE1, TE2+, RB
+enabled = true
+
+[td_calibration]
+# Post-hoc anytime-TD calibration (stage3/td_calib.py, user rule 2026-12-05: only because the goal-line usage
+# fix did not get RB1/RB2 there): P' = logistic(a + b logit(P)), fit 2019-22 screen re-measure team-games.
+# Applied to forward outputs only; sims unchanged.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+# RB1 not adopted: its layer fit 2019-22 but worsened the 2023-24 Brier (+0.0031, SE 0.0018); RB1s scored
+# more in 2023-24 (0.42 vs 0.38) and the uncalibrated sim was right there.
+RB2 = [-0.3472, 0.9349]

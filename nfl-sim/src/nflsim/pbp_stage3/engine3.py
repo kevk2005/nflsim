@@ -13,6 +13,9 @@ to v1 (tested). With ``usage`` (per sim, per team):
                      config [ypt_calibration]); the engine's Params are copied, never changed
   scr (n, 2)         optional: logit shift on the scramble outcome of a dropback while the starter plays
                      (log of his walk-forward scramble rate / league rate + the engine offset; stage3/qb_scramble.py)
+  gl_q (n, 2)        optional: starter's share of designed carries at the 10 or closer (nan = no adjustment)
+  gl_car (14,)       optional: carry multipliers per slot there (QB1 unused); gl_tgt (14,): target multipliers per
+                     slot at the 20 or closer (stage3/goal_line.py)
   run_k              optional float (default 1): scale on the run matchup feature in the run-yards team term
   qb_yds (2,)        optional: yards added to [scramble, designed QB run / sneak] draws ([qb_scramble])
 With usage, a kneel-down also counts as a QB rush attempt for -1 yard in the player stats (official stats count
@@ -61,6 +64,9 @@ def bucket(qtr, hsecs, gsecs, sd, down, togo, yl, cut) -> np.ndarray:
     passing = (((down >= 3) & (togo >= 3)) | ((down == 2) & (togo >= cut["long"]))
                | (np.isin(qtr, [2, 4]) & (hsecs <= cut["two_min"])) | ((qtr == 4) & (gsecs <= cut["late_s"]) & (sd <= -cut["late_d"])))
     return np.where(short_goal, 2, np.where(red, 3, np.where(passing, 1, 0)))
+
+
+GL_YL, RZ_YL = 10, 20      # goal-line carries / red-zone targets (stage3/goal_line.py)
 
 
 class _ShiftQ:
@@ -118,6 +124,10 @@ class Game3(E.Game):
             self.touch = np.zeros(n, np.int16)   # the carrier / target drawn for the current play
             self._cur_i = None
             self.run_k = float(usage.get("run_k", 1.0))
+            self.gl_q = None
+            if usage.get("gl_q") is not None:
+                self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
+                self.gl_car, self.gl_tgt = np.asarray(usage["gl_car"], float), np.asarray(usage["gl_tgt"], float)
             if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None                     or self.run_k != 1.0:
                 self.P = copy.copy(self.P)
             if usage.get("qb_yds") is not None:
@@ -165,6 +175,24 @@ class Game3(E.Game):
         W[qo, E.QB1] = 0.0
         if passing.any():
             W[passing, :2] = 0.0
+        if self.gl_q is not None:
+            yl = self.yl[i]
+            g = ~passing & (yl <= GL_YL)
+            if g.any():
+                Wg = W[g] * self.gl_car
+                q = self.gl_q[i[g], p[g]]
+                adj = ~qo[g] & np.isfinite(q)
+                rest = Wg[:, 2:].sum(1)
+                ok = adj & (rest > 0)
+                Wg[ok, 2:] *= ((1 - q[ok]) / rest[ok])[:, None]
+                Wg[ok, 0] = q[ok]
+                Wg[ok, 1] = 0.0
+                keep = ~ok & ~qo[g]                       # starter in without a share: plain QB1 weight
+                Wg[keep, 0] = W[g][keep, 0]
+                W[g] = Wg
+            r = passing & (yl <= RZ_YL)
+            if r.any():
+                W[r] *= self.gl_tgt
         none = W.sum(1) <= 0
         W[none & passing, E.POS_SLOTS["WR"][0]] = 1.0
         W[none & ~passing, E.POS_SLOTS["RB"][0]] = 1.0
