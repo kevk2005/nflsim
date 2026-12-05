@@ -49,7 +49,15 @@ MODELS = {"v1": None, "plain0": ("plain", False, False), "plain": ("plain", True
           "plain_av_prop": ("plain", True, False),
           **{f"plain_av_k{k}": ("plain", True, False) for k in (40, 160, 320)},
           "plain_av_dir": ("plain", True, False),
-          "plain_av_dir_pm": ("plain", True, False)}   # 2026-12-05 next item 3: + pass/run mix   # 2026-12-05 next item 2: plain_av + per-game share variation   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
+          "plain_av_dir_pm": ("plain", True, False),
+          # 2026-12-05 game-spread diagnosis (one Stage 3 change at a time): lad0 = Stage 2 engine without the QB term
+          # (QB-change group on the on_s2 job), v1 = + QB term, plain0 = + usage shares, lad3 = + share calibration,
+          # YAC shift, goal-line usage (no scramble model, no run-yards shrink), lad4 = + scramble model, plain = +
+          # run-yards shrink; plain_rs = plain with anchors re-solved under engine3 (any mode); lad5_k1 = plain
+          # without the shrink but anchors re-solved (follow-up use)
+          "lad0": None, "lad3": ("plain", True, False), "lad4": ("plain", True, False),
+          "plain_rs": ("plain", True, False)}
+LADDER_JOB = {"lad0": "on_s2"}   # 2026-12-05 next item 3: + pass/run mix   # 2026-12-05 next item 2: plain_av + per-game share variation   # target K1 retest (plain_av, K1 = k)  # same, proportional redistribution (r = 0; QB shares fixed)
 ANYTD = {"RB1": ("rush_td", "rec_td"), "RB2": ("rush_td", "rec_td"), "WR1": ("rec_td",), "WR2": ("rec_td",),
          "WR3": ("rec_td",), "TE1": ("rec_td",)}
 TRAIL = 9
@@ -164,6 +172,12 @@ def _w(items, sims, flag):
         for nm, x_ in (("game_margin", m_), ("game_total", t_), ("game_blowout", (np.abs(m_) >= 21).astype(float)),
                        ("game_onescore", (np.abs(m_) <= 8).astype(float)), ("game_ot", r.ot[sl].astype(float))):
             sides[0][nm] = _summ(x_, None)
+        tm_ = r.team[sl]          # scoring composition per side (diagnosis 2026-12-05); actuals joined in the report
+        for side in (0, 1):
+            sides[side] = dict(sides[side])
+            for nm, c_ in (("tm_rush_td", "rush_td"), ("tm_pass_td", "pass_td"), ("tm_fg_made", "fg_made"),
+                           ("tm_drives", "drives")):
+                sides[side][nm] = _summ(tm_[:, side, TS[c_]].astype(float), None)
         out.append((it[0], sides))
     return out
 
@@ -193,8 +207,9 @@ def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFr
 
 
 def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) -> pl.DataFrame:
-    job = PC.GROUPS[group]
-    if mode == "final":           # anchors re-solved below under this variant's engine and usage
+    job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
+    resolve = (mode == "final" and MODELS[base] is not None) or base.endswith("_rs")
+    if resolve:                   # anchors re-solved below under this variant's engine and usage (v1: its own = cached)
         games, R, shift, gap = B.select(job)
         d, W = None, np.full((games.height, 2), 0.5)
     else:
@@ -240,10 +255,12 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["qb_yds"] = np.array(tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("qb_yds", [0.0, 0.0]))
             extra["run_k"] = float(tomllib.loads(U.S3_CFG.read_text()).get("run_ypc_shrink", {}).get("k", 1.0))
             sc = QS.game_shift(games)
-            if base in ("plain_noscr", "plain_scrraw"):     # scramble A/B (2026-12-05): same usage, scramble model off / no offset
+            if base in ("lad3", "lad4"):                     # diagnosis: no run-yards shrink
+                extra["run_k"] = 1.0
+            if base in ("plain_noscr", "plain_scrraw", "lad3"):     # scramble A/B (2026-12-05): same usage, scramble model off / no offset
                 extra["qb_yds"] = np.zeros(2)
                 off = tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("engine_offset", 0.0)
-                sc = {} if base == "plain_noscr" else {k_: v_ - off for k_, v_ in sc.items()}
+                sc = {} if base in ("plain_noscr", "lad3") else {k_: v_ - off for k_, v_ in sc.items()}
             extra["scr"] = bool(sc)
             for k_, u_ in usage.items():
                 u_["scr"] = sc.get(k_, 0.0)
@@ -277,7 +294,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             d = z["d"]
             log(f"{group}/{variant}: anchor shift from cache")
         else:
-            d, info = solve_anchor(games, R, po, pair, ex, log=lambda m: log(f"{group}/{variant}: {m}"))
+            d, info = solve_anchor(games, R, po, pair, ex, log=lambda m: log(f"{group}/{variant}: {m}"), mode=mode)
             af.parent.mkdir(parents=True, exist_ok=True)
             np.savez(af, d=d, **info)
     Ra = B.apply_shift(R, d, W)
@@ -319,12 +336,12 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     return df
 
 
-def solve_anchor(games, R, po, pair, ex, log=print):
+def solve_anchor(games, R, po, pair, ex, log=print, mode: str = "final"):
     """Stage 2's anchor rule (as backtest.anchor_split with the equal split and forward_v2.anchor): one offense
     shift per team on pass and run until mean points match the market's (spread / total), final-mode solve sims
     and iterations, common random numbers across iterations, pooled secant slope; the sims run engine3 with the
     variant's usage (exits, share noise, pass mix drawn from their own streams, fixed across iterations)."""
-    G, M = games.height, B.MODES["final"]
+    G, M = games.height, B.MODES[mode]
     n = M["solve_sims"]
     sp, tl = games["spread_line"].cast(pl.Float64).to_numpy(), games["total_line"].cast(pl.Float64).to_numpy()
     tgt = np.column_stack([(tl + sp) / 2, (tl - sp) / 2])
