@@ -432,12 +432,17 @@ def one_se(cv: dict, names: list[str]) -> str:
     return best
 
 
-def fit_calibration(log=print, available: bool = False, write: bool = True):
+LIVE_FIT = (2019, 2020, 2021, 2022, 2023, 2024)   # live (forward v2.1) refits: fit + check seasons (user 2026-12-05)
+
+
+def fit_calibration(log=print, available: bool = False, write: bool = True, live: bool = False):
     """available: fit on team-games where all six availability slots (RB1-2, WR1-3, TE1) played the whole game
     (no inactive, no injury exit), written to [usage_calibration_av] for the availability model (2026-12-05):
-    the shares are then conditional on availability, and the engine's availability draws do the rest."""
+    the shares are then conditional on availability, and the engine's availability draws do the rest.
+    live: the same fit on 2019-24 (LIVE_FIT), written to [usage_calibration_av_live] (forward v2.1)."""
     from . import availability as AV
-    section = "usage_calibration_av" if available else "usage_calibration"
+    section = ("usage_calibration_av" if available else "usage_calibration") + ("_live" if live else "")
+    fit_seasons = LIVE_FIT if live else FIT
     model = tomllib.loads(S3_CFG.read_text())["usage_shares"]["chosen_model"]
     data = Data(cutoffs(), log=lambda *a: None)
     exclude = AV.unavailable(range(2017, 2025)) if available else None
@@ -453,9 +458,9 @@ def fit_calibration(log=print, available: bool = False, write: bool = True):
     for kind, name in enumerate(KINDS):
         prior, h, c, K1, K2 = st[name]
         S[kind] = _shares(prep, h, c, K1, K2, VARIANTS[model], prior)[:, kind, :]
-    F = fit_factors(prep, S, other, tg_mask=tg_mask)
+    F = fit_factors(prep, S, other, seasons=fit_seasons, tg_mask=tg_mask)
     zero = {s_: np.zeros(2) for s_ in other}
-    for lab, ss in (("2019-22", FIT), ("2023-24", (2023, 2024))):
+    for lab, ss in (("2019-22", FIT), ("2023-24", (2023, 2024))) + ((("2019-24", LIVE_FIT),) if live else ()):
         b0 = class_bias(prep, S, zero, None, ss, tg_mask)
         b1 = class_bias(prep, S, other, F, ss, tg_mask)
         for kind in KINDS:
@@ -472,10 +477,10 @@ def fit_calibration(log=print, available: bool = False, write: bool = True):
     lines = ["", f"[{section}]",
              "# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /",
              "# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons",
-             "# (placed on untracked slots); factors per slot class fit on 2019-22 so predicted touches by class match.",
+             f"# (placed on untracked slots); factors per slot class fit on {fit_seasons[0]}-{str(fit_seasons[-1])[2:]} so predicted touches by class match.",
              *(["# Availability model: fit only on team-games where RB1-2, WR1-3 and TE1 all played the whole game",
                 "# (stage3/availability.py); the engine's availability draws handle inactives and exits."] if available else []),
-             f"fit_date = \"{dt.date.today().isoformat()}\"", "fit_seasons = [2019, 2020, 2021, 2022]", f"model = \"{model}\"",
+             f"fit_date = \"{dt.date.today().isoformat()}\"", f"fit_seasons = {list(fit_seasons)}", f"model = \"{model}\"",
              "other_rate = { " + ", ".join(f'"{s_}" = [{v[0]:.5f}, {v[1]:.5f}]' for s_, v in sorted(other.items())) + " }"]
     for k, kind in enumerate(KINDS):
         cs = [c for c in CLS if c != "other" and not (k == 1 and c in ("QB1", "QB2"))]
@@ -492,6 +497,7 @@ def main(argv=None):
     ap.add_argument("--tune", action="store_true")
     ap.add_argument("--calibrate", action="store_true", help="fit [usage_calibration] for the chosen model")
     ap.add_argument("--calibrate-av", action="store_true", help="fit [usage_calibration_av] (availability model)")
+    ap.add_argument("--calibrate-av-live", action="store_true", help="fit [usage_calibration_av_live] on 2019-24")
     a = ap.parse_args(argv)
     if a.cutoffs:
         f = fit_cutoffs()
@@ -519,6 +525,8 @@ def main(argv=None):
         fit_calibration()
     if a.calibrate_av:
         fit_calibration(available=True)
+    if a.calibrate_av_live:
+        fit_calibration(available=True, live=True)
     return 0
 
 

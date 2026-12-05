@@ -124,15 +124,37 @@ def write(r: dict) -> None:
     print(f"wrote [pass_mix] to {S3_CFG}")
 
 
-def config() -> dict | None:
-    return tomllib.loads(S3_CFG.read_text()).get("pass_mix")
+LIVE_FIT = (2019, 2020, 2021, 2022, 2023, 2024)   # live refit (forward v2.1), user 2026-12-05; k stays 1
+
+
+def write_live(c: dict) -> dict:
+    from .availability import _section
+    g = residuals(c, 1.0)
+    q = fit_sigma(g.filter(pl.col("season").is_in(list(LIVE_FIT))))
+    lines = ["", "[pass_mix_live]",
+             "# Live refit for forward v2.1 (stage3/pass_mix.py --live): sigma as [pass_mix] on 2019-24 neutral-situation",
+             "# team-game residuals; k = 1 (user 2026-12-05: the team pass-tendency scale stays 1).",
+             f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(LIVE_FIT)}",
+             "k = 1.0000",
+             f"sigma = {q['sigma']:.4f}   # SE {q['se']:.4f}; team-games {q['n']}"]
+    S3_CFG.write_text(_section(S3_CFG.read_text(), "pass_mix_live", lines))
+    print(f"wrote [pass_mix_live] to {S3_CFG}: sigma {q['sigma']:.4f} (SE {q['se']:.4f}, team-games {q['n']})")
+    return q
+
+
+def config(section: str = "pass_mix") -> dict | None:
+    return tomllib.loads(S3_CFG.read_text()).get(section)
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--live", action="store_true", help="only write [pass_mix_live] (2019-24, k = 1)")
     a = ap.parse_args(argv)
     c = calls()
+    if a.live:
+        write_live(c)
+        return 0
     r = fit(c)
     kf, kc = r["k"], r["k_check"]
     print(f"calls 2019-24 {len(c['y'])}, neutral {int(c['neutral'].sum())}; beta_proe {c['beta_proe']:.3f}")

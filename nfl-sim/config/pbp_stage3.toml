@@ -267,3 +267,36 @@ fit_date = "2026-12-05"
 fit_seasons = [2019, 2020, 2021, 2022]
 k = 1.0000   # fit 1.0447 (SE 0.0351); 2023-24 own fit 0.8821 (SE 0.0570)
 sigma = 0.2120   # SE 0.0119; 2023-24 own fit 0.1767
+
+[usage_calibration_av_live]
+# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
+# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons
+# (placed on untracked slots); factors per slot class fit on 2019-24 so predicted touches by class match.
+# Availability model: fit only on team-games where RB1-2, WR1-3 and TE1 all played the whole game
+# (stage3/availability.py); the engine's availability draws handle inactives and exits.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+model = "plain"
+other_rate = { "2019" = [0.01836, 0.01471], "2020" = [0.02041, 0.01428], "2021" = [0.02675, 0.02127], "2022" = [0.03138, 0.02706], "2023" = [0.02682, 0.01898], "2024" = [0.02314, 0.01356] }
+carry_factor = { "QB1" = 1.0285, "QB2" = 0.9227, "RB1" = 1.0000, "RB2" = 0.9214, "RB3+FB" = 0.5610, "WR1" = 0.8402, "WR2" = 0.9697, "WR3" = 0.8366, "WR4+" = 0.8566, "TE1" = 0.8212, "TE2+" = 0.7319 }
+target_factor = { "RB1" = 0.9187, "RB2" = 0.9622, "RB3+FB" = 0.5762, "WR1" = 1.0000, "WR2" = 0.9704, "WR3" = 0.9455, "WR4+" = 0.5591, "TE1" = 1.0408, "TE2+" = 0.7009 }
+
+[share_noise_live]
+# Per-game share variation (stage3/share_noise.py): per sim each slot player's carry / target share x m,
+# m = X / s, X ~ Gamma(a s, 1 / a) (about Dirichlet(a x shares)); a per kind x slot class fit by composite
+# beta-binomial likelihood on 2019-24 team-games with full availability (RB1-2, WR1-3, TE1 played
+# throughout), shares = plain walk-forward with [usage_calibration_av_live]; live refit for forward v2.1.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+carry = { "RB1" = 11.9, "RB2" = 10.8, "RB3+FB" = 5.7 }
+# carry: RB1 SE(log a) 0.047, 2023-24 own fit 12.7; RB2 SE(log a) 0.048, 2023-24 own fit 12.7; RB3+FB SE(log a) 0.048, 2023-24 own fit 6.1
+target = { "RB1" = 67.0, "RB2" = 58.4, "RB3+FB" = 40.9, "WR1" = 91.4, "WR2" = 70.4, "WR3" = 48.1, "WR4+" = 26.6, "TE1" = 77.9, "TE2+" = 40.5 }
+# target: RB1 SE(log a) 0.098, 2023-24 own fit 66.8; RB2 SE(log a) 0.095, 2023-24 own fit 62.3; RB3+FB SE(log a) 0.085, 2023-24 own fit 41.7; WR1 SE(log a) 0.121, 2023-24 own fit 88.5; WR2 SE(log a) 0.102, 2023-24 own fit 78.6; WR3 SE(log a) 0.082, 2023-24 own fit 55.3; WR4+ SE(log a) 0.051, 2023-24 own fit 29.1; TE1 SE(log a) 0.110, 2023-24 own fit 86.8; TE2+ SE(log a) 0.063, 2023-24 own fit 47.7
+
+[pass_mix_live]
+# Live refit for forward v2.1 (stage3/pass_mix.py --live): sigma as [pass_mix] on 2019-24 neutral-situation
+# team-game residuals; k = 1 (user 2026-12-05: the team pass-tendency scale stays 1).
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+k = 1.0000
+sigma = 0.2007   # SE 0.0099; team-games 3196

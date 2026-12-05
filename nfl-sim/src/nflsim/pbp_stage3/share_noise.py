@@ -42,7 +42,10 @@ KEYS = [(k, c) for k in (0, 1) for c in CLASSES[k]]
 KNAME = {0: "carry", 1: "target"}
 
 
-def rows() -> pl.DataFrame:
+LIVE_FIT = (2019, 2020, 2021, 2022, 2023, 2024)   # live refit (forward v2.1), user 2026-12-05
+
+
+def rows(cal_section: str = "usage_calibration_av") -> pl.DataFrame:
     """Per candidate row (2019-24): season, kind, class, share s, his touches y, team touches N, full availability."""
     from . import availability as AV
     from . import usage as U
@@ -50,7 +53,7 @@ def rows() -> pl.DataFrame:
     games = data.t.filter(pl.col("season").is_between(2019, 2024))["game_id"].unique().to_list()
     prep = U.Prep(data, games)
     st = U.settings("plain")
-    F, other = U.calibration("usage_calibration_av")
+    F, other = U.calibration(cal_section)
     ex = AV.unavailable(range(2019, 2025))
     full = ~np.isin(U._tg_keys(prep), [f"{g}|{t}" for g, t in ex])
     tot = data.t.filter(pl.col("game_id").is_in(games)).group_by("game_id", "team", "kind").len("n")
@@ -87,10 +90,10 @@ def _sel(x: pl.DataFrame, kind: int, grp: str, seasons) -> tuple:
     return d["s"].to_numpy(), d["y"].to_numpy(), d["N"].to_numpy(), d.height
 
 
-def fit(x: pl.DataFrame) -> dict:
+def fit(x: pl.DataFrame, seasons=FIT) -> dict:
     res = {}
     for kind, grp in KEYS:
-        s, y, N, n = _sel(x, kind, grp, FIT)
+        s, y, N, n = _sel(x, kind, grp, seasons)
         r = minimize_scalar(lambda la: -_ll(np.exp(la), s, y, N).sum(), bounds=(np.log(1.0), np.log(1e5)), method="bounded")
         a = float(np.exp(r.x))
         # SE of log a from the curvature
@@ -110,13 +113,13 @@ def fit(x: pl.DataFrame) -> dict:
     return res
 
 
-def config() -> dict | None:
-    return tomllib.loads(S3_CFG.read_text()).get("share_noise")
+def config(section: str = "share_noise") -> dict | None:
+    return tomllib.loads(S3_CFG.read_text()).get(section)
 
 
-def concentration() -> dict:
-    """{(kind, group): a} from the config."""
-    q = config()
+def concentration(section: str = "share_noise") -> dict:
+    """{(kind, group): a} from the config ([share_noise_live] for forward v2.1)."""
+    q = config(section)
     return {(k, g): float(q[KNAME[k]][g]) for k, g in KEYS}
 
 
@@ -155,35 +158,38 @@ def draw(car: np.ndarray, tgt: np.ndarray, n: int, rng: np.random.Generator, con
     return out[0], out[1]
 
 
-def write(res: dict) -> None:
+def write(res: dict, live: bool = False) -> None:
     from .availability import _section
-    lines = ["", "[share_noise]",
+    sec, ss = ("share_noise_live", LIVE_FIT) if live else ("share_noise", FIT)
+    lines = ["", f"[{sec}]",
              "# Per-game share variation (stage3/share_noise.py): per sim each slot player's carry / target share x m,",
              "# m = X / s, X ~ Gamma(a s, 1 / a) (about Dirichlet(a x shares)); a per kind x slot class fit by composite",
-             "# beta-binomial likelihood on 2019-22 team-games with full availability (RB1-2, WR1-3, TE1 played",
-             "# throughout), shares = plain walk-forward with [usage_calibration_av]; 2023-24 checked.",
-             f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(FIT)}"]
+             f"# beta-binomial likelihood on {ss[0]}-{str(ss[-1])[2:]} team-games with full availability (RB1-2, WR1-3, TE1 played",
+             f"# throughout), shares = plain walk-forward with [usage_calibration_av{'_live' if live else ''}]"
+             + ("; live refit for forward v2.1." if live else "; 2023-24 checked."),
+             f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(ss)}"]
     for kind in (0, 1):
         items = [(g, r) for (k, g), r in res.items() if k == kind]
         lines.append(f"{KNAME[kind]} = {{ " + ", ".join(f'"{g}" = {r["a"]:.1f}' for g, r in items) + " }")
         lines.append(f"# {KNAME[kind]}: " + "; ".join(f"{g} SE(log a) {r['se_log_a']:.3f}, 2023-24 own fit {r['a_check']:.1f}"
                                                      for g, r in items))
-    S3_CFG.write_text(_section(S3_CFG.read_text(), "share_noise", lines))
+    S3_CFG.write_text(_section(S3_CFG.read_text(), sec, lines))
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--live", action="store_true", help="fit on 2019-24 with [usage_calibration_av_live] -> [share_noise_live]")
     a = ap.parse_args(argv)
-    x = rows()
-    res = fit(x)
+    x = rows("usage_calibration_av_live" if a.live else "usage_calibration_av")
+    res = fit(x, LIVE_FIT if a.live else FIT)
     for (kind, grp), r in res.items():
         print(f"{KNAME[kind]} / {grp}: a = {r['a']:.1f} (SE of log a {r['se_log_a']:.3f}; rows {r['n_fit']}); "
-              f"log-lik gain vs binomial 2019-22 {r['dll_fit']:+.1f}, 2023-24 {r['dll_check']:+.1f} "
+              f"log-lik gain vs binomial fit seasons {r['dll_fit']:+.1f}, 2023-24 {r['dll_check']:+.1f} "
               f"({r['dll_check_per_row']:+.4f} per row, {r['n_check']} rows); 2023-24 own fit a = {r['a_check']:.1f}")
     if a.write:
-        write(res)
-        print(f"wrote [share_noise] to {S3_CFG}")
+        write(res, live=a.live)
+        print(f"wrote [share_noise{'_live' if a.live else ''}] to {S3_CFG}")
     return 0
 
 
