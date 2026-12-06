@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import itertools
+import os
+from pathlib import Path
 import tomllib
 
 import numpy as np
@@ -31,7 +33,9 @@ from nflsim.pbp_engine.data import ROOT
 
 from .backtest import S3_CFG
 
-OUT = D.PROCESSED / "stage3_roles.parquet"
+# NFLSIM_S3_ROLES: read another snap-slot table everywhere (e.g. the corrected-availability holdout table,
+# stage3/roster_status.py); default unchanged. Set before import (spawned workers inherit it).
+OUT = Path(os.environ["NFLSIM_S3_ROLES"]) if os.environ.get("NFLSIM_S3_ROLES") else D.PROCESSED / "stage3_roles.parquet"
 POSITIONS = ("RB", "FB", "WR", "TE")
 SEASONS = list(range(2016, 2027))
 FIT = (2019, 2020, 2021, 2022)

@@ -64,6 +64,32 @@ def build(log=print) -> None:
     SL.build(roles_path=ROLES_FIX, out=SLOTS_FIX, log=log)
 
 
+HO_SEASONS = (2025, 2026)
+ROLES_FIX_HO = D.PROCESSED / "roles_status_ho.parquet"
+SLOTS_FIX_HO = D.PROCESSED / "stage3_roles_status_ho.parquet"
+
+
+def build_holdout(log=print) -> None:
+    """Same fix for the 2025-26 holdout re-run (all game types; playoff weeks 19-22 as in the weekly rosters).
+    Separate files: the locked blind v2 inputs (2026 only) stay as they are."""
+    from . import slots as SL
+    roles = with_week(pl.read_parquet(ROLES_IN))
+    st = pl.concat([pl.read_parquet(D.RAW / "rosters_weekly" / f"{s}.parquet").select(
+        pl.col("gsis_id").alias("player_id"), "team", pl.col("season").cast(pl.Int32), pl.col("week").cast(pl.Int32), "status")
+        for s in HO_SEASONS]).drop_nulls("player_id").unique(["player_id", "team", "season", "week"])
+    od = pl.concat([pl.read_parquet(D.RAW / "injuries" / f"{s}.parquet").filter(pl.col("report_status").is_in(["Out", "Doubtful"])).select(
+        pl.col("gsis_id").alias("player_id"), "team", pl.col("season").cast(pl.Int32), pl.col("week").cast(pl.Int32), "report_status")
+        for s in HO_SEASONS]).unique(["player_id", "team", "season", "week"])
+    j = roles.join(st, on=["player_id", "team", "season", "week"], how="left").join(od, on=["player_id", "team", "season", "week"], how="left")
+    drop = pl.col("season").is_in(list(HO_SEASONS)) & ((pl.col("status").is_not_null() & (pl.col("status") != "ACT"))
+                                                       | pl.col("report_status").is_not_null())
+    for s in HO_SEASONS:
+        x = j.filter(drop & (pl.col("season") == s))
+        log(f"{s}: dropping {x.height} role rows ({x.group_by('status', 'report_status').len().sort('len', descending=True).rows()[:6]})")
+    j.filter(~drop).select(pl.read_parquet(ROLES_IN).columns).write_parquet(ROLES_FIX_HO)
+    SL.build(roles_path=ROLES_FIX_HO, out=SLOTS_FIX_HO, log=log)
+
+
 def report(pred_path=None) -> list[str]:
     """Per week: projected players (locked blind predictions, v1) whose pregame status rules them out."""
     from . import blind_eval as BE
@@ -108,6 +134,9 @@ def main(argv=None) -> int:
     a = argv or sys.argv[1:]
     if "--build" in a:
         build()
+        return 0
+    if "--build-holdout" in a:
+        build_holdout()
         return 0
     md = report()
     MD.write_text("\n".join(md) + "\n", encoding="utf-8")

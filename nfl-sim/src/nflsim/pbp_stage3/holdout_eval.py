@@ -23,14 +23,16 @@ from nflsim.pbp_engine import data as D
 from . import spread_diag as SD
 from . import v22_eval as VE
 
-MD = D.ROOT / "diagnostics" / "pbp_stage3_holdout.md"
+import os  # noqa: E402
+SUFFIX = os.environ.get("NFLSIM_S3_HOLDOUT_SUFFIX", "")     # "_avfix": corrected-availability re-run (2026-12-06)
+MD = D.ROOT / "diagnostics" / f"pbp_stage3_holdout{SUFFIX}.md"
 V22, V21 = "plain_av_dir_pm_gs4_cu12_cr2_rs", "plain_av_dir_pm_rs"
 ERAS = {"2025": (2025, 2025), "2026 to date": (2026, 2026), "2025-26": (2025, 2026)}
 SLOTS = ("QB1", "WR1", "WR2", "WR3", "TE1", "RB1", "RB2")
 
 
 def load(v: str) -> pl.DataFrame:
-    fs = [D.ROOT / "diagnostics" / "stage3" / "holdout" / str(s) / "screen" / f"usage_ho_{v}.parquet" for s in (2025, 2026)]
+    fs = [D.ROOT / "diagnostics" / "stage3" / "holdout" / (str(s) + SUFFIX) / "screen" / f"usage_ho_{v}.parquet" for s in (2025, 2026)]
     d = pl.concat([pl.read_parquet(f) for f in fs], how="diagonal_relaxed")
     return d.with_columns(actual=pl.when(pl.col("stat").str.ends_with("_anytd")).then(
         pl.when(pl.col("f_lo").is_null()).then(None).otherwise((pl.col("f_lo") > 1e-9).cast(pl.Float64))).otherwise(pl.col("actual")))
@@ -67,7 +69,7 @@ def main(argv=None) -> int:
     global V22, MD
     if "--variant" in a:                 # candidate other than the default (e.g. v2.2 without cr2, user 2026-12-05)
         V22 = a[a.index("--variant") + 1]
-        MD = D.ROOT / "diagnostics" / f"pbp_stage3_holdout_{V22}.md"
+        MD = D.ROOT / "diagnostics" / f"pbp_stage3_holdout_{V22}{SUFFIX}.md"
     old = dict(VE.ERAS)
     VE.ERAS.clear()
     VE.ERAS.update(ERAS)
@@ -75,7 +77,8 @@ def main(argv=None) -> int:
     sch, sc = real()
     yr = pl.col("game_id").str.slice(0, 4).cast(pl.Int32)
     P = {lab: {e: SD.step_stats(d.filter(yr.is_between(*ERAS[e])), sch, sc) for e in ERAS} for lab, d in (("v2.2", d2), ("v2.1", d1))}
-    md = [f"# v2.2 holdout check: 2025 and 2026 to date (report only, no tuning; 2026-12-05); v2.2 = {V22}", "",
+    md = [f"# v2.2 holdout check: 2025 and 2026 to date (report only, no tuning; 2026-12-05); v2.2 = {V22}"
+          + (" -- re-run with corrected availability (stage3/roster_status.py, 2026-12-06)" if SUFFIX else ""), "",
           __doc__.split("\n\n")[1].replace("\n", " "), "",
           "**Not fully out of sample:** the live long-run TD targets (longplay_fit, RUN_BLEND_W = 0.5) use 2025-26 at half "
           "weight; no adopted v2.2 parameter reads them, but read the long-play and yardage results with that in mind. The "

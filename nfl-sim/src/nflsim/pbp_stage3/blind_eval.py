@@ -312,6 +312,10 @@ def games_report() -> list[str]:
 MARKET_STAT = {"receiving_yards": "rec_yds", "receptions": "rec", "rushing_yards": "rush_yds", "rush_attempts": "rush_att",
                "passing_yards": "pass_yds", "pass_attempts": "pass_att", "completions": "pass_cmp", "passing_tds": "pass_td",
                "anytime_td": "td"}
+INACTIVES_MIN = 90          # game-day inactives are announced about 90 minutes before kickoff
+TIMING: dict = {}
+SKIP: list = []
+LAST: dict = {}
 QB_MARKETS = {"passing_yards", "pass_attempts", "completions", "passing_tds"}
 
 
@@ -331,6 +335,16 @@ def props_report() -> list[str]:
     pr = pd.read_parquet(OF.PROPS_PQ)
     pr = pr[(pr["pull_kind"] == "closing") & ~pr["market_key"].str.endswith("_alternate")]
     pr = pr[pr["game_id"].str.slice(5, 7).astype(int).between(1, 7)]
+    # timing guard (user 2026-12-06): the v2 inputs use game-day inactives (announced ~90 min before kickoff), so a line
+    # is only compared if its snapshot was taken after that point; earlier lines would be scored against information
+    # the market did not have yet (none in weeks 1-7: all closing snapshots are 4-9 min before kickoff)
+    ts = pr["snapshot_ts"].fillna(pr["pulled_at"])
+    early = (pr["commence_time"] - ts).dt.total_seconds() / 60 > INACTIVES_MIN
+    TIMING.clear()
+    TIMING.update({"rows_before_inactives": int(early.sum()), "rows_kept": int((~early).sum()),
+                   "mins_before_kickoff": [float((pr["commence_time"] - ts).dt.total_seconds().min() / 60),
+                                           float((pr["commence_time"] - ts).dt.total_seconds().max() / 60)]})
+    pr = pr[~early]
     pred = load_pred("anchored").filter(pl.col("week").is_between(1, 7) & pl.col("player_id").is_not_null()).to_pandas()
     pred = pred.set_index(["game_id", "player_id", "stat"])
     act = actual_lines().to_pandas().set_index(["game_id", "player_id"])
@@ -342,16 +356,21 @@ def props_report() -> list[str]:
     pairs["ovr"] = american_to_prob(pairs["over"]) + american_to_prob(pairs["under"])
     book_ovr = pairs.groupby(level="book")["ovr"].median().to_dict()
     rows, unmatched = [], {"no_player_id": 0, "no_prediction": 0, "did_not_play": 0}
+    SKIP.clear()
     for (gid, pid, mkt), x in pr.groupby(["game_id", "player_id", "market"], dropna=False):
         if pid is None or (isinstance(pid, float) and np.isnan(pid)):
             unmatched["no_player_id"] += x["player_raw"].nunique()
+            SKIP.extend({"game_id": gid, "player_id": None, "player_raw": r, "market": mkt, "reason": "no_player_id"}
+                        for r in x["player_raw"].unique())
             continue
         st = MARKET_STAT[mkt]
         if (gid, pid, st) not in pred.index:
             unmatched["no_prediction"] += 1
+            SKIP.append({"game_id": gid, "player_id": pid, "player_raw": x["player_raw"].iloc[0], "market": mkt, "reason": "no_prediction"})
             continue
         if (gid, pid) not in played:
             unmatched["did_not_play"] += 1
+            SKIP.append({"game_id": gid, "player_id": pid, "player_raw": x["player_raw"].iloc[0], "market": mkt, "reason": "did_not_play"})
             continue
         pv = pred.loc[(gid, pid, st)]
         v, c = pv["values"], pv["counts"]
@@ -381,6 +400,7 @@ def props_report() -> list[str]:
                      "pay_over": float(np.median(american_payout(pw["over"].to_numpy()))),
                      "pay_under": float(np.median(american_payout(pw["under"].to_numpy()))), "n_books": len(pw)})
     R = pd.DataFrame(rows)
+    LAST["R"] = R
     md = ["# Blind props test, weeks 1-7: model vs closing prop lines (report only; locked predictions, anchored)", "",
           "Lines: the backfill's closing snapshots (4-9 min before kickoff, 10 books). Per player x market: the most common "
           "line across books; market probability = median over books of the no-vig over probability at that line. Model "
@@ -482,6 +502,201 @@ def compare() -> list[str]:
     return md
 
 
+def recon() -> list[str]:
+    """Receiving reconciliation, weeks 7-11, unanchored, v2 lock: team totals summed over all receivers, and
+    per-slot bias both conditional on the player being active (as in the game report) and unconditional
+    (model mean x P(active) vs real, 0 if he did not play), every slot incl. overflow and unprojected players."""
+    global LOCK
+    LOCK = LOCK_V2
+    p = load_pred("unanchored").filter(pl.col("week").is_between(7, 11))
+    gids = p["game_id"].unique().to_list()
+    p = p.with_columns(cmean=pl.struct("values", "counts").map_elements(lambda r: d_mean(r["values"], r["counts"]), return_dtype=pl.Float64))
+    p = p.with_columns(umean=pl.col("cmean") * pl.col("p_active"))
+    act = actual_lines().filter(pl.col("game_id").is_in(gids))
+    pt = played_table().filter(pl.col("game_id").is_in(gids)).with_columns(did=pl.lit(True))
+    pb = pl.read_parquet(D.RAW / "pbp" / "2026.parquet").filter(pl.col("game_id").is_in(gids) & pl.col("posteam").is_not_null()
+                                                                 & (pl.col("two_point_attempt").fill_null(0) == 0))
+    rt = pb.group_by("game_id", pl.col("posteam").alias("team")).agg(
+        pass_att=((pl.col("play_type") == "pass") & (pl.col("sack").fill_null(0) == 0)).sum(),
+        cmp=pl.col("complete_pass").fill_null(0).sum(),
+        pass_yds=pl.col("passing_yards").fill_null(0).sum())
+    ra = act.group_by("game_id", "team").agg(targets=pl.col("targets").sum(), rec=pl.col("rec").sum(), rec_yds=pl.col("rec_yds").sum())
+    real = rt.join(ra, on=["game_id", "team"])
+    g = load_games("unanchored")
+    gt = pl.concat([g.select("game_id", pl.col(f"{s}_team").alias("team"), pl.col(f"{s}_pass_att_mean").alias("m_pass_att"),
+                             pl.col(f"{s}_pass_yds_net_mean").alias("m_net")) for s in ("home", "away")])
+    qb = p.filter(pl.col("slot").is_in(["QB1", "QB2"]) & pl.col("stat").is_in(["pass_cmp", "pass_yds", "pass_att"])).group_by(
+        "game_id", "team", "stat").agg(pl.col("umean").sum()).pivot(on="stat", index=["game_id", "team"], values="umean")
+    rc = p.filter(pl.col("stat").is_in(["targets", "rec", "rec_yds"])).group_by("game_id", "team", "stat").agg(
+        pl.col("umean").sum()).pivot(on="stat", index=["game_id", "team"], values="umean")
+    m = gt.join(qb, on=["game_id", "team"]).join(rc, on=["game_id", "team"]).join(real, on=["game_id", "team"])
+    n = m.height
+    md = ["# Receiving reconciliation, weeks 7-11, unanchored, v2 lock (report only)", "",
+          f"{n} team-games. Model = mean over all sims (player means x P(active), summed over every slot incl. "
+          "overflow slots RB3 / WR4+ / TE2+ / FB). Real: pbp (attempts, completions, passing yards) and player_stats "
+          "(targets, receptions, receiving yards, summed over all players).", "",
+          "## Team totals per team-game", "", "| stat | model | real | bias |", "|---|---:|---:|---:|"]
+    # column names after the joins: model QB sums pass_att / pass_cmp / pass_yds; real pass_att_right, cmp, pass_yds_right
+    rows = [("pass attempts (team)", m["m_pass_att"].mean(), m["pass_att_right"].mean()),
+            ("pass attempts (QB1 + QB2)", m["pass_att"].mean(), m["pass_att_right"].mean()),
+            ("targets (all receivers)", m["targets"].mean(), m["targets_right"].mean()),
+            ("completions (QB1 + QB2)", m["pass_cmp"].mean(), m["cmp"].mean()),
+            ("receptions (all receivers)", m["rec"].mean(), m["rec_right"].mean()),
+            ("passing yards (QB1 + QB2, gross)", m["pass_yds"].mean(), m["pass_yds_right"].mean()),
+            ("receiving yards (all receivers)", m["rec_yds"].mean(), m["rec_yds_right"].mean())]
+    for lab, a, b in rows:
+        if b is None:
+            continue
+        md.append(f"| {lab} | {a:.2f} | {b:.2f} | {a - b:+.2f} |")
+    # per slot
+    j = p.filter(pl.col("stat").is_in(["targets", "rec_yds"])).join(pt, on=["game_id", "player_id"], how="left").join(
+        act.select("game_id", "player_id", "targets", pl.col("rec_yds").alias("ry")), on=["game_id", "player_id"], how="left")
+    j = j.with_columns(real=pl.when(pl.col("stat") == "targets").then(pl.col("targets")).otherwise(pl.col("ry")).fill_null(0.0),
+                       did=pl.col("did").fill_null(False))
+    md += ["", "## By slot: receiving yards and targets per team-game", "",
+           "Conditional = as in the game report: model mean over sims where the player is active, players who played, "
+           "averaged per player-game. Unconditional = per team-game sums: model mean x P(active) vs his real value "
+           "(0 if he did not play). Overflow slots (several players in one slot) count as one row with no player id; "
+           "their real side is in 'unprojected'.", "",
+           "| slot | rec yds: conditional bias (n) | rec yds model / real per team-game (unconditional) | bias | targets model / real | bias |",
+           "|---|---|---|---:|---|---:|"]
+    order = ["RB1", "RB2", "RB3", "FB", "WR1", "WR2", "WR3", "WR4", "WR5", "TE1", "TE2", "TE3", "QB1", "QB2"]
+    tot = {"m_y": 0.0, "r_y": 0.0, "m_t": 0.0, "r_t": 0.0}
+    for sl in order:
+        y = j.filter((pl.col("slot") == sl) & (pl.col("stat") == "rec_yds"))
+        t = j.filter((pl.col("slot") == sl) & (pl.col("stat") == "targets"))
+        if not y.height:
+            continue
+        c = y.filter(pl.col("did") & pl.col("player_id").is_not_null())
+        cb = f"{(c['cmean'] - c['real']).mean():+.1f} ({c.height})" if c.height else ""
+        # real for overflow rows (null player id) is not attributable: leave real 0 there, counted in 'unprojected'
+        my, ry = y["umean"].sum() / n, y.filter(pl.col("player_id").is_not_null())["real"].sum() / n
+        mt, rtt = t["umean"].sum() / n, t.filter(pl.col("player_id").is_not_null())["real"].sum() / n
+        tot["m_y"] += my; tot["r_y"] += ry; tot["m_t"] += mt; tot["r_t"] += rtt
+        md.append(f"| {sl} | {cb} | {my:.1f} / {ry:.1f} | {my - ry:+.1f} | {mt:.2f} / {rtt:.2f} | {mt - rtt:+.2f} |")
+    proj = p.filter(pl.col("player_id").is_not_null()).select("game_id", "player_id").unique()
+    un = act.join(proj, on=["game_id", "player_id"], how="anti")
+    uy, ut = un["rec_yds"].sum() / n, un["targets"].sum() / n
+    md.append(f"| unprojected players (real only; incl. overflow-slot players) | | 0.0 / {uy:.1f} | {-uy:+.1f} | 0.00 / {ut:.2f} | {-ut:+.2f} |")
+    md.append(f"| **total** | | {tot['m_y']:.1f} / {tot['r_y'] + uy:.1f} | {tot['m_y'] - tot['r_y'] - uy:+.1f} | "
+              f"{tot['m_t']:.2f} / {tot['r_t'] + ut:.2f} | {tot['m_t'] - tot['r_t'] - ut:+.2f} |")
+    return md
+
+
+def _disagree_rows(x, edges=(0, 0.05, 0.10, 0.15, 0.20, 1.0)):
+    out = []
+    d = x.p_model - x.p_market
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        m = (d.abs() >= lo) & (d.abs() < hi)
+        if not m.any():
+            continue
+        z = x[m]
+        so = (z.p_model - z.p_market) > 0
+        won = np.where(so, z.y, 1 - z.y)
+        said = np.where(so, z.p_market, 1 - z.p_market)
+        roi = np.where(won == 1, np.where(so, z.pay_over, z.pay_under), -1.0)
+        out.append((f"{lo:.0%}-{hi:.0%}", int(m.sum()), won.mean(), said.mean(), roi.mean()))
+    return out
+
+
+def props_full() -> list[str]:
+    """Props report on the v2 lock, plus: v1 vs v2 side by side, skipped players, the 15-20% bucket, receiving
+    markets by side, the timing rule and earlier-line (CLV) coverage."""
+    import pandas as pd
+    global LOCK
+    LOCK = LOCK_V1
+    props_report()
+    R1, skip1 = LAST["R"].copy(), pd.DataFrame(SKIP)
+    LOCK = LOCK_V2
+    md = props_report()
+    R2, skip2 = LAST["R"].copy(), pd.DataFrame(SKIP)
+    md[0] = md[0].replace("locked predictions, anchored", "locked predictions v2 = pbp-blind-2026-w01-13-v2, anchored")
+    eps = 1e-4
+
+    def ll(p, y):
+        p = np.clip(p, eps, 1 - eps)
+        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
+    md += ["", "## Before vs after the availability fix (v1 = pbp-blind-2026-w01-13, v2 = ...-v2), same closing lines", "",
+           "Each version on its own matched set (v2 prices players v1 had no prediction for, and the other way round). "
+           "Market log loss shown for each set.", "",
+           "| market | n v1 | LL model v1 | LL market (v1 set) | n v2 | LL model v2 | LL market (v2 set) | blend v2 | model - market v1 | v2 |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for mkt in MARKET_STAT:
+        a, b = R1[R1.market == mkt], R2[R2.market == mkt]
+        if not len(a) or not len(b):
+            continue
+        l1, k1, l2, k2 = ll(a.p_model, a.y), ll(a.p_market, a.y), ll(b.p_model, b.y), ll(b.p_market, b.y)
+        md.append(f"| {mkt}{' (QB: low sample)' if mkt in QB_MARKETS else ''} | {len(a)} | {l1:.4f} | {k1:.4f} | {len(b)} | {l2:.4f} | "
+                  f"{k2:.4f} | {ll(0.5 * (b.p_model + b.p_market), b.y):.4f} | {l1 - k1:+.4f} | {l2 - k2:+.4f} |")
+    md += ["", "Disagreement buckets, all two-sided markets, v1 vs v2:", "",
+           "| abs(d) | n v1 | model side won v1 | ROI v1 | n v2 | model side won v2 | market said v2 | ROI v2 |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    t1 = {r[0]: r for r in _disagree_rows(R1[R1.market != "anytime_td"])}
+    for r in _disagree_rows(R2[R2.market != "anytime_td"]):
+        q = t1.get(r[0], ("", 0, np.nan, np.nan, np.nan))
+        md.append(f"| {r[0]} | {q[1]} | {q[2]:.1%} | {q[4]:+.1%} | {r[1]} | {r[2]:.1%} | {r[3]:.1%} | {r[4]:+.1%} |")
+    # skipped players
+    md += ["", "## Skipped player-markets (v2)", "",
+           "no_player_id: the line's player name did not match a player id; no_prediction: matched, but the locked v2 "
+           "predictions have no row for him (not in the pregame player set, or in an overflow slot shared by several "
+           "players, which is priced as a sum and cannot be used for one player); did_not_play: void at the book.", ""]
+    if len(skip2):
+        rs = pl.read_parquet(D.PROCESSED / "stage3_roles_status.parquet").select("game_id", "player_id", "position").to_pandas()
+        pa = load_pred("anchored").filter(pl.col("player_id").is_null()).select("game_id", "team", "slot").unique().to_pandas()
+        sk = skip2.merge(rs, on=["game_id", "player_id"], how="left")
+        pt = set(map(tuple, played_table().to_pandas()[["game_id", "player_id"]].to_numpy()))
+        sk["played"] = [(g, p) in pt for g, p in zip(sk.game_id, sk.player_id)]
+        sk["why"] = np.where(sk.reason != "no_prediction", sk.reason,
+                             np.where(sk.position.isna(), "no_prediction: not in pregame player set",
+                                      np.where(sk.position == "QB", "no_prediction: QB not the starter (QB2+)",
+                                               "no_prediction: in an overflow slot (RB3+/WR4+/TE2+ shared)")))
+        g = sk.groupby(["why", "market"]).agg(n=("market", "size"), played=("played", "sum")).reset_index()
+        md += ["| reason | market | n | of them played |", "|---|---|---:|---:|"]
+        md += [f"| {r.why} | {r.market} | {r.n} | {int(r.played)} |" for r in g.itertuples()]
+        nn = sk[sk.reason == "no_player_id"].player_raw.value_counts().head(12)
+        md += ["", "Most frequent unmatched names: " + ", ".join(f"{k} ({v})" for k, v in nn.items())]
+        del pa
+    # the 15-20% bucket
+    x = R2[R2.market != "anytime_td"].copy()
+    x["d"] = x.p_model - x.p_market
+    b = x[(x.d.abs() >= 0.15) & (x.d.abs() < 0.20)].copy()
+    b["side"] = np.where(b.d > 0, "model over", "model under")
+    b["won"] = np.where(b.d > 0, b.y, 1 - b.y)
+    md += ["", "## The 15-20% disagreement bucket (v2), broken down", "",
+           "Is the low hit rate concentrated somewhere? Model side won, by market / side / week / slot.", "",
+           "| split | value | n | model side won |", "|---|---|---:|---:|"]
+    for col in ("market", "side", "week", "slot"):
+        for k, z in b.groupby(col):
+            md.append(f"| {col} | {k} | {len(z)} | {z.won.mean():.1%} |")
+    nb = len(b)
+    se = np.sqrt(0.25 / max(nb, 1))
+    md.append(f"\nAll: n {nb}, won {b.won.mean():.1%} (binomial SE about {se:.1%} around 50%). Neighbouring buckets 10-15% "
+              f"and 20%+ are in the table above.")
+    # receiving by side
+    md += ["", "## Receiving markets by side (v2): when the model favours over vs under", "",
+           "| market | model side | abs(d) | n | model side won | market said | ROI |", "|---|---|---|---:|---:|---:|---:|"]
+    for mkt in ("receiving_yards", "receptions"):
+        z = R2[R2.market == mkt]
+        for lab, m in (("over", z.p_model > z.p_market), ("under", z.p_model <= z.p_market)):
+            for r in _disagree_rows(z[m]):
+                md.append(f"| {mkt} | {lab} | {r[0]} | {r[1]} | {r[2]:.1%} | {r[3]:.1%} | {r[4]:+.1%} |")
+    # timing / CLV
+    md += ["", "## Timing rule and earlier lines (CLV)", "",
+           "When each availability source is public (relative to kickoff): reserve lists (IR / PUP / NFI / suspension) "
+           "from the transaction, normally days before and at the latest the day before (roster moves by 4 pm ET the day "
+           "before the game; the weekly roster file records the status for that week); Out / Doubtful from the final "
+           "injury report (Friday for Sunday games, the day before for Thursday / Monday / Saturday games); game-day "
+           "inactives about 90 minutes before kickoff. The v2 predictions use all three, so they may only be compared "
+           f"with lines taken after the inactive announcement (>= kickoff - {INACTIVES_MIN} min). Rows kept: "
+           f"{TIMING.get('rows_kept')}; rows dropped as earlier: {TIMING.get('rows_before_inactives')}; snapshot range "
+           f"{TIMING.get('mins_before_kickoff', [0, 0])[0]:.1f} to {TIMING.get('mins_before_kickoff', [0, 0])[1]:.1f} min before kickoff.",
+           "", "Earliest-line / CLV: weeks 1-7 have only these closing snapshots (plus early live lines for one game), so "
+           "closing-line value cannot be measured here. Any test against earlier lines (Tuesday / 60-90 min pulls, weeks "
+           "8+) must use predictions built only from what was public at that line's time: the Tuesday table "
+           "(stage3/tuesday.py, no injury report) for Tuesday lines; reserve lists + the final report but no inactives "
+           "for lines before kickoff - 90 min."]
+    return md
+
+
 def main(argv=None) -> int:
     global LOCK, SUFFIX
     a = argv or sys.argv[1:] or ["check"]
@@ -492,8 +707,12 @@ def main(argv=None) -> int:
         md, out = check(), OUT / f"pbp_blind_2026_check{SUFFIX}.md"
     elif cmd == "games":
         md, out = games_report(), OUT / f"pbp_blind_2026_games_w07-11{SUFFIX}.md"
+    elif cmd == "recon":
+        md, out = recon(), OUT / "pbp_blind_2026_receiving_recon.md"
     elif cmd == "compare":
         md, out = compare(), OUT / "pbp_blind_2026_v1_vs_v2.md"
+    elif cmd == "props_full":
+        md, out = props_full(), OUT / "pbp_blind_2026_props_w01-07_v2.md"
     else:
         md, out = props_report(), OUT / f"pbp_blind_2026_props_w01-07{SUFFIX}.md"
     out.write_text("\n".join(md) + "\n", encoding="utf-8")

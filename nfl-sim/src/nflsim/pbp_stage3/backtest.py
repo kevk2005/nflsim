@@ -62,7 +62,7 @@ if HOLDOUT:
     CFG = S.HOLDOUT_CFG[HOLDOUT]
     SEASONS = [HOLDOUT]
     DATA_BEFORE = HOLDOUT_AS_OF
-    OUT = ROOT / "diagnostics" / "stage3" / "holdout" / str(HOLDOUT)
+    OUT = ROOT / "diagnostics" / "stage3" / "holdout" / (str(HOLDOUT) + os.environ.get("NFLSIM_S3_HOLDOUT_SUFFIX", ""))
 CONTROL_GAMES = 400   # fixed random sample of regular-starter games (seed SEED)
 # 6 physical cores: measured 2026-12-04, total sims/s 608 (1 process), 1452 (3), 2050 (6), 2229 (9)
 WORKERS = 6

@@ -169,3 +169,12 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   fitted surprise-inactive rate), so using them in 2026 is slightly more information than the backtests had.
 - Run/pass mix, weeks 7-11: like-for-like pass rate (dropbacks / (dropbacks + designed runs)) sim 0.614 vs real 0.593;
   2026 weeks 1-13 0.613 vs 0.599; 2026 season v2.1 +0.012, 2025 +0.008 (the earlier "within 0.01" rounded 2026 down).
+- **Holdout re-checked with corrected availability (2026-12-06, report only):** 2025 had the same reserve-list gap
+  (2,487 role rows dropped: 1,539 reserve, 834 inactive). Option 3 (v2.2 = gs4 + CU[12]) still has no failure; cr2
+  still fails (QB1 pass yds +6.10 -> +7.32 vs v2.1). The RB2 receptions flag disappears (+0.157 -> +0.006); RB1 rush
+  yds -11.3 -> -7.4; WR1 rec yds -4.5 -> +0.4. diagnostics/pbp_stage3_holdout*_avfix.md.
+- **Live forward v2 / v2.1 (server, inspected 2026-12-06, nothing changed):** both read processed/roles.parquet via
+  players.build_roles, so they carry the same ghosts: 96 for week 13's unplayed games (11 in RB1-2 / WR1-3 / TE1),
+  99 for week 14. No v2 / v2.1 prediction has been written yet; first runs today (v2 14:00, v2.1 15:00 UTC).
+- Receiving, weeks 7-11 v2: targets per attempt still too high (model 0.43 untargeted attempts per team-game vs real
+  1.19); team pass attempts +1.5, receiving yards +11.7 per team-game.
