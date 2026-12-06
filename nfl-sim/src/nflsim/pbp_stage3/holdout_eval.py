@@ -64,6 +64,10 @@ def stat_fit(d, st, era):
 def main(argv=None) -> int:
     a = argv or sys.argv[1:]
     runtime = a[a.index("--runtime") + 1] if "--runtime" in a else ""
+    global V22, MD
+    if "--variant" in a:                 # candidate other than the default (e.g. v2.2 without cr2, user 2026-12-05)
+        V22 = a[a.index("--variant") + 1]
+        MD = D.ROOT / "diagnostics" / f"pbp_stage3_holdout_{V22}.md"
     old = dict(VE.ERAS)
     VE.ERAS.clear()
     VE.ERAS.update(ERAS)
@@ -71,7 +75,7 @@ def main(argv=None) -> int:
     sch, sc = real()
     yr = pl.col("game_id").str.slice(0, 4).cast(pl.Int32)
     P = {lab: {e: SD.step_stats(d.filter(yr.is_between(*ERAS[e])), sch, sc) for e in ERAS} for lab, d in (("v2.2", d2), ("v2.1", d1))}
-    md = ["# v2.2 holdout check: 2025 and 2026 to date (report only, no tuning; 2026-12-05)", "",
+    md = [f"# v2.2 holdout check: 2025 and 2026 to date (report only, no tuning; 2026-12-05); v2.2 = {V22}", "",
           __doc__.split("\n\n")[1].replace("\n", " "), "",
           "**Not fully out of sample:** the live long-run TD targets (longplay_fit, RUN_BLEND_W = 0.5) use 2025-26 at half "
           "weight; no adopted v2.2 parameter reads them, but read the long-play and yardage results with that in mind. The "

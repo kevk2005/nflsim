@@ -141,3 +141,14 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - **QB1 passing yards: bias +5.7 (v2.1) -> +7.3 (v2.2), slope 1.02 -> 1.08: fails the final props rule (> 2 SE pooled; mechanism: cr2's WR intercept +0.04 raises completions, holdout WR catch rates already over in v2.1).** Same direction pre-holdout on 2023-24 (+0.8 -> +3.6).
 - Level shift in 2025-26, both versions: team targets +1.6 per team-game, RB1 rush attempts -2.4, RB1 rushing yards -11 to -12 (2023-24: -4.4) -> the sim passes too much vs 2025-26.
 - RB2 receptions (user flag, +0.10 on 2023-24): holdout +0.15 (v2.1) -> +0.20 (v2.2), over the 0.1 limit; from targets (RB2 +0.3 per game) more than catch rate (RB2 catch rate still -0.027). RB1 receptions improved -0.28 -> -0.19. WR1 receptions -0.33, WR3 +0.28 (targets -0.65 / +0.36): slot target split, both versions.
+- **v2.2 = shared factor 0.047 + CU[12] (user 2026-12-05, option 3; cr2 and the catch-rate fix -> v2.3).** Candidate checked once on the holdout (`diagnostics/pbp_stage3_holdout_plain_av_dir_pm_gs4_cu12_rs.md`): no failure under the final props rule (one minor screen hit, WR1 catch-rate slope, not significant). Margins as with cr2 (margin SD +3% vs v2.1 +7%, total SD -2%, one-score -10%, blowouts -11%, OT -31%); QB1 passing yards +5.7 -> +6.2; RB2 receptions +0.15 -> +0.16 (over the 0.1 limit in both versions).
+- **Drift check (2026-12-05), sim - real by season 2019-26 (pre-holdout runs + holdout v2.1):** league pass rate within 0.01 every season, plays within 0.3 (no run/pass-mix or pace drift). Drifting: targets per pass attempt (targets bias 0.0 / -0.5 / -0.9 2019-21 -> +1.0 / +1.8 / +1.9 / +1.5 2023-26 while pass attempts stay within 1: more untargeted attempts in real games) and RB1 carry share (RB1 carries -0.3 to -0.8 through 2024, -2.0 / -2.7 in 2025-26 with team designed runs near right). QB1 passing yards: no trend (-11.6 to +8.3 by season).
+
+## v2.3 order (user 2026-12-05, replaces the order above)
+1. Same-game correlation: measurement first (real residuals vs market-implied team totals), then a fix if the sim is still too weak.
+2. Run/pass era drift if the live refit does not fix it (per the drift check: targets per attempt and RB1 carry share, not the league mix), plus the WR1 / WR3 target split (holdout WR1 -0.65 / WR3 +0.36 targets per game).
+3. 3-point shortfall (holdout: 0.105 vs 0.166).
+4. Joint refit: slot-group scaling with the overall QB term strength, player catch skill, catch-rate intercepts (cr2 moved here).
+5. Overtime frequency (holdout -31%, 2026 alone -40%).
+6. Then: 4th-down interaction model, third downs, long-play (b) / (c), teammate over-credit, drive-clock fix if needed.
+
