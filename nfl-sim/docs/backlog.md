@@ -178,3 +178,11 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   99 for week 14. No v2 / v2.1 prediction has been written yet; first runs today (v2 14:00, v2.1 15:00 UTC).
 - Receiving, weeks 7-11 v2: targets per attempt still too high (model 0.43 untargeted attempts per team-game vs real
   1.19); team pass attempts +1.5, receiving yards +11.7 per team-game.
+- **Forward jobs `--dry-run` (minor, user 2026-12-06):** the dry run skips the data refresh / fresh fetch, so on Saturdays
+  its injury-final check reads the stale local file and posts a false "Saturday skipped" Discord alert (happened once,
+  2026-12-06 09:04 UTC). Fix in a later tag: --dry-run fetches fresh rosters + injuries exactly like the real run
+  (live_avail.prepare into a scratch data dir) and never alerts.
+- **Live avail rule, Tuesday runs (open, 2026-12-06):** statuses carried forward to a week without published roster rows
+  are every non-ACT status except INA (8 of 107 week-14 exclusions are DEV / CUT, all rank-9 fringe players); the user
+  wants reserve lists only. 10 reserve-list players look set to return (R48 / practising) and would stay excluded
+  until their new week's roster row appears.
