@@ -1,4 +1,4 @@
-# v2.2 4th-down patch: before / after (2026-12-05)
+# v2.2 4th-down patch (not adopted): before / after (2026-12-05)
 
 before = plain_av_dir_pm_gs4_cu12, after = plain_av_dir_pm_gs4_cu12_f4p; Part C screen anchors.
 
@@ -46,8 +46,8 @@ Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0
 | RB1_rush_yds | 1310 | -0.86 | -0.83 | 0.99 | 0.99 | 1.00 | 0.99 | 0.03, 0.00, 0.00 | no |
 | RB2_rush_yds | 1308 | +1.06 | +1.08 | 0.99 | 0.99 | 1.07 | 1.07 | 0.02, 0.00, 0.00 | no |
 | WR1_catch_rate | 1253 | -0.01 | -0.01 | nan | nan | 0.99 | 0.99 | 0.00, nan, 0.04 | no |
-| WR2_catch_rate | 1212 | -0.00 | -0.00 | nan | nan | 0.64 | 0.61 | 0.00, nan, 0.04 | no |
-| WR3_catch_rate | 1077 | -0.01 | -0.01 | nan | nan | 0.79 | 0.65 | 0.00, nan, 0.09 | **yes** |
+| WR2_catch_rate | 1212 | -0.00 | -0.00 | nan | nan | 0.64 | 0.61 | 0.00, nan, 0.04 | minor |
+| WR3_catch_rate | 1077 | -0.01 | -0.01 | nan | nan | 0.79 | 0.65 | 0.00, nan, 0.09 | minor |
 | TE1_catch_rate | 1176 | +0.01 | +0.01 | nan | nan | 0.42 | 0.46 | 0.00, nan, 0.05 | no |
 
 ### 2023-24
@@ -66,9 +66,40 @@ Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0
 | RB1_rush_yds | 668 | -4.38 | -4.38 | 1.01 | 1.01 | 0.95 | 0.95 | 0.03, 0.00, 0.01 | no |
 | RB2_rush_yds | 664 | +1.59 | +1.58 | 1.04 | 1.05 | 0.83 | 0.84 | 0.02, 0.01, 0.00 | no |
 | WR1_catch_rate | 632 | -0.01 | -0.01 | nan | nan | 1.17 | 1.11 | 0.00, nan, 0.07 | no |
-| WR2_catch_rate | 619 | -0.00 | -0.00 | nan | nan | 0.85 | 0.77 | 0.00, nan, 0.10 | no |
+| WR2_catch_rate | 619 | -0.00 | -0.00 | nan | nan | 0.85 | 0.77 | 0.00, nan, 0.10 | minor |
 | WR3_catch_rate | 568 | -0.02 | -0.02 | nan | nan | 0.31 | 0.34 | 0.00, nan, 0.07 | no |
 | TE1_catch_rate | 607 | -0.04 | -0.04 | nan | nan | 0.44 | 0.43 | 0.00, nan, 0.08 | no |
+
+Minor in both eras (fail under the amended rule): WR2_catch_rate.
+
+## Same-game: QB1 passing yards vs each slot (sim: within-game across sims; real: residuals across games)
+
+| era | slot | stat | real | before | after |
+|---|---|---|---:|---:|---:|
+| 2019-22 | WR1 | rec | 0.356 | nan | nan |
+| 2019-22 | WR1 | rec_yds | 0.406 | nan | nan |
+| 2019-22 | WR2 | rec | 0.296 | nan | nan |
+| 2019-22 | WR2 | rec_yds | 0.398 | nan | nan |
+| 2019-22 | WR3 | rec | 0.246 | nan | nan |
+| 2019-22 | WR3 | rec_yds | 0.303 | nan | nan |
+| 2019-22 | TE1 | rec | 0.242 | nan | nan |
+| 2019-22 | TE1 | rec_yds | 0.305 | nan | nan |
+| 2019-22 | RB1 | rec | 0.129 | nan | nan |
+| 2019-22 | RB1 | rec_yds | 0.154 | nan | nan |
+| 2019-22 | RB2 | rec | 0.148 | nan | nan |
+| 2019-22 | RB2 | rec_yds | 0.196 | nan | nan |
+| 2023-24 | WR1 | rec | 0.336 | nan | nan |
+| 2023-24 | WR1 | rec_yds | 0.454 | nan | nan |
+| 2023-24 | WR2 | rec | 0.262 | nan | nan |
+| 2023-24 | WR2 | rec_yds | 0.369 | nan | nan |
+| 2023-24 | WR3 | rec | 0.255 | nan | nan |
+| 2023-24 | WR3 | rec_yds | 0.314 | nan | nan |
+| 2023-24 | TE1 | rec | 0.215 | nan | nan |
+| 2023-24 | TE1 | rec_yds | 0.274 | nan | nan |
+| 2023-24 | RB1 | rec | 0.150 | nan | nan |
+| 2023-24 | RB1 | rec_yds | 0.208 | nan | nan |
+| 2023-24 | RB2 | rec | 0.095 | nan | nan |
+| 2023-24 | RB2 | rec_yds | 0.144 | nan | nan |
 
 ## TD calibration by position (sim / actual TDs)
 

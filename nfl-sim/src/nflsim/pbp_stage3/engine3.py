@@ -122,6 +122,17 @@ class _TT:
     def logit_add(self, name, F, n_classes):
         z = self._logit_add(name, F, n_classes)
         g = self.g
+        cr = getattr(g, "cr", None)
+        if cr and name == "throw" and getattr(g, "_thr_i", None) is not None and len(g._thr_i) == len(F):
+            # v2.2 catch-rate fix: team / QB completion term scaled by the target's slot group, + intercept
+            sg = E.SLOT_GROUP[g.touch[g._thr_i]]
+            grp = np.where(sg <= 2, 0, np.where(sg <= 4, 1, 2))          # WR / TE / RB
+            z = np.array(z, float, copy=True)
+            if cr.get("k"):
+                kk = np.array([cr["k"]["WR"], cr["k"]["TE"], cr["k"]["RB"]])[grp]
+                z *= kk[:, None]
+            if cr.get("b"):
+                z[:, 0] += np.array([cr["b"]["WR"], cr["b"]["TE"], cr["b"]["RB"]])[grp]
         cu = getattr(g, "cu", None)
         if cu and name == "fourth_down" and cu.get("go_t9"):
             # v2.2 catch-up: offenses down 9-16 in Q4 with more than 5:00 left go for it more (real 0.47 vs 0.35)
@@ -249,6 +260,7 @@ class Game3(E.Game):
                 self.gl_car, self.gl_tgt = np.asarray(usage["gl_car"], float), np.asarray(usage["gl_tgt"], float)
             self.cu = usage.get("cu")          # v2.2 catch-up (dict: s_per, lead_run) or None
             self.f4p = usage.get("f4p")        # v2.2 4th-down patch (2, 160) or None
+            self.cr = usage.get("cr")          # v2.2 catch-rate fix (dict k / b by slot group) or None
             if ((self.cu and self.cu.get("go_t9")) or self.f4p is not None) and self.R is not None:
                 rr = np.asarray(self.R).view(_RecR)
                 rr._g = self
@@ -267,7 +279,7 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
-            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu or usage.get("f4p") is not None:
+            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu or usage.get("f4p") is not None or usage.get("cr"):
                 if not isinstance(self.P.tt, _TT):
                     self.P = copy.copy(self.P)
                     self.P.tt = _TT(self.P.tt, self)

@@ -108,7 +108,14 @@ def prop_compare(d0, d1, era, rng):
             # user rule 2026-12-05: bias further from zero by more than BIAS_TOL (1 yard; receptions / catch rate
             # thresholds are my scaling, see BIAS_TOL), or slope further from 1 by more than 0.03; CRN SEs not used
             tol = BIAS_TOL["catch" if s is not None else ("rec" if st.endswith("_rec") else "yds")]
-            worse = [bool(diff[0] > tol), bool(diff[2] > 0.03 and diff[2] > se[2])]   # slope: amended 2026-12-05
+            # effect-size screen (bias > tol, slope > 0.03); amended 2026-12-05: a screen hit fails outright when
+            # it is worse by > 2 SE; otherwise it is "minor" and fails only if it shows in both eras or has a
+            # plausible mechanism (judged in the report; cu_eval lists minors in both eras)
+            hit = [bool(diff[0] > tol), bool(diff[2] > 0.03)]
+            big = [hit[0] and diff[0] > 2 * se[0], hit[1] and diff[2] > 2 * se[2]]
+            worse = "fail" if any(big) else ("minor" if any(hit) else False)
+            out.append((st, len(y), f0, f1, se, worse))
+            continue
         out.append((st, len(y), f0, f1, se, any(worse)))
     return out
 

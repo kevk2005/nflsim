@@ -107,6 +107,8 @@ def _build_usage(items, sims):
             usage["cu"] = extra["cu"]
         if extra.get("f4p") is not None:
             usage["f4p"] = extra["f4p"]
+        if extra.get("cr"):
+            usage["cr"] = extra["cr"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -144,6 +146,21 @@ def _build_usage(items, sims):
 # anchor shift (pass and run, as backtest.apply_shift with W = 0.5), own random stream 17, fixed per game. gs on
 # the anchor-shift scale (about 75-90 points per unit for a team's own points).
 GS = {0: 0.0, 1: 0.025, 2: 0.04, 3: 0.055, 4: 0.047, 5: 0.053}      # 4 / 5: v2.2 backtest / live ([shared_game_factor])
+# v2.2 catch-rate fix variants (user 2026-12-05): k = scale of the team / QB completion term ("throw" team-term
+# logits) by the target's slot group, b = completion logit intercept by slot group; groups WR / TE / RB (engine
+# SLOT_GROUP 0-2 / 3-4 / 5). Values from the 2019-24 catch-rate slopes and means (v2.2 run, 200 sims): k about the
+# observed slope (WR 1.04 / 0.70 / 0.61 -> 0.85, TE1 0.26 -> 0.3, RB 0.38 / -0.29 -> 0.3); b = logit(real) - logit(sim)
+# of the pooled catch rate (WR 0.628 vs 0.636 -> +0.04, TE 0.692 vs 0.699 -> +0.03, RB 0.734 vs 0.775 -> +0.22).
+CR = {1: {"k": {"WR": 0.85, "TE": 0.3, "RB": 0.3}},
+      2: {"b": {"WR": 0.04, "TE": 0.03, "RB": 0.22}},
+      3: {"k": {"WR": 0.85, "TE": 0.3, "RB": 0.3}, "b": {"WR": 0.04, "TE": 0.03, "RB": 0.22}}}
+
+
+_crc = __import__("tomllib").loads(U.S3_CFG.read_text()).get("catch_rate")
+if _crc:                                  # adopted v2.2 catch-rate intercepts (config [catch_rate]) = CR[2]
+    CR[2] = {"b": {"WR": _crc["b_wr"], "TE": _crc["b_te"], "RB": _crc["b_rb"]}}
+
+
 def F4P():
     """v2.2 4th-down patch table (config [fourth_down_patch]): (go, fg) logit shifts, shape (2, 160), cell index
     ((zone x 2 + to go) x 5 + score) x 4 + time, as remeasure.f4_cell / engine3.f4_index."""
@@ -476,6 +493,9 @@ def _w(items, sims, flag):
             for nm, x_ in (("QB1", v_["QB1_pass_yds"]), ("RB1", v_["RB1_rush_yds"] + v_["RB1_rec_yds"]),
                            ("WR1", v_["WR1_rec_yds"]), ("TE1", v_["TE1_rec_yds"])):
                 sides[side][f"cor_pts_{nm}"] = (_corr(v_["team_points"], x_),) + nan7
+            for nm in ("WR1", "WR2", "WR3", "TE1", "RB1", "RB2"):    # QB1 passing yards vs each slot (2026-12-05)
+                for k2 in ("rec", "rec_yds"):
+                    sides[side][f"cor_qb_{nm}_{k2}"] = (_corr(v_["QB1_pass_yds"], v_[f"{nm}_{k2}"]),) + nan7
         if rzl:                   # red-zone tallies per team-game (mean over sims in the mean column)
             tot = [{}, {}]
             for i_ in range(k * sims, (k + 1) * sims):
@@ -498,7 +518,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally, cu_phase, cu_sd, cu_mb, f4_cell)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + str(CU) + str(F4P().tolist() if F4P() is not None else None) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + str(CU) + str(CR) + str(F4P().tolist() if F4P() is not None else None) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -522,6 +542,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     mlp = re.search(r"_lp(\d+)", variant)
     lp = LP[int(mlp.group(1))] if mlp else None
     f4p = F4P() if "_f4p" in variant else None
+    mcr = re.search(r"_cr(\d+)", variant)
+    cr = CR[int(mcr.group(1))] if mcr else None
     mcu = re.search(r"_cu(\d+)", variant)
     cu = CU[int(mcu.group(1))] if mcu else None
     job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
@@ -575,6 +597,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["cu"] = cu
         if f4p is not None:
             extra["f4p"] = f4p
+        if cr:
+            extra["cr"] = cr
         if variant.endswith("_rz"):
             extra["rzlog"] = True
         if fixes:
