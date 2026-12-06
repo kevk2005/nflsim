@@ -359,3 +359,28 @@ fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
 b_wr = 0.04
 b_te = 0.03
 b_rb = 0.22
+
+[catch_rate_v23]
+# v2.3 step 2 (docs/v23_catch_rate_plan.md; report only, NOT in any live version). Read by remeasure only for the
+# variant tokens _cr4 (C1), _ta (throwaway shift) and _cr5 (C2 intercepts). Baseline = v2.2 + V1 (target counting
+# fix, props rule exemption E1). Fit with `python -m nflsim.pbp_stage3.v23_catch_rate fit-ta` / `fit-b c1|c2`:
+# ta = log((real - 0.15) / (sim - 0.15)) of untargeted throws per team-game (0.15 = sim spikes per team-game, both
+# sides count them); b_<group> = logit(real) - logit(sim) of the pooled catch rate of WR1-3 / TE1 / RB1-2, players
+# who played. Split "pre" is used by the 2019-24 screen runs, split "ho" by the holdout runs (2026 test). Nothing from
+# 2026 is in any value.
+
+[catch_rate_v23.pre]
+fit_date = "2026-12-06"
+fit_data = "2019-24 screen runs (plain_av_dir_pm_gs4_cu12_tf, live engine config), in sample"
+ta = -0.3822          # untargeted sim 1.937 vs real 1.369
+c1_b_wr = -0.0888     # catch rate sim 0.6548 vs real 0.6344
+c1_b_te = -0.1155     # sim 0.7225 vs real 0.6988
+c1_b_rb = 0.0419      # sim 0.7662 vs real 0.7736
+
+[catch_rate_v23.ho]
+fit_date = "2026-12-06"
+fit_data = "2025 holdout run (2025 games, engine fit 2022-24, _avfix prep; plain_av_dir_pm_gs4_cu12_tf_rs), out of sample"
+ta = -0.2307          # untargeted sim 1.903 vs real 1.542
+c1_b_wr = -0.1614     # catch rate sim 0.6575 vs real 0.6203
+c1_b_te = -0.0244     # sim 0.7218 vs real 0.7169
+c1_b_rb = 0.0918      # sim 0.7678 vs real 0.7837

@@ -148,3 +148,21 @@ def test_pass_mix_zero_is_identical_and_shift_moves_dropbacks(setup):
     c = sim(_usage(car, tgt) | {"pm_shift": sh})
     db = lambda r, s: r.team[:, s, TS["dropbacks"]].mean() / r.team[:, s, TS["plays"]].mean()
     assert db(c, 0) > db(a, 0) + 0.05
+
+
+@pytest.mark.slow
+def test_throwaway_shift_zero_is_identical_and_negative_shift_cuts_throwaways(setup):
+    """v2.3 step 2 (C2): ta = 0 / None leaves the games unchanged; a negative shift lowers throwaways per dropback."""
+    from nflsim.pbp_engine.engine import TS
+    P, R = setup
+    n = 80
+    seeds = S.sim_seeds(15, n)
+    car, tgt = _shares()
+    sim = lambda u: E3.simulate(seeds=seeds, params=P, ratings=np.repeat(R[None], n, 0), log_sample=0, usage=u)
+    a = sim(_usage(car, tgt))
+    b = sim(_usage(car, tgt) | {"ta": 0.0})
+    for f in ("score", "team", "player"):
+        np.testing.assert_array_equal(getattr(a, f), getattr(b, f))
+    c = sim(_usage(car, tgt) | {"ta": -1.0})
+    rate = lambda r: r.team[..., TS["throwaways"]].sum() / r.team[..., TS["dropbacks"]].sum()
+    assert rate(c) < 0.6 * rate(a)

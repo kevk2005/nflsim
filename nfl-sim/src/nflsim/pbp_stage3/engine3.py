@@ -193,6 +193,11 @@ class _TT:
             sh = np.where(self.g.qb_out[i, p], 0.0, self.g.U_scr[i, p])
             z = np.array(z, float, copy=True)
             z[:, 2] += sh
+        ta = getattr(g, "ta", None)
+        if name == "dropback" and ta:
+            # v2.3 step 2 (docs/v23_catch_rate_plan.md, variant C2): logit shift on the throwaway class (column 3)
+            z = np.array(z, float, copy=True)
+            z[:, 3] += ta
         return z
 
     def apply(self, name, u, F):
@@ -262,6 +267,7 @@ class Game3(E.Game):
             self.f4p = usage.get("f4p")        # v2.2 4th-down patch (2, 160) or None
             self.cr = usage.get("cr")          # v2.2 catch-rate fix (dict k / b by slot group) or None
             self.target_fix = bool(usage.get("tf"))   # v2.3 step 1: reverse targets on nullified throws (off by default)
+            self.ta = usage.get("ta")          # v2.3 step 2: dropback throwaway logit shift (off by default)
             if ((self.cu and self.cu.get("go_t9")) or self.f4p is not None) and self.R is not None:
                 rr = np.asarray(self.R).view(_RecR)
                 rr._g = self
@@ -280,7 +286,7 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
-            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu or usage.get("f4p") is not None or usage.get("cr"):
+            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu or usage.get("f4p") is not None or usage.get("cr") or usage.get("ta"):
                 if not isinstance(self.P.tt, _TT):
                     self.P = copy.copy(self.P)
                     self.P.tt = _TT(self.P.tt, self)

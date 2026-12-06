@@ -111,6 +111,8 @@ def _build_usage(items, sims):
             usage["cr"] = extra["cr"]
         if extra.get("tf"):
             usage["tf"] = True
+        if extra.get("ta"):
+            usage["ta"] = extra["ta"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -161,6 +163,16 @@ CR = {1: {"k": {"WR": 0.85, "TE": 0.3, "RB": 0.3}},
 _crc = __import__("tomllib").loads(U.S3_CFG.read_text()).get("catch_rate")
 if _crc:                                  # adopted v2.2 catch-rate intercepts (config [catch_rate]) = CR[2]
     CR[2] = {"b": {"WR": _crc["b_wr"], "TE": _crc["b_te"], "RB": _crc["b_rb"]}}
+
+# v2.3 step 2 (docs/v23_catch_rate_plan.md): per-split values from config [catch_rate_v23]. Split "pre" = the 2019-24
+# screen runs (fit in sample on 2019-24, as every v2.2 change); "ho" = holdout runs (fit on the 2025 holdout run;
+# nothing from 2026). CR[4] = C1 (intercepts, V1 counting), CR[5] = C2's intercepts (fit with the throwaway shift on).
+C23_SPLIT = "ho" if B.HOLDOUT else "pre"
+_c23 = (__import__("tomllib").loads(U.S3_CFG.read_text()).get("catch_rate_v23") or {}).get(C23_SPLIT) or {}
+for _k, _p in ((4, "c1"), (5, "c2")):
+    if f"{_p}_b_wr" in _c23:
+        CR[_k] = {"b": {"WR": _c23[f"{_p}_b_wr"], "TE": _c23[f"{_p}_b_te"], "RB": _c23[f"{_p}_b_rb"]}}
+TA = _c23.get("ta")
 
 
 def F4P():
@@ -611,6 +623,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["cr"] = cr
         if "_tf" in variant:          # v2.3 step 1 (docs/v23_untargeted_plan.md): target counting fix
             extra["tf"] = True
+        if re.search(r"_ta(?=_|$)", variant):   # v2.3 step 2 (docs/v23_catch_rate_plan.md): throwaway shift
+            assert TA is not None, "config [catch_rate_v23] has no ta for split " + C23_SPLIT
+            extra["ta"] = TA
         if variant.endswith("_rz"):
             extra["rzlog"] = True
         if fixes:
