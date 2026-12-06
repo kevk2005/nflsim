@@ -151,6 +151,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 4. Joint refit: slot-group scaling with the overall QB term strength, player catch skill, catch-rate intercepts (cr2 moved here).
 5. Overtime frequency (holdout -31%, 2026 alone -40%).
 6. Then: 4th-down interaction model, third downs, long-play (b) / (c), teammate over-credit, drive-clock fix if needed.
+- **V1 target counting fix (2026-12-06):** fails the props rule on WR2 catch rate only. The user exempted it as a bug fix: every bettable stat is bit-identical, and only the target tally changes. See `docs/props_rule_exemptions.md` (E1). The rule itself stays frozen. The props-rule baseline is now v2.2 + V1. Not deployed.
 
 
 ## Blind 2026 test (2026-12-06, report only)
