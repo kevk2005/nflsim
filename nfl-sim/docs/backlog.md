@@ -194,3 +194,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   ordinal rank after a non-stable sort, so tied ranks (26 team-game groups in 2023, 46 in 2024) take the file's row
   order; reordering the roles file moved 69 targets / 14 rushes in 2023-24 (WR4 <-> WR5, RB2 <-> RB3). Fix later with a
   stable tie-break (player_id); changes fitted values slightly, so only in a new fit.
+- **Freeze fingerprint gap (minor, 2026-12-06):** forward_v2.files() covers pbp_engine/*.py, pbp_stage3/*.py and
+  players.py but not src/nflsim/live_avail.py, which the avail / avail2 jobs import; a change there would not be
+  caught by frozen_ok() in pbp-v2(.1)-avail(2). Fixed in pbp-forward-v2.2 (its fingerprint adds it); the older tags
+  stay as they are.
