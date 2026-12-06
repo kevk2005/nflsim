@@ -17,11 +17,14 @@ from . import spread_diag as SD
 from . import v22_eval as VE
 
 MD = D.ROOT / "diagnostics" / "pbp_stage3_cu_eval.md"
+MDQ = D.ROOT / "diagnostics" / "stage3" / "cu_grid"
 
 
 def main(argv=None) -> int:
-    k = int((argv or sys.argv[1:] or ["6"])[0])
-    V0, V1 = "plain_av_dir_pm_gs4", f"plain_av_dir_pm_gs4_cu{k}"
+    a = argv or sys.argv[1:] or ["8"]
+    k = int(a[0])
+    sfx = a[1] if len(a) > 1 else ""                  # e.g. "_rz" for the logged 50-sim runs
+    V0, V1 = f"plain_av_dir_pm_gs4{sfx}", f"plain_av_dir_pm_gs4_cu{k}{sfx}"
     rng = np.random.default_rng(11)
     sch, sc = SD.real()
     md = [f"# v2.2 catch-up fix: before / after (2026-12-05)", "",
@@ -42,7 +45,9 @@ def main(argv=None) -> int:
                       f"{s['margin_sd']:.2f} ({(s['margin_sd'] / R['margin_sd'] - 1):+.1%}) | {s['margin_sd_within']:.2f} | "
                       f"{s['total_sd_within']:.2f} | {s['cov_within']:+.1f} | {s['blowout']:.1%} ({s['blowout'] / R['blowout'] - 1:+.0%}) | "
                       f"{s['onescore']:.1%} ({s['onescore'] / R['onescore'] - 1:+.0%}) | {s.get('ot', float('nan')):.1%} |")
-    md += ["", "## Yardage props: bias / spread ratio / calibration slope; SE of the paired change", ""]
+    md += ["", "## Yardage props: bias / spread ratio / calibration slope", "",
+           "Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0.01), or slope further from 1 "
+           "by more than 0.03 (user rule 2026-12-05). The SE column is shown for reference only.", ""]
     for era in VE.ERAS:
         md += [f"### {era}", "", "| prop | n | bias before | after | spread ratio before | after | slope before | after | SE (bias, ratio, slope) | worse > 1 SE |",
                "|---|---:|---:|---:|---:|---:|---:|---:|---|---|"]
@@ -66,7 +71,9 @@ def main(argv=None) -> int:
     for era in VE.ERAS:
         b0, b1, dd, se, pm, om = VE.rb2_layer(d1, era)
         md.append(f"| {era} | {b0:.4f} | {b1:.4f} | {dd:+.4f} | {se:.4f} |")
-    MD.write_text("\n".join(md) + "\n")
+    out = MD if not sfx else MDQ / f"cu{k}{sfx}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(md) + "\n")
     print("\n".join(md))
     return 0
 

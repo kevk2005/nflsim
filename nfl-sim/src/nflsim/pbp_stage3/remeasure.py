@@ -157,7 +157,13 @@ CU = {0: None, 1: {"s_per": 60.0, "lead_run": 0.5}, 2: {"s_per": 120.0, "lead_ru
       7: {"s_per": 35.0, "lead_run": 0.0, "go_t9": 0.5, "tr_cmp": 0.2},
       # candidate (fit 2026-12-05 on 2019-22): tr_cmp interpolated on trailing offenses' yards per drive in Q4 (0 34.1,
       # 0.2 35.5, 0.3 36.6, real 36.2); go_t9 raised by logit(0.466) - logit(0.420) after cu6 measured 0.420
-      8: {"s_per": 35.0, "lead_run": 0.0, "go_t9": 0.7, "tr_cmp": 0.25}}
+      8: {"s_per": 35.0, "lead_run": 0.0, "go_t9": 0.7, "tr_cmp": 0.25},
+      # refit grid (user 2026-12-05): pooled 2019-24 with 2023-24 weighted up; lead_run back at 0.5 (it does set
+      # leaders' pass share up 9+ in the last 5:00: 0.18 without vs 0.13, real 0.11-0.14)
+      9: {"s_per": 35.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.25},
+      10: {"s_per": 35.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.10},
+      11: {"s_per": 20.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.25},
+      12: {"s_per": 20.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.10}}
 # v2.2 long-play fit grid (engine3 _LongQ; user 2026-12-05): air-yards stretch 21-40 / 41-60 yards out, run-yards
 # compression above run_t yards for runs 21-40 yards out. Variant suffix _lp<k>.
 LP = {0: None, 1: {"air20": 3.0, "air40": 2.0, "air60": 1.0, "run_t": 10.0, "run_c": 0.85},

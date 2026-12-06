@@ -70,6 +70,10 @@ def _m(m, y, v=None, w=None):
     return np.array([bias, vr, sl])
 
 
+RULE = "effect"                      # "effect" (user 2026-12-05) or "se" (paired-SE rule used before)
+BIAS_TOL = {"yds": 1.0, "rec": 0.1, "catch": 0.01}
+
+
 def prop_compare(d0, d1, era, rng):
     out = []
     keys = [(st, None) for st in PROPS] + [(f"{s}_catch_rate", s) for s in CATCH]
@@ -98,7 +102,13 @@ def prop_compare(d0, d1, era, rng):
         dd = dev(bs[:, 3:]) - dev(bs[:, :3])
         diff = dev(f1[None])[0] - dev(f0[None])[0]
         se = np.nanstd(dd, axis=0)
-        worse = [bool(diff[q] > se[q]) for q in range(3) if not (q == 1 and s is not None)]
+        if RULE == "se":
+            worse = [bool(diff[q] > se[q]) for q in range(3) if not (q == 1 and s is not None)]
+        else:
+            # user rule 2026-12-05: bias further from zero by more than BIAS_TOL (1 yard; receptions / catch rate
+            # thresholds are my scaling, see BIAS_TOL), or slope further from 1 by more than 0.03; CRN SEs not used
+            tol = BIAS_TOL["catch" if s is not None else ("rec" if st.endswith("_rec") else "yds")]
+            worse = [bool(diff[0] > tol), bool(diff[2] > 0.03)]
         out.append((st, len(y), f0, f1, se, any(worse)))
     return out
 
