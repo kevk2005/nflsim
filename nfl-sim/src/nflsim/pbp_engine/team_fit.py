@@ -32,6 +32,9 @@ from .fit import (N_SG, SLOT_GROUP, _np, ay_bucket, need_bucket, onehot, prepare
 TERM_SEASONS = list(range(2019, 2025))
 TAIL = {"run_yards": 10, "air_yards": 20, "yac": 10}   # big-play thresholds the tilt's stretch is matched on
 DATA_BEFORE = dt.date(2025, 3, 1)          # end of the 2024 season: no 2025 game reaches any input
+if TR.WF_SEASON:          # walk-forward split (see team_ratings.WF_SEASON): terms on the 3 prior seasons only
+    TERM_SEASONS = list(range(TR.WF_SEASON - 3, TR.WF_SEASON))
+    DATA_BEFORE = dt.date(TR.WF_SEASON, 3, 1)
 
 
 # --------------------------------------------------------------------------- inputs

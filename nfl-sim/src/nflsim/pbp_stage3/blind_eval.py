@@ -330,6 +330,9 @@ def american_payout(a):
     return np.where(a < 0, 100 / -a, a / 100)
 
 
+PROPS_WEEKS = (1, 7)      # weeks scored against closing lines (props_scoreboard sets it; default = the backfill weeks)
+
+
 def props_report() -> list[str]:
     import pandas as pd
     from nflsim import odds_feed as OF
@@ -356,7 +359,7 @@ def props_report() -> list[str]:
     pr = pr.copy()
     pr.loc[miss, "player_id"] = fill
     TIMING["alias_rows"] = int(pd.notna(pd.Series(fill, dtype=object)).sum())
-    pred = load_pred("anchored").filter(pl.col("week").is_between(1, 7) & pl.col("player_id").is_not_null()).to_pandas()
+    pred = load_pred("anchored").filter(pl.col("week").is_between(*PROPS_WEEKS) & pl.col("player_id").is_not_null()).to_pandas()
     pred = pred.set_index(["game_id", "player_id", "stat"])
     act = actual_lines().to_pandas().set_index(["game_id", "player_id"])
     played = set(map(tuple, played_table().to_pandas()[["game_id", "player_id"]].to_numpy()))

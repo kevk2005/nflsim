@@ -340,6 +340,9 @@ def config_section(tuned: dict) -> dict:
 # with K pseudo-snaps. K and PRIOR are tuned on 2020-2024 (next-game league pace error).
 LP_GRID = {"K": [250, 500, 1000, 2000, 4000, 8000, 16000, 32000], "prior": [0.0, 0.5, 1.0]}
 LP_TUNE = (2020, 2024)
+from . import team_ratings as _TR
+if _TR.WF_SEASON:          # walk-forward split (see team_ratings.WF_SEASON)
+    LP_TUNE = (_TR.WF_SEASON - 3, _TR.WF_SEASON - 1)
 
 
 def _lp_parts(obs: pl.DataFrame):
