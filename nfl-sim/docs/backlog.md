@@ -186,3 +186,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   are every non-ACT status except INA (8 of 107 week-14 exclusions are DEV / CUT, all rank-9 fringe players); the user
   wants reserve lists only. 10 reserve-list players look set to return (R48 / practising) and would stay excluded
   until their new week's roster row appears.
+- **nfl.scoreizi.com freshness (user 2026-12-06, not now):** find out what the site currently shows (model version, data
+  date) and whether it is stale. Known so far: root Docker app from /root/nflsim/nfl-sim (main d65c6a1), mounts only
+  data/, reports/ and .env, root cron refresh 11:00 daily; it does not read the v2 / v2.1 forward outputs. Read-only
+  check as root.
