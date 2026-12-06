@@ -2,7 +2,7 @@
 docs/v23_catch_rate_plan.md. python -m nflsim.pbp_stage3.v23_sidecheck"""
 import numpy as np, contextlib, io
 from nflsim.pbp_stage3 import blind_eval as BE
-sets = {"v2.1": BE.BT["v2.1"], **BE.BT_V23}
+sets = {"v1": BE.BT_V1["v1"], "v2.1": BE.BT["v2.1"], **BE.BT_V23}
 for lab, lk in sets.items():
     BE.LOCK, BE.SUFFIX = lk, "_v2"
     with contextlib.redirect_stdout(io.StringIO()):

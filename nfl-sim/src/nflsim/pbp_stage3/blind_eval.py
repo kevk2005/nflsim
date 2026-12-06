@@ -714,6 +714,10 @@ BT = {"v2.1": D.ROOT / "diagnostics" / "stage3" / "backtest_v21" / "predictions"
       "v2.2 old fit": LOCK_V2}
 # v2.3 step 2 (docs/v23_catch_rate_plan.md): `blind_eval backtest --v23` compares v2.2 refit (+ V1: receptions and
 # yards bit-identical) with C1 / C2 on the weeks 1-7 props; report diagnostics/pbp_backtest_2026_v23_catch_rate.md
+# Reference run (user 2026-12-06): `blind_eval backtest --v1` puts the frozen v1 engine next to v2.1 and v2.2 refit;
+# report diagnostics/pbp_backtest_2026_v1_v21_v22refit.md
+BT_V1 = {"v1": D.ROOT / "diagnostics" / "stage3" / "backtest_v1" / "predictions",
+         "v2.1": BT["v2.1"], "v2.2 refit": BT["v2.2 refit"]}
 BT_V23 = {"v2.2 refit + V1": BT["v2.2 refit"],
           "C1": D.ROOT / "diagnostics" / "stage3" / "backtest_v22refit_c1" / "predictions",
           "C2": D.ROOT / "diagnostics" / "stage3" / "backtest_v22refit_c2" / "predictions"}
@@ -763,7 +767,7 @@ def backtest_report(bt=None) -> list[str]:
                     continue
                 m, y = np.mean([r[2] for r in z]), np.mean([r[3] for r in z])
                 cells.append(f"{m - y:+.2f}")
-                if lab == labs[0] or lab == "v2.2 refit":
+                if lab == "v2.2 refit" or (lab == labs[0] and "v2.2 refit" not in labs):
                     n0, y0 = len(z), y
             if n0:
                 md.append(f"| {st} | {sl} | {n0} | {y0:.2f} | " + " | ".join(cells) + " |")
@@ -843,6 +847,19 @@ def main(argv=None) -> int:
         md, out = recon(), OUT / "pbp_blind_2026_receiving_recon.md"
     elif cmd == "compare":
         md, out = compare(), OUT / "pbp_blind_2026_v1_vs_v2.md"
+    elif cmd == "backtest" and "--v1" in a:
+        md, out = backtest_report(BT_V1), OUT / "pbp_backtest_2026_v1_v21_v22refit.md"
+        md[0] = ("# 2026 BACKTEST, v1 vs v2.1 vs v2.2 refit (report only; run after the games, NOT a blind test; nothing "
+                 "tuned on 2026)")
+        md[2] = ("v1 = the frozen forward-v1 engine (pbp-forward-v1; Stage 2 engine, no Stage 3 usage / availability "
+                 "model; remeasure model v1 = usage None; engine code differs from the tag only by the off-by-default "
+                 "v2.3 target fix) on v2.1's game config config/holdout/pbp_engine_2026.toml (2023-25 fit, data before "
+                 "2026-09-01). v2.1 = plain_av_dir_pm_rs on the same config; v2.2 refit = pbp-v2.2-method on "
+                 "config/holdout/pbp_engine_2026_v22.toml. All three: team ratings / tendencies walk-forward per game, "
+                 "anchored to the schedule lines (weeks 1-13) and unanchored (weeks 7-11), 1000 sims per game, and the "
+                 "same corrected 2026 player-to-slot mapping (roster status != ACT or Out / Doubtful removed). Live v1 "
+                 "maps players from the raw depth chart (reserve-list 'ghosts' possible); here it gets the corrected "
+                 "mapping, so this compares the models on equal inputs, not v1 as it would have run live.")
     elif cmd == "backtest" and "--v23" in a:
         md, out = backtest_report(BT_V23), OUT / "pbp_backtest_2026_v23_catch_rate.md"
         md[0] = ("# 2026 BACKTEST, v2.3 step 2 catch-rate fix: v2.2 refit + V1 vs C1 / C2 (report only; run after the "

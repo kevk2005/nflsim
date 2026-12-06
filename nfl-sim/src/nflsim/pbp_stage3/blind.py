@@ -70,7 +70,7 @@ if FIX:
 # check) on its own game config (config/holdout/pbp_engine_2026.toml). Both with the corrected 2026 player set.
 BACKTEST = os.environ.get("NFLSIM_BACKTEST") or None
 if BACKTEST:
-    assert FIX and BACKTEST in ("v22refit", "v21", "v22refit_c1", "v22refit_c2"),         "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21 / v22refit_c1 / v22refit_c2"
+    assert FIX and BACKTEST in ("v22refit", "v21", "v22refit_c1", "v22refit_c2", "v1"),         "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21 / v22refit_c1 / v22refit_c2 / v1"
     if BACKTEST.startswith("v22refit"):
         B.CFG = S.HOLDOUT_CFG[2026] = ROOT / "config" / "holdout" / "pbp_engine_2026_v22.toml"
     if BACKTEST in ("v22refit_c1", "v22refit_c2"):
@@ -78,8 +78,13 @@ if BACKTEST:
         # values from config [catch_rate_v23].ho (fit on the 2025 holdout run; nothing from 2026)
         _tok = {"v22refit_c1": "_tf_cr4", "v22refit_c2": "_tf_ta_cr5"}[BACKTEST]
         VARIANT = {m: v.replace("_cu12_", "_cu12" + _tok + "_") for m, v in VARIANT.items()}
-    else:
+    elif BACKTEST == "v21":
         VARIANT = {"anchored": "plain_av_dir_pm_rs", "unanchored": "plain_av_dir_pm_rs"}
+    elif BACKTEST == "v1":
+        # reference run (user 2026-12-06): the frozen v1 engine (remeasure model v1 = usage None; pbp_engine code
+        # differs from pbp-forward-v1 only by the off-by-default target fix) on v2.1's game config, same walk-forward
+        # ratings, anchors and corrected 2026 player-to-slot mapping as the v2.1 / v2.2 backtests
+        VARIANT = {"anchored": "v1_rs", "unanchored": "v1_rs"}
     DIST_DIR = ROOT / "diagnostics" / "stage3" / f"backtest_{BACKTEST}"
     LOCK_DIR = DIST_DIR / "predictions"
 INPUT_AS_OF = dt.date(2026, 12, 8)          # data cutoff for the ratings tables (walk-forward per game anyway)
@@ -131,7 +136,7 @@ def _wd(items, sims, flag):
     for k, it in enumerate(items):
         sl = slice(k * sims, (k + 1) * sims)
         P_, T_ = r.player[sl], r.team[sl]
-        ex = usage["exit"][sl] if usage.get("exit") is not None else np.ones((sims, 2, len(SLOTS)))
+        ex = usage["exit"][sl] if usage is not None and usage.get("exit") is not None else np.ones((sims, 2, len(SLOTS)))
         players = {}
         for side in (0, 1):
             for s in range(len(SLOTS)):
@@ -199,6 +204,8 @@ def lock() -> None:
                       "v22refit": "BACKTEST (run after the games, not blind): pbp-v2.2-method on the 2023-25 refit with "
                                   "corrected 2025 availability (config/holdout/pbp_engine_2026_v22.toml)",
                       "v21": "BACKTEST (run after the games, not blind): v2.1 model (plain_av_dir_pm_rs) on its game config",
+                      "v1": "BACKTEST (report only): frozen v1 engine (usage None) on v2.1's game config, same "
+                            "walk-forward ratings, anchors and corrected player set as the v2.1 / v2.2 backtests",
                       "v22refit_c1": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C1 (catch-rate intercepts)",
                       "v22refit_c2": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C2 (throwaway shift + intercepts)"}[BACKTEST],
             "input_fix": ("v2: input-bug fix only (pregame availability join: weekly roster status != ACT and current "
