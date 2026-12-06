@@ -50,3 +50,55 @@ def test_run_adds_same_draw_to_both_offenses(monkeypatch):
     others = [c for c in range(len(S.RCOLS)) if c not in (io, ir)]
     assert np.allclose(seen["R"][:, :, others], 0.0)
     assert seen["u"]["cu"] == {"s_per": 20.0}
+
+
+# --------------------------------------------------------------------------- option B: reuse v2.1's refreshed data
+import datetime as dt  # noqa: E402
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+
+from nflsim.pbp_stage3 import forward_v22_job as J  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 12, 15, 30, tzinfo=dt.timezone.utc)
+STEPS = [{"step": "ingest 2026", "seconds": 4}, {"step": "features", "seconds": 28}, {"step": "players", "seconds": 25},
+         {"step": "features (injury usage)", "seconds": 26}]
+
+
+def _marker(tmp_path, monkeypatch, fin, steps=STEPS):
+    d = tmp_path / "v21data"
+    (d / "processed").mkdir(parents=True)
+    if fin is not False:
+        info = {"started_at": "2026-12-12T15:01:00+00:00", "steps": steps}
+        if fin:
+            info["finished_at"] = fin
+        (d / "processed" / "refresh_log.json").write_text(json.dumps(info))
+    monkeypatch.setenv("V21_DATA", str(d))
+    calls = []
+    monkeypatch.setattr(J.FW, "_run", lambda cmd, log, **k: calls.append(cmd) or "")
+    return calls
+
+
+def test_fresh_refresh_copies(tmp_path, monkeypatch):
+    calls = _marker(tmp_path, monkeypatch, "2026-12-12T15:02:10+00:00")
+    J.reuse_v21_data(lambda *a: None, now=NOW)
+    assert calls and calls[0][0] == "rsync" and "processed/stage3_roles_tuesday.parquet" in calls[0]
+
+
+@pytest.mark.parametrize("fin,steps", [("2026-12-11T15:02:10+00:00", STEPS),     # yesterday
+                                       ("2026-12-12T08:00:00+00:00", STEPS),     # today but over 6 h old
+                                       (None, STEPS),                            # started, never finished
+                                       (False, STEPS),                           # no marker at all
+                                       ("2026-12-12T15:02:10+00:00", STEPS[:3])])  # incomplete steps
+def test_stale_or_failed_refresh_stops(tmp_path, monkeypatch, fin, steps):
+    calls = _marker(tmp_path, monkeypatch, fin, steps)
+    with pytest.raises(RuntimeError):
+        J.reuse_v21_data(lambda *a: None, now=NOW)
+    assert not calls                                   # never copies stale data
+
+
+def test_no_v21_data_setting_stops(monkeypatch):
+    monkeypatch.delenv("V21_DATA", raising=False)
+    monkeypatch.setattr(J.FO, "_env", lambda name: None)
+    with pytest.raises(RuntimeError):
+        J.reuse_v21_data(lambda *a: None, now=NOW)

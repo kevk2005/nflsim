@@ -198,3 +198,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   players.py but not src/nflsim/live_avail.py, which the avail / avail2 jobs import; a change there would not be
   caught by frozen_ok() in pbp-v2(.1)-avail(2). Fixed in pbp-forward-v2.2 (its fingerprint adds it); the older tags
   stay as they are.
+- **One shared data refresh for all forward jobs (user 2026-12-06, not now):** v1, v2 and v2.1 each run
+  `nflsim.refresh` in their own checkout on Saturdays (peak about 3 GB each on the 4 GB VPS; free memory fell to
+  0.03 GB in the v2.2 dry run); v2.2.1 already reuses v2.1's refreshed data. Replace with one refresh into a shared data
+  folder that every job reads (with the same success-marker check as forward_v22_job.reuse_v21_data).

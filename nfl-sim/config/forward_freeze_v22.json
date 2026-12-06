@@ -1,5 +1,5 @@
 {
- "tag": "pbp-forward-v2.2",
+ "tag": "pbp-forward-v2.2.1",
  "frozen_at": "2026-12-06",
  "files": {
   "src/nflsim/pbp_engine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -39,7 +39,7 @@
   "src/nflsim/pbp_stage3/forward_v21.py": "6f418b54f751a79a735c40a6698a76c61028c01d4fa4e39a8c92899906d142bc",
   "src/nflsim/pbp_stage3/forward_v21_job.py": "427acd1aa91700a396c57965852a541d17121169d11a07e2f4e33fe34f357110",
   "src/nflsim/pbp_stage3/forward_v22.py": "e8bc5faef63dd059addec7e33637b088341d532a9c25f903d5659b5a3bb7f480",
-  "src/nflsim/pbp_stage3/forward_v22_job.py": "cefcd46011ec199ee2b3271453416940efc3b893ce72fbb93f6fb6f2747c443c",
+  "src/nflsim/pbp_stage3/forward_v22_job.py": "07b1a72b40433ae6cc9695f3b44a45a7f9685dce85a3538b912dd6af3071939b",
   "src/nflsim/pbp_stage3/forward_v2_grade.py": "39fafba3c74b2e7541f686024ea460d97c20e2acdb976db7cdee74aed24069b6",
   "src/nflsim/pbp_stage3/forward_v2_job.py": "26a1b98b4ea0ff3e462ec4f7f8c9c0317634084415fa7cc2e9d8b364f2acc0bc",
   "src/nflsim/pbp_stage3/fourth_audit.py": "c629f131434dcb6e3d7f0d129de41836159eeb8bcedd3f055cdd2e4549dbd19a",

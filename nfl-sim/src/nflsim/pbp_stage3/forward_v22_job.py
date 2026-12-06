@@ -5,7 +5,8 @@
     python -m nflsim.pbp_stage3.forward_v22_job --grade-only   # Wednesday retry
     python -m nflsim.pbp_stage3.forward_v22_job --dry-run
 
-Same steps as forward_v21_job (avail2: fresh rosters / injuries, reserve-only carry-forward, ghost check,
+Same steps as forward_v21_job except Saturday's data step (no refresh: v2.1's refreshed data, only if
+v2.1's refresh finished successfully today, else stop and alert; reuse_v21_data). Also (avail2: fresh rosters / injuries, reserve-only carry-forward, ghost check,
 information_as_of column, Tuesday may-return list), except: waits up to 45 min for v1's, v2's and v2.1's jobs (never
 runs beside them); outputs and grades go to <season>/v2.2/; health pings only to V22_HEALTHCHECK_URL; the results
 branch can be set with V22_RESULTS_BRANCH (dry runs push to a test branch, never forward-results).
@@ -46,6 +47,45 @@ def others_running() -> list[str]:
         if p.returncode == 0 and p.stdout.strip():
             out.append(pat)
     return out
+
+
+REFRESH_MAX_AGE_H = 6
+REFRESH_STEPS = ("ingest", "features", "players", "features (injury usage)")
+
+
+def reuse_v21_data(log, now=None) -> dict:
+    """Saturday (pbp-forward-v2.2.1, user 2026-12-06, option B): no refresh of its own (one 3 GB peak fewer); copy
+    v2.1's data after v2.1's Saturday refresh, only if that refresh finished successfully today. Success marker =
+    V21_DATA/processed/refresh_log.json: nflsim.refresh writes it only after all four steps, with finished_at.
+    Stale (not today UTC, or older than REFRESH_MAX_AGE_H), missing or incomplete -> RuntimeError: the job stops and
+    alerts; it never runs on stale data. v2.2's own Tuesday table (stage3_roles_tuesday.parquet) is kept."""
+    import datetime as dt
+    import json
+    from pathlib import Path
+    src = FO._env("V21_DATA")
+    if not src:
+        raise RuntimeError("V21_DATA not set (path of the v2.1 checkout's data/ folder)")
+    rl = Path(src) / "processed" / "refresh_log.json"
+    if not rl.exists():
+        raise RuntimeError(f"v2.1 refresh marker missing: {rl}")
+    info = json.loads(rl.read_text())
+    now = now or dt.datetime.now(dt.timezone.utc)
+    fin = info.get("finished_at")
+    if not fin:
+        raise RuntimeError(f"v2.1 refresh not finished (no finished_at in {rl})")
+    f = dt.datetime.fromisoformat(fin)
+    steps = [x["step"] for x in info.get("steps", [])]
+    if f.date() != now.date() or now - f > dt.timedelta(hours=REFRESH_MAX_AGE_H):
+        raise RuntimeError(f"v2.1 data is stale: its last refresh finished {fin} (need today UTC, within "
+                           f"{REFRESH_MAX_AGE_H} h); v2.2 Saturday not run")
+    if len(steps) != 4 or not steps[0].startswith(REFRESH_STEPS[0]) or tuple(steps[1:]) != REFRESH_STEPS[1:]:
+        raise RuntimeError(f"v2.1 refresh incomplete: steps {steps}")
+    log(f"v2.1 refresh OK: finished {fin}, steps {steps}; copying its data")
+    FW._run(["rsync", "-a", "--delete", "--exclude", "forward_odds/cron.log", "--exclude", "forward_odds/weekly.log",
+             "--exclude", "raw/rosters_weekly/",
+             "--exclude", "processed/stage3_roles_tuesday.parquet",
+             src.rstrip("/") + "/", str(ROOT / "data") + "/"], log)
+    return info
 
 
 def ping(ok: bool) -> None:
@@ -115,11 +155,11 @@ def main(argv=None) -> int:
                 log(f"waiting for v1 / v2 / v2.1 to finish: {run}")
             time.sleep(60)
             waited += 1
-        J2.check_memory(log, "start", FW.MIN_RAM_PLUS_SWAP_GB if a.saturday else J2.MIN_RAM_PLUS_SWAP_GB)
+        J2.check_memory(log, "start", J2.MIN_RAM_PLUS_SWAP_GB)        # no refresh in this job (option B)
         if a.saturday:
             if not a.dry_run:
-                FW._run([py, "-m", "nflsim.refresh"], log)
-                J2.check_memory(log, "after the refresh")
+                reuse_v21_data(log)          # option B: v2.1's refreshed data, or stop
+                J2.check_memory(log, "after the data copy")
         elif not a.dry_run:
             J2.sync_data(log)
         if not a.dry_run and not a.grade_only:
