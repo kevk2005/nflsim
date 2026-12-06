@@ -200,6 +200,9 @@ def actuals(game_ids: list[str], slots: pl.DataFrame | None = None) -> pl.DataFr
                   "target_share": r["targets"] / T["team_targets"] if T["team_targets"] else None,
                   "yds_per_target": r["receiving_yards"] / r["targets"] if r["targets"] else None}
         rows += [(r["game_id"], r["team"], f"{s}_{k}", v, bucket) for k, v in st.items()]
+    # CAVEAT (2026-12-06, docs/workflow.md "Evaluation data caveats"): 2026 has no participation / snap data, so every
+    # 2026 row has played == "none". A filter played != "none" silently drops all of 2026 (step 1's "holdout 2025-26"
+    # slot table was 2025 only); for 2026 use all slot rows and label it.
     return pl.DataFrame(rows, schema={"game_id": pl.String, "team": pl.String, "stat": pl.String, "actual": pl.Float64,
                                       "played": pl.String}, orient="row").with_columns(
         pl.col("actual").cast(pl.Float64))

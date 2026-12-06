@@ -28,3 +28,17 @@ Stage 2 team ratings (`src/nflsim/pbp_engine/team_ratings.py`):
     python -m pytest -q tests/test_pbp_team_ratings.py         # walk-forward tests
 
 The fitter also writes the tuned settings to `[team_ratings]` in `config/pbp_engine.toml` (tuned on 2019-2024 only).
+
+## Evaluation data caveats (read before writing any 2026 report)
+
+- **2026 has no participation / snap data (found 2026-12-06).** In the Stage 3 usage outputs (`usage_*.parquet`,
+  `props_check` actuals) every 2026 row has `played == "none"`, so "players who played" cannot be measured for 2026.
+  - A filter `played != "none"` silently drops all of 2026.
+  - For 2026, use all depth-chart slot rows that have an actual, and label the table that way. The corrected
+    availability already removes reserve and inactive players.
+  - Pooled ratios (catch rate) are robust to this. Per-slot biases include slots whose player did not play.
+  - The blind / backtest reports (`blind_eval`) are not affected: they define "played" from player_stats rows plus
+    snap_counts via pfr_id.
+- **Known mislabel:** in `diagnostics/pbp_v23_untargeted_eval.md` (v2.3 step 1), the slot-bias table headed
+  "holdout 2025-26" is 2025 only (n = 564). The team-passing and catch-rate tables there are correct.
+

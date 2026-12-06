@@ -130,3 +130,32 @@ The baseline runs exist (step 1). Code needed:
 
   - Model - market log loss: receiving yards +0.0291 / +0.0293 / +0.0288; receptions +0.0422 / +0.0434 / +0.0422.
   - The market stays better than every version; the variants are not distinguishable from the baseline.
+
+## Follow-up check: side-picking vs base rates (user 2026-12-06; report only, existing predictions, no new runs)
+
+Receiving props, weeks 1-7, closing lines, pushes excluded:
+- Overs hit 47.5% of receiving-yards markets (n = 1315; mean market P(over) 50.0%) and 47.4% of receptions markets
+  (n = 1308; market 48.9%).
+
+| version | market | over picks: n, won | under picks: n, won | all picks won | same mix of sides at random | market-implied for those picks |
+|---|---|---|---|---:|---:|---:|
+| v2.1 | receiving yards | 616, 47.2% | 699, 52.2% | 49.9% | 50.2% | 50.0% |
+| v2.1 | receptions | 576, 45.7% | 732, 51.2% | 48.8% | 50.3% | 49.8% |
+| v2.2 refit + V1 | receiving yards | 603, 45.9% | 712, 51.1% | 48.7% | 50.2% | 50.0% |
+| v2.2 refit + V1 | receptions | 591, 46.7% | 717, 52.0% | 49.6% | 50.3% | 49.6% |
+| C1 | receiving yards | 577, 46.1% | 738, 51.4% | 49.0% | 50.3% | 50.0% |
+| C1 | receptions | 557, 45.2% | 751, 51.0% | 48.5% | 50.4% | 49.7% |
+| C2 | receiving yards | 574, 45.8% | 741, 51.1% | 48.8% | 50.3% | 50.0% |
+| C2 | receptions | 572, 46.7% | 736, 52.0% | 49.7% | 50.3% | 49.7% |
+
+SE of "all picks won": about 1.4 points.
+
+**No side-picking skill beyond the base rate.** In every version and both markets:
+- the over side the model picks wins less often than overs hit overall (45-47% vs 47.4-47.5%);
+- the under side it picks wins less often than unders hit overall (51-52% vs 52.5-52.6%);
+- all picks together win 48.5-49.9%, which is 0.3-1.9 points below picking the same mix of sides at random (within
+  about 1.4 SE).
+
+The under-side "wins" of 51-52% come entirely from the base rate (unders hit 52.5%), not from the model.
+Results only, no recommendation.
+
