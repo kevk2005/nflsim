@@ -86,8 +86,61 @@ def audit(cells):
     return out
 
 
+CAP, PSEUDO = 1.5, 0.5
+
+
+def patch(cells, out):
+    """Shift table for the flagged cells: log-odds gap real - sim with PSEUDO added to each call's count (both sides),
+    shrunk toward neighbours like audit(), capped at +-CAP. Returns (go, fg) arrays (160) and per-cell notes."""
+    gap = {}
+    for key, (sv, rv) in cells.items():
+        ps, pr = (sv + PSEUDO) / (sv.sum() + 3 * PSEUDO), (rv + PSEUDO) / (rv.sum() + 3 * PSEUDO)
+        gap[key] = (lo(pr[0]) - lo(ps[0]), lo(pr[1]) - lo(ps[1]), rv.sum())
+    go, fg, notes = np.zeros(160), np.zeros(160), []
+    for idx, key in enumerate((z, t, b, ph) for z in Z for t in T for b in B for ph in P):
+        r = out.get(key)
+        if r is None or not (r["flag_go"] or r["flag_fg"]):
+            continue
+        z, t, b, ph = key
+        bi, pi = B.index(b), P.index(ph)
+        nb = [(z, t, B[bi + d], ph) for d in (-1, 1) if 0 <= bi + d < len(B)] + \
+             [(z, t, b, P[pi + d]) for d in (-1, 1) if 0 <= pi + d < len(P)]
+        w = gap[key][2] / (gap[key][2] + K)
+        sh = []
+        for j, (flag, arr) in enumerate(((r["flag_go"], go), (r["flag_fg"], fg))):
+            if not flag:
+                sh.append(None)
+                continue
+            g_ = [gap[n][j] for n in nb if n in gap and gap[n][2] >= MIN_N / 2]
+            v = w * gap[key][j] + (1 - w) * (float(np.mean(g_)) if g_ else 0.0)
+            arr[idx] = float(np.clip(v, -CAP, CAP))
+            sh.append((v, abs(v) > CAP))
+        notes.append((key, sh))
+    return go, fg, notes
+
+
+def write_patch(go, fg, var):
+    p = D.ROOT / "config" / "pbp_stage3.toml"
+    s = p.read_text()
+    if "[fourth_down_patch]" in s:
+        s = s[:s.index("[fourth_down_patch]")].rstrip() + "\n"
+    f = lambda a: "[" + ", ".join(f"{x:.3f}" for x in a) + "]"
+    s += ("\n[fourth_down_patch]\n"
+          "# v2.2 (user 2026-12-05): go / FG logit shifts by 4th-down cell, engine3 (usage['f4p'], read via remeasure.F4P).\n"
+          "# Cell index ((zone x 2 + to go) x 5 + score) x 4 + time: zone inside 20 / 21-40 / 41-60 / own half; to go <= 2 / 3+;\n"
+          "# score down 9+ / down 1-8 / tied / up 1-8 / up 9+; time H1 / Q3 / Q4 before 5:00 / last 5:00 and OT.\n"
+          f"# Fit 2026-12-05 on 2019-24 only (pbp_stage3/fourth_audit.py; sim {var} = shared factor + catch-up CU[12],\n"
+          f"# so these are residual shifts on top of [catch_up] go_t9): only cells with real n >= {MIN_N} and a gap > 2 SE;\n"
+          f"# log-odds gap with {PSEUDO} pseudo-counts per call, shrunk toward neighbouring cells (weight n / (n + {K:.0f})),\n"
+          f"# capped at +-{CAP}. Temporary: the 4th-down model needs a score x time x distance interaction (backlog).\n"
+          'fit_date = "2026-12-05"\n'
+          f"go = {f(go)}\nfg = {f(fg)}\n")
+    p.write_text(s)
+
+
 def main(argv=None) -> int:
-    var = (argv or sys.argv[1:] or [VAR])[0]
+    args = [a for a in (argv or sys.argv[1:]) if not a.startswith("--")]
+    var = (args or [VAR])[0]
     cells, S_, R_, ng = tables(var)
     out = audit(cells)
     tot = lambda D_, c: sum(v for k, v in D_.items() if k.startswith("f4:") and k.endswith("_" + c))
@@ -116,6 +169,17 @@ def main(argv=None) -> int:
         if r["nr"] >= MIN_N:
             md.append(f"| {' | '.join(LAB[x] for x in key)} | {r['nr']:.0f} | {r['go'][0]:.3f} | {r['go'][1]:.3f} | {r['go'][2]:+.1f} | "
                       f"{r['fg'][0]:.3f} | {r['fg'][1]:.3f} | {r['fg'][2]:+.1f} |")
+    if "--patch" in (argv or sys.argv[1:]):
+        go, fg, notes = patch(cells, out)
+        write_patch(go, fg, var)
+        ncap = sum(1 for _, sh in notes for x in sh if x is not None and x[1])
+        nsh = sum(1 for _, sh in notes for x in sh if x is not None)
+        md += ["", f"## Patch table written to config [fourth_down_patch]: {len(notes)} cells, {nsh} shifts "
+               f"({sum(1 for _, sh in notes if sh[0] is not None)} go, {sum(1 for _, sh in notes if sh[1] is not None)} FG), "
+               f"{ncap} at the +-{CAP} cap", "", "| zone | to go | score | time | go shift | FG shift |", "|---|---|---|---|---:|---:|"]
+        for key, sh in notes:
+            fmt = lambda x: "" if x is None else (f"{float(np.clip(x[0], -CAP, CAP)):+.2f}" + (" (cap)" if x[1] else ""))
+            md.append(f"| {' | '.join(LAB[x] for x in key)} | {fmt(sh[0])} | {fmt(sh[1])} |")
     MD.write_text("\n".join(md) + "\n")
     print("\n".join(md[:40]))
     return 0

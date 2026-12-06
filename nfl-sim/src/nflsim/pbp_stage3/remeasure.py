@@ -105,6 +105,8 @@ def _build_usage(items, sims):
             usage["lp"] = extra["lp"]
         if extra.get("cu"):
             usage["cu"] = extra["cu"]
+        if extra.get("f4p") is not None:
+            usage["f4p"] = extra["f4p"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -142,6 +144,13 @@ def _build_usage(items, sims):
 # anchor shift (pass and run, as backtest.apply_shift with W = 0.5), own random stream 17, fixed per game. gs on
 # the anchor-shift scale (about 75-90 points per unit for a team's own points).
 GS = {0: 0.0, 1: 0.025, 2: 0.04, 3: 0.055, 4: 0.047, 5: 0.053}      # 4 / 5: v2.2 backtest / live ([shared_game_factor])
+def F4P():
+    """v2.2 4th-down patch table (config [fourth_down_patch]): (go, fg) logit shifts, shape (2, 160), cell index
+    ((zone x 2 + to go) x 5 + score) x 4 + time, as remeasure.f4_cell / engine3.f4_index."""
+    c = __import__("tomllib").loads(U.S3_CFG.read_text()).get("fourth_down_patch")
+    return None if c is None else np.array([c["go"], c["fg"]], float)
+
+
 # v2.2 catch-up grid (engine3 Game3.kneel_check / _TT; user 2026-12-05): s_per = seconds the trailing team needs per
 # extra score (kneel when the clock after the kneels is under (scores needed - 1) x s_per; a 1-score lead reduces to
 # the v1 victory rule), lead_run = run-call logit shift for offenses up 9+ in the last 5:00 (the residual).
@@ -297,7 +306,7 @@ def f4_cell(yl, togo, qtr, clock, sd):
     z = "z20" if yl <= 20 else ("z40" if yl <= 40 else ("z60" if yl <= 60 else "zown"))
     t = "s" if togo <= 2 else "l"
     b = "t9" if sd <= -9 else ("t1" if sd < 0 else ("e" if sd == 0 else ("l1" if sd <= 8 else "l9")))
-    ph = "h1" if qtr <= 2 else ("q3" if qtr == 3 else ("q4a" if (qtr >= 4 and clock > 300) else "q4b"))
+    ph = "h1" if qtr <= 2 else ("q3" if qtr == 3 else ("q4a" if (qtr == 4 and clock > 300) else "q4b"))   # OT -> q4b
     return f"{z}_{t}_{b}_{ph}"
 
 
@@ -448,7 +457,8 @@ def _w(items, sims, flag):
         t_ = r.total[sl].astype(float)
         sides[0] = dict(sides[0])
         for nm, x_ in (("game_margin", m_), ("game_total", t_), ("game_blowout", (np.abs(m_) >= 21).astype(float)),
-                       ("game_onescore", (np.abs(m_) <= 8).astype(float)), ("game_ot", r.ot[sl].astype(float))):
+                       ("game_onescore", (np.abs(m_) <= 8).astype(float)), ("game_ot", r.ot[sl].astype(float)),
+                       *[(f"game_m{k_}", (np.abs(m_) == k_).astype(float)) for k_ in (3, 6, 7, 10)]):
             sides[0][nm] = _summ(x_, None)
         tm_ = r.team[sl]          # scoring composition per side (diagnosis 2026-12-05); actuals joined in the report
         for side in (0, 1):
@@ -488,7 +498,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally, cu_phase, cu_sd, cu_mb, f4_cell)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + str(CU) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + str(CU) + str(F4P().tolist() if F4P() is not None else None) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -511,6 +521,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
         gs = GS[int(gsn.split("_")[0])]
     mlp = re.search(r"_lp(\d+)", variant)
     lp = LP[int(mlp.group(1))] if mlp else None
+    f4p = F4P() if "_f4p" in variant else None
     mcu = re.search(r"_cu(\d+)", variant)
     cu = CU[int(mcu.group(1))] if mcu else None
     job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
@@ -562,6 +573,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["lp"] = lp
         if cu:
             extra["cu"] = cu
+        if f4p is not None:
+            extra["f4p"] = f4p
         if variant.endswith("_rz"):
             extra["rzlog"] = True
         if fixes:

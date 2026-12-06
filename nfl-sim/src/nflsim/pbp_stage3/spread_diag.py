@@ -66,6 +66,8 @@ def step_stats(d: pl.DataFrame, sch: pl.DataFrame, sc: pl.DataFrame) -> dict:
            "blowout": gm("game_blowout").mean(), "onescore": gm("game_onescore").mean(), "ot": gm("game_ot").mean()}
     # within-game covariance of the two teams' points: (var total - var margin) / 4, mean over games; real: from
     # the residuals against the closing lines (margin - spread_line, total - total_line)
+    for k in (3, 6, 7, 10):
+        out[f"m{k}"] = float(gm(f"game_m{k}").mean()) if f"mean_game_m{k}" in w.columns else np.nan
     out["cov_within"] = float((gv("game_total") - gv("game_margin")).mean() / 4)
     out["total_sd_within"] = float(np.sqrt(gv("game_total").mean()))
     pts = d.filter(pl.col("stat") == "team_points").unique(["game_id", "team"])
@@ -84,7 +86,8 @@ def step_stats(d: pl.DataFrame, sch: pl.DataFrame, sc: pl.DataFrame) -> dict:
                    "onescore": (np.abs(m) <= 8).mean(), "ot": r["overtime"].fill_null(0).to_numpy().mean(),
                    "points": float(np.concatenate([r["home_score"].to_numpy(), r["away_score"].to_numpy()]).mean()),
                    "tm_rush_td": float(s2["rush_td"].mean()), "tm_pass_td": float(s2["pass_td"].mean()),
-                   "tm_fg_made": float(s2["fg_made"].mean())}
+                   "tm_fg_made": float(s2["fg_made"].mean()),
+                   **{f"m{k}": float((np.abs(m) == k).mean()) for k in (3, 6, 7, 10)}}
     return out
 
 

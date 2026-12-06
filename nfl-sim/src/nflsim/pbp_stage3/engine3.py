@@ -141,6 +141,17 @@ class _TT:
             if m.any():
                 z = np.array(z, float, copy=True)
                 z[:, 0] += cu["tr_cmp"] * m
+        f4p = getattr(g, "f4p", None)
+        if f4p is not None and name == "fourth_down":
+            # v2.2 4th-down patch table (config [fourth_down_patch]): go / FG logit shifts by cell
+            i = getattr(g, "_f4_i", None)
+            if i is not None and len(i) == len(F):
+                c = f4_index(g.yl[i], g.togo[i], g.qtr[i], g.clock[i], g.sd(i))
+                z = np.array(z, float, copy=True)
+                z[:, 0] += f4p[0][c]
+                z[:, 2] += f4p[1][c]
+            else:
+                g.f4_miss = getattr(g, "f4_miss", 0) + 1
         if cu and name == "call_pass" and cu.get("lead_run") and g._cur_i is not None and len(g._cur_i) == len(F):
             # v2.2 catch-up residual: offenses up 9+ in the last 5:00 call fewer passes
             i = g._cur_i
@@ -182,6 +193,15 @@ class _TT:
 
     def __getattr__(self, k):
         return getattr(self.base, k)
+
+
+def f4_index(yl, togo, qtr, clock, sd):
+    """Cell index of remeasure.f4_cell, vectorised: ((zone x 2 + to go) x 5 + score) x 4 + time."""
+    z = np.where(yl <= 20, 0, np.where(yl <= 40, 1, np.where(yl <= 60, 2, 3)))
+    t = (togo > 2).astype(int)
+    b = np.where(sd <= -9, 0, np.where(sd < 0, 1, np.where(sd == 0, 2, np.where(sd <= 8, 3, 4))))
+    ph = np.where(qtr <= 2, 0, np.where(qtr == 3, 1, np.where((qtr == 4) & (clock > 300), 2, 3)))
+    return ((z * 2 + t) * 5 + b) * 4 + ph
 
 
 class _RecR(np.ndarray):
@@ -228,7 +248,8 @@ class Game3(E.Game):
                 self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
                 self.gl_car, self.gl_tgt = np.asarray(usage["gl_car"], float), np.asarray(usage["gl_tgt"], float)
             self.cu = usage.get("cu")          # v2.2 catch-up (dict: s_per, lead_run) or None
-            if self.cu and self.cu.get("go_t9") and self.R is not None:
+            self.f4p = usage.get("f4p")        # v2.2 4th-down patch (2, 160) or None
+            if ((self.cu and self.cu.get("go_t9")) or self.f4p is not None) and self.R is not None:
                 rr = np.asarray(self.R).view(_RecR)
                 rr._g = self
                 self.R = rr
@@ -246,7 +267,7 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
-            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu:
+            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu or usage.get("f4p") is not None:
                 if not isinstance(self.P.tt, _TT):
                     self.P = copy.copy(self.P)
                     self.P.tt = _TT(self.P.tt, self)

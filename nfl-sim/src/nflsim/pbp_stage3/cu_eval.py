@@ -22,13 +22,20 @@ MDQ = D.ROOT / "diagnostics" / "stage3" / "cu_grid"
 
 def main(argv=None) -> int:
     a = argv or sys.argv[1:] or ["8"]
-    k = int(a[0])
-    sfx = a[1] if len(a) > 1 else ""                  # e.g. "_rz" for the logged 50-sim runs
-    V0, V1 = f"plain_av_dir_pm_gs4{sfx}", f"plain_av_dir_pm_gs4_cu{k}{sfx}"
+    if a[0].startswith("plain"):                      # explicit: before after out-name [title]
+        V0, V1, sfx, k = a[0], a[1], "", None
+        out_md = D.ROOT / "diagnostics" / f"pbp_stage3_{a[2]}.md"
+        title = a[3] if len(a) > 3 else f"{V1} vs {V0}"
+    else:
+        k = int(a[0])
+        sfx = a[1] if len(a) > 1 else ""              # e.g. "_rz" for the logged 50-sim runs
+        V0, V1 = f"plain_av_dir_pm_gs4{sfx}", f"plain_av_dir_pm_gs4_cu{k}{sfx}"
+        out_md = MD if not sfx else MDQ / f"cu{k}{sfx}.md"
+        title = "v2.2 catch-up fix"
     rng = np.random.default_rng(11)
     sch, sc = SD.real()
-    md = [f"# v2.2 catch-up fix: before / after (2026-12-05)", "",
-          f"before = {V0} (v2.1 + shared factor 0.047), after = {V1}, settings {RM.CU[k]}; Part C screen anchors, 200 sims.", "",
+    md = [f"# {title}: before / after (2026-12-05)", "",
+          f"before = {V0}, after = {V1}" + (f", settings {RM.CU[k]}" if k is not None else "") + "; Part C screen anchors.", "",
           "## Team scoring and margins", "",
           "| era | variant | points / team | rushing TDs | passing TDs | FG made | margin SD | margin noise | total noise | cov | blowout | one-score | OT |",
           "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -45,6 +52,12 @@ def main(argv=None) -> int:
                       f"{s['margin_sd']:.2f} ({(s['margin_sd'] / R['margin_sd'] - 1):+.1%}) | {s['margin_sd_within']:.2f} | "
                       f"{s['total_sd_within']:.2f} | {s['cov_within']:+.1f} | {s['blowout']:.1%} ({s['blowout'] / R['blowout'] - 1:+.0%}) | "
                       f"{s['onescore']:.1%} ({s['onescore'] / R['onescore'] - 1:+.0%}) | {s.get('ot', float('nan')):.1%} |")
+    md += ["", "## Margin key numbers (share of games with |final margin| = k)", "",
+           "| era | k | real | before | after |", "|---|---:|---:|---:|---:|"]
+    P0, P1 = SD.by_period(d0, sch, sc), SD.by_period(d1, sch, sc)
+    for era in VE.ERAS:
+        for kk in (3, 6, 7, 10):
+            md.append(f"| {era} | {kk} | {P0[era]['real'][f'm{kk}']:.3f} | {P0[era][f'm{kk}']:.3f} | {P1[era][f'm{kk}']:.3f} |")
     md += ["", "## Yardage props: bias / spread ratio / calibration slope", "",
            "Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0.01), or slope further from 1 "
            "by more than 0.03 and more than 1 bootstrap SE (user rule 2026-12-05, amended).", ""]
@@ -71,9 +84,8 @@ def main(argv=None) -> int:
     for era in VE.ERAS:
         b0, b1, dd, se, pm, om = VE.rb2_layer(d1, era)
         md.append(f"| {era} | {b0:.4f} | {b1:.4f} | {dd:+.4f} | {se:.4f} |")
-    out = MD if not sfx else MDQ / f"cu{k}{sfx}.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(md) + "\n")
+    out_md.parent.mkdir(parents=True, exist_ok=True)
+    out_md.write_text("\n".join(md) + "\n")
     print("\n".join(md))
     return 0
 
