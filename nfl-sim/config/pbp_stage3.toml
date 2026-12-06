@@ -313,3 +313,19 @@ sd_backtest = 0.047
 fit_seasons_backtest = [2019, 2020, 2021, 2022]
 sd_live = 0.053
 fit_seasons_live = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+
+[catch_up]
+# v2.2 (adopted by the user 2026-12-05; not in any frozen tag): score-state catch-up, engine3 (usage["cu"]).
+# s_per: leader kneels when the time left after the kneels (given defense timeouts) is at most (scores needed - 1) x
+#   s_per seconds, leads of 9+ in Q4 (a one-score lead is v1's victory rule).
+# lead_run: run-call logit shift for offenses up 9+ in the last 5:00 (sets their pass share; 0.18 without, real 0.11-0.14).
+# go_t9: 4th-down go logit for offenses down 9-16 in Q4 before 5:00 (go rate 0.35 -> 0.44, real 0.44-0.47).
+# tr_cmp: completion logit for offenses down 9+ in Q4 (soft coverage).
+# Fit on pooled 2019-24 with 2023-24 weighted up (user rule): logged grid on 989 games with the shared factor
+# (diagnostics/stage3/cu_grid/), 200-sim check diagnostics/pbp_stage3_cu_eval.md. 2023-24 is inside the fit, so it is
+# not an out-of-sample check for these four values. Same values for backtest and live.
+fit_date = "2026-12-05"
+s_per = 20.0
+lead_run = 0.5
+go_t9 = 0.7
+tr_cmp = 0.10

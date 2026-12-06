@@ -164,6 +164,8 @@ CU = {0: None, 1: {"s_per": 60.0, "lead_run": 0.5}, 2: {"s_per": 120.0, "lead_ru
       10: {"s_per": 35.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.10},
       11: {"s_per": 20.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.25},
       12: {"s_per": 20.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.10}}
+# adopted v2.2 setting (user 2026-12-05): config [catch_up]; CU[12] is the grid point it came from
+CU[12] = {k: float(v) for k, v in __import__("tomllib").loads(U.S3_CFG.read_text())["catch_up"].items() if k != "fit_date"}
 # v2.2 long-play fit grid (engine3 _LongQ; user 2026-12-05): air-yards stretch 21-40 / 41-60 yards out, run-yards
 # compression above run_t yards for runs 21-40 yards out. Variant suffix _lp<k>.
 LP = {0: None, 1: {"air20": 3.0, "air40": 2.0, "air60": 1.0, "run_t": 10.0, "run_c": 0.85},

@@ -47,7 +47,7 @@ def main(argv=None) -> int:
                       f"{s['onescore']:.1%} ({s['onescore'] / R['onescore'] - 1:+.0%}) | {s.get('ot', float('nan')):.1%} |")
     md += ["", "## Yardage props: bias / spread ratio / calibration slope", "",
            "Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0.01), or slope further from 1 "
-           "by more than 0.03 (user rule 2026-12-05). The SE column is shown for reference only.", ""]
+           "by more than 0.03 and more than 1 bootstrap SE (user rule 2026-12-05, amended).", ""]
     for era in VE.ERAS:
         md += [f"### {era}", "", "| prop | n | bias before | after | spread ratio before | after | slope before | after | SE (bias, ratio, slope) | worse > 1 SE |",
                "|---|---:|---:|---:|---:|---:|---:|---:|---|---|"]

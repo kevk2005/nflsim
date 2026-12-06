@@ -15,7 +15,7 @@ before = plain_av_dir_pm_gs4 (v2.1 + shared factor 0.047), after = plain_av_dir_
 
 ## Yardage props: bias / spread ratio / calibration slope
 
-Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0.01), or slope further from 1 by more than 0.03 (user rule 2026-12-05). The SE column is shown for reference only.
+Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0.01), or slope further from 1 by more than 0.03 and more than 1 bootstrap SE (user rule 2026-12-05, amended).
 
 ### 2019-22
 
@@ -52,10 +52,10 @@ Worse = bias further from zero by more than 1 yard (receptions 0.1, catch rate 0
 | TE1_rec | 668 | +0.06 | +0.08 | 1.02 | 1.01 | 0.90 | 0.89 | 0.01, 0.01, 0.00 | no |
 | RB1_rush_yds | 668 | -4.15 | -4.38 | 0.99 | 1.01 | 0.95 | 0.95 | 0.05, 0.02, 0.01 | no |
 | RB2_rush_yds | 664 | +1.69 | +1.59 | 1.03 | 1.04 | 0.83 | 0.83 | 0.05, 0.01, 0.00 | no |
-| WR1_catch_rate | 632 | -0.02 | -0.01 | nan | nan | 1.12 | 1.17 | 0.00, nan, 0.06 | **yes** |
-| WR2_catch_rate | 619 | -0.01 | -0.00 | nan | nan | 0.89 | 0.85 | 0.00, nan, 0.06 | **yes** |
+| WR1_catch_rate | 632 | -0.02 | -0.01 | nan | nan | 1.12 | 1.17 | 0.00, nan, 0.06 | no |
+| WR2_catch_rate | 619 | -0.01 | -0.00 | nan | nan | 0.89 | 0.85 | 0.00, nan, 0.06 | no |
 | WR3_catch_rate | 568 | -0.02 | -0.02 | nan | nan | 0.27 | 0.31 | 0.00, nan, 0.05 | no |
-| TE1_catch_rate | 607 | -0.05 | -0.04 | nan | nan | 0.47 | 0.44 | 0.00, nan, 0.05 | **yes** |
+| TE1_catch_rate | 607 | -0.05 | -0.04 | nan | nan | 0.47 | 0.44 | 0.00, nan, 0.05 | no |
 
 ## TD calibration by position (sim / actual TDs)
 

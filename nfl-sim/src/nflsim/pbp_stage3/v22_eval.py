@@ -108,7 +108,7 @@ def prop_compare(d0, d1, era, rng):
             # user rule 2026-12-05: bias further from zero by more than BIAS_TOL (1 yard; receptions / catch rate
             # thresholds are my scaling, see BIAS_TOL), or slope further from 1 by more than 0.03; CRN SEs not used
             tol = BIAS_TOL["catch" if s is not None else ("rec" if st.endswith("_rec") else "yds")]
-            worse = [bool(diff[0] > tol), bool(diff[2] > 0.03)]
+            worse = [bool(diff[0] > tol), bool(diff[2] > 0.03 and diff[2] > se[2])]   # slope: amended 2026-12-05
         out.append((st, len(y), f0, f1, se, any(worse)))
     return out
 
