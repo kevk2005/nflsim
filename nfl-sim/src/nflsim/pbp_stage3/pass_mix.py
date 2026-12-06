@@ -42,10 +42,13 @@ def calls() -> dict:
     plays only), plus quarter and score difference for the neutral filter."""
     from nflsim.pbp_engine import team_fit as TF
     from nflsim.pbp_engine.fit import CONFIG, _np, prepare_season
-    cfg = tomllib.load(open(CONFIG, "rb"))
+    from . import walkforward as _W
+    from .backtest import CFG as _SPLIT_CFG
+    # split: the split's engine config and F only. Default unchanged (live engine config, 2019-24: see backlog)
+    cfg = tomllib.load(open(_SPLIT_CFG if _W.SEASON else CONFIG, "rb"))
     rtab, ttab = TF.tables(cfg)
     parts = []
-    for s_ in range(2019, 2025):
+    for s_ in (_W.prior(_W.SEASON) if _W.SEASON else range(2019, 2025)):
         d = prepare_season(s_, TF.DATA_BEFORE)
         a = TF.extract(d, cfg, rtab, ttab)["call_pass"]
         cl = d.filter(pl.col("kind").is_in(["pass", "run", "np_pass", "np_run"]) & pl.col("down").is_not_null()

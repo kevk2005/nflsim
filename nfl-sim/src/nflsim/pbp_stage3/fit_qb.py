@@ -24,7 +24,12 @@ from nflsim.pbp_engine.tomlw import dumps
 from . import qb_ratings as Q
 
 HOLDOUT_CFG = ROOT / "config" / "holdout" / "pbp_engine_2025.toml"   # Stage 2 settings for dev checks
+from . import walkforward as _WF
+if _WF.SEASON:          # walk-forward split: the split's engine config (Stage 2 tuned on F)
+    HOLDOUT_CFG = _WF.engine_cfg()
 OUT_CFG = ROOT / "config" / "pbp_stage3.toml"
+if _WF.SEASON:
+    OUT_CFG = _WF.stage3_cfg()
 OUT_MD = ROOT / "diagnostics" / "pbp_stage3_qb_fit.md"
 
 # candidates, simplest first (complexity = number of fitted settings); the first within 1 SE of the best wins

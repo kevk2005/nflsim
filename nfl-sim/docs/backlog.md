@@ -199,3 +199,6 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   ordinal rank after a non-stable sort, so tied ranks (26 team-game groups in 2023, 46 in 2024) take the file's row
   order; reordering the roles file moved 69 targets / 14 rushes in 2023-24 (WR4 <-> WR5, RB2 <-> RB3). Fix later with a
   stable tie-break (player_id); changes fitted values slightly, so only in a new fit.
+- (2026-12-06, found building Phase A) `pass_mix.calls()` builds the backtest `[pass_mix]` fit from the LIVE engine
+  config (fit 2023-25) and 2019-24 plays, so that backtest section is not clean of 2023-25. Minor (one sigma); the
+  walk-forward splits use their own engine config and F only. Default path left unchanged.
