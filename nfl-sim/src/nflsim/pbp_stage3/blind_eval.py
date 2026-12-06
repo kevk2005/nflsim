@@ -712,25 +712,31 @@ def props_full() -> list[str]:
 BT = {"v2.1": D.ROOT / "diagnostics" / "stage3" / "backtest_v21" / "predictions",
       "v2.2 refit": D.ROOT / "diagnostics" / "stage3" / "backtest_v22refit" / "predictions",
       "v2.2 old fit": LOCK_V2}
+# v2.3 step 2 (docs/v23_catch_rate_plan.md): `blind_eval backtest --v23` compares v2.2 refit (+ V1: receptions and
+# yards bit-identical) with C1 / C2 on the weeks 1-7 props; report diagnostics/pbp_backtest_2026_v23_catch_rate.md
+BT_V23 = {"v2.2 refit + V1": BT["v2.2 refit"],
+          "C1": D.ROOT / "diagnostics" / "stage3" / "backtest_v22refit_c1" / "predictions",
+          "C2": D.ROOT / "diagnostics" / "stage3" / "backtest_v22refit_c2" / "predictions"}
 
 
-def backtest_report() -> list[str]:
+def backtest_report(bt=None) -> list[str]:
     """2026 BACKTEST (user 2026-12-06; run after the games, not blind; report only): v2.1 vs v2.2 refit (2023-25 fit
     with corrected 2025 availability), both on the corrected 2026 player set; v2.2 old fit = the blind v2 lock, for
     reference. Weeks 7-11 game report and weeks 1-7 props, side by side."""
     global LOCK, SUFFIX
     res = {}
-    for lab, lk in BT.items():
+    bt = bt or BT
+    for lab, lk in bt.items():
         LOCK, SUFFIX = lk, "_v2"
         gm = games_report()
-        if lab != "v2.2 old fit":
+        if bt is BT and lab != "v2.2 old fit":
             (OUT / f"pbp_backtest_2026_games_w07-11_{lab.replace(' ', '_').replace('.', '')}.md").write_text(
                 "\n".join(["**BACKTEST (run after the games, not blind): " + lab + "**", ""] + gm) + "\n", encoding="utf-8")
         summ, win = LAST["games"]
         props_report()
         res[lab] = {"summ": summ, "win": np.array(win), "R": LAST["R"].copy()}
     LOCK, SUFFIX = LOCK_V1, ""
-    labs = list(BT)
+    labs = list(bt)
     eps = 1e-4
 
     def ll(p, y):
@@ -757,7 +763,7 @@ def backtest_report() -> list[str]:
                     continue
                 m, y = np.mean([r[2] for r in z]), np.mean([r[3] for r in z])
                 cells.append(f"{m - y:+.2f}")
-                if lab == "v2.2 refit":
+                if lab == labs[0] or lab == "v2.2 refit":
                     n0, y0 = len(z), y
             if n0:
                 md.append(f"| {st} | {sl} | {n0} | {y0:.2f} | " + " | ".join(cells) + " |")
@@ -837,6 +843,15 @@ def main(argv=None) -> int:
         md, out = recon(), OUT / "pbp_blind_2026_receiving_recon.md"
     elif cmd == "compare":
         md, out = compare(), OUT / "pbp_blind_2026_v1_vs_v2.md"
+    elif cmd == "backtest" and "--v23" in a:
+        md, out = backtest_report(BT_V23), OUT / "pbp_backtest_2026_v23_catch_rate.md"
+        md[0] = ("# 2026 BACKTEST, v2.3 step 2 catch-rate fix: v2.2 refit + V1 vs C1 / C2 (report only; run after the "
+                 "games, NOT a blind test; nothing tuned on 2026)")
+        md[2] = ("All three on config/holdout/pbp_engine_2026_v22.toml (2023-25 refit) and the corrected 2026 player set, "
+                 "1000 sims per game, anchored weeks 1-13 / unanchored weeks 7-11. v2.2 refit + V1 = the existing v2.2 "
+                 "refit backtest (V1 leaves every stat but targets bit-identical; targets columns here are v2.2's). C1 / C2 "
+                 "= v2.2 refit + V1 + the catch-rate variants of docs/v23_catch_rate_plan.md with the holdout-split values "
+                 "(config [catch_rate_v23].ho, fit on the 2025 holdout run; nothing from 2026).")
     elif cmd == "backtest":
         md, out = backtest_report(), OUT / "pbp_backtest_2026_v21_vs_v22refit.md"
     elif cmd == "props_full":

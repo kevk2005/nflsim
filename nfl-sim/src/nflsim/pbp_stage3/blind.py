@@ -70,9 +70,14 @@ if FIX:
 # check) on its own game config (config/holdout/pbp_engine_2026.toml). Both with the corrected 2026 player set.
 BACKTEST = os.environ.get("NFLSIM_BACKTEST") or None
 if BACKTEST:
-    assert FIX and BACKTEST in ("v22refit", "v21"), "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21"
-    if BACKTEST == "v22refit":
+    assert FIX and BACKTEST in ("v22refit", "v21", "v22refit_c1", "v22refit_c2"),         "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21 / v22refit_c1 / v22refit_c2"
+    if BACKTEST.startswith("v22refit"):
         B.CFG = S.HOLDOUT_CFG[2026] = ROOT / "config" / "holdout" / "pbp_engine_2026_v22.toml"
+    if BACKTEST in ("v22refit_c1", "v22refit_c2"):
+        # v2.3 step 2 (docs/v23_catch_rate_plan.md): v2.2 refit + V1 target counting fix + C1 / C2, holdout split
+        # values from config [catch_rate_v23].ho (fit on the 2025 holdout run; nothing from 2026)
+        _tok = {"v22refit_c1": "_tf_cr4", "v22refit_c2": "_tf_ta_cr5"}[BACKTEST]
+        VARIANT = {m: v.replace("_cu12_", "_cu12" + _tok + "_") for m, v in VARIANT.items()}
     else:
         VARIANT = {"anchored": "plain_av_dir_pm_rs", "unanchored": "plain_av_dir_pm_rs"}
     DIST_DIR = ROOT / "diagnostics" / "stage3" / f"backtest_{BACKTEST}"
@@ -193,7 +198,9 @@ def lock() -> None:
             "model": {None: "pbp-v2.2-method (ed101b8): Stage 3 v2.1 model + shared game factor 0.047 + catch-up CU[12]",
                       "v22refit": "BACKTEST (run after the games, not blind): pbp-v2.2-method on the 2023-25 refit with "
                                   "corrected 2025 availability (config/holdout/pbp_engine_2026_v22.toml)",
-                      "v21": "BACKTEST (run after the games, not blind): v2.1 model (plain_av_dir_pm_rs) on its game config"}[BACKTEST],
+                      "v21": "BACKTEST (run after the games, not blind): v2.1 model (plain_av_dir_pm_rs) on its game config",
+                      "v22refit_c1": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C1 (catch-rate intercepts)",
+                      "v22refit_c2": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C2 (throwaway shift + intercepts)"}[BACKTEST],
             "input_fix": ("v2: input-bug fix only (pregame availability join: weekly roster status != ACT and current "
                           "Out / Doubtful removed from the 2026 player set; stage3/roster_status.py); no model change. "
                           "Supersedes pbp-blind-2026-w01-13 for evaluation; that tag is kept unchanged.") if FIX else None,

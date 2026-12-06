@@ -376,6 +376,10 @@ ta = -0.3822          # untargeted sim 1.937 vs real 1.369
 c1_b_wr = -0.0888     # catch rate sim 0.6548 vs real 0.6344
 c1_b_te = -0.1155     # sim 0.7225 vs real 0.6988
 c1_b_rb = 0.0419      # sim 0.7662 vs real 0.7736
+# C2 intercepts: fit on the shift-only run plain_av_dir_pm_gs4_cu12_tf_ta (untargeted after the shift 1.454 vs 1.369)
+c2_b_wr = -0.0866     # catch rate sim 0.6543 vs real 0.6344
+c2_b_te = -0.1096     # sim 0.7213 vs real 0.6988
+c2_b_rb = 0.0460      # sim 0.7655 vs real 0.7736
 
 [catch_rate_v23.ho]
 fit_date = "2026-12-06"
@@ -384,3 +388,7 @@ ta = -0.2307          # untargeted sim 1.903 vs real 1.542
 c1_b_wr = -0.1614     # catch rate sim 0.6575 vs real 0.6203
 c1_b_te = -0.0244     # sim 0.7218 vs real 0.7169
 c1_b_rb = 0.0918      # sim 0.7678 vs real 0.7837
+# C2 intercepts: fit on the 2025 shift-only run ..._tf_ta_rs (untargeted after the shift 1.598 vs 1.542)
+c2_b_wr = -0.1566     # catch rate sim 0.6565 vs real 0.6203
+c2_b_te = -0.0192     # sim 0.7208 vs real 0.7169
+c2_b_rb = 0.0954      # sim 0.7671 vs real 0.7837
