@@ -159,3 +159,13 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   report uses rush attempts (scrambles and kneels included) instead. Fix in blind.py before any later blind run.
 - Props report: 1,218 closing player-markets had no locked prediction (player in a shared overflow slot or not in
   the depth chart) and 553 had no player id match; these are excluded, not priced.
+- **Availability input bug (fixed for the blind v2 lock, 2026-12-06):** 2025+ roles come from depth-chart snapshots
+  that keep reserve-list (IR / PUP / suspended) players; the injury report never lists them, so only Out / Doubtful
+  was filtered. 2026 weeks 1-13: 395 projected player-games should have been ruled out (241 IR, 86 game-day inactive,
+  20 PUP, 15 Out / Doubtful in week 13 because roles.parquet predates the week-13 final reports). Fix:
+  stage3/roster_status.py (2026 only, data join only). **Still affected:** the 2025-26 holdout check (2025 has no
+  weekly roster file on disk), and any live forward run that reads processed/roles.parquet for 2025+ games (forward
+  v2 / v2.1 on the server; not inspected). Game-day inactives were never used in 2019-24 either (absorbed by the
+  fitted surprise-inactive rate), so using them in 2026 is slightly more information than the backtests had.
+- Run/pass mix, weeks 7-11: like-for-like pass rate (dropbacks / (dropbacks + designed runs)) sim 0.614 vs real 0.593;
+  2026 weeks 1-13 0.613 vs 0.599; 2026 season v2.1 +0.012, 2025 +0.008 (the earlier "within 0.01" rounded 2026 down).

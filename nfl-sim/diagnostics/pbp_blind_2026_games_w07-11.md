@@ -69,7 +69,7 @@
 | team stat | n | model mean | real mean | bias |
 |---|---:|---:|---:|---:|
 | dropbacks | 140 | 37.4 | 36.1 | +1.2 |
-| rush_att | 140 | 25.2 | 27.2 | -2.1 |
+| rush_att | 140 | 25.2 | 26.5 | -1.3 |
 | total_yds | 140 | 339.3 | 333.1 | +6.2 |
 | sacks | 140 | 2.6 | 2.5 | +0.0 |
 | turnovers | 140 | 1.2 | 1.2 | -0.0 |
@@ -92,7 +92,7 @@ Should be about 50% for 25-75 and 80% for 10-90. Players: mid-PIT (discrete stat
 | rec_yds (RB1/RB2/WR1/WR2/WR3/TE1) | 762 | 50% | 81% |
 | td (main slots) | 902 | 76% | 91% |
 | team dropbacks | 140 | 55% | 80% |
-| team rush_att | 140 | 51% | 81% |
+| team rush_att | 140 | 54% | 84% |
 | team total_yds | 140 | 52% | 77% |
 | team sacks | 140 | 68% | 89% |
 | team turnovers | 140 | 90% | 96% |
@@ -125,9 +125,9 @@ Both teams of every game (each game counted twice, once per side). Ties count as
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| CHI | 39 [33-44] / **39** | 26 [21-31] / **30** | 357 [304-411] / **406.0** | 2.5 [1-3] / **3.0** | 1.2 [0-2] / **0.0** |
+| CHI | 39 [33-44] / **39** | 26 [21-31] / **29** | 357 [304-411] / **406.0** | 2.5 [1-3] / **3.0** | 1.2 [0-2] / **0.0** |
 | NE | 39 [34-44] / **35** | 25 [20-29] / **17** | 340 [287-389] / **380.0** | 2.5 [1-4] / **2.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -169,10 +169,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Corey Ki
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | NO | 38 [32-43] / **41** | 25 [20-30] / **17** | 327 [276-379] / **281.0** | 2.8 [1-4] / **2.0** | 1.2 [0-2] / **1.0** |
-| PIT | 38 [33-42] / **34** | 24 [19-28] / **30** | 330 [272-383] / **345.0** | 2.8 [1-4] / **3.0** | 1.3 [0-2] / **0.0** |
+| PIT | 38 [33-42] / **34** | 24 [19-28] / **28** | 330 [272-383] / **345.0** | 2.8 [1-4] / **3.0** | 1.3 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -210,7 +210,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Alvin Ka
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | BAL | 36 [31-40] / **40** | 28 [23-33] / **27** | 349 [302-399] / **359.0** | 2.2 [1-3] / **4.0** | 1.1 [0-2] / **1.0** |
 | CIN | 39 [33-43] / **32** | 21 [17-25] / **20** | 337 [287-385] / **357.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **0.0** |
@@ -250,7 +250,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Rasheen 
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | TEN | 35 [30-40] / **33** | 27 [22-31] / **30** | 304 [255-351] / **322.0** | 3.0 [2-4] / **1.0** | 1.3 [0-2] / **2.0** |
 | CLE | 38 [33-43] / **38** | 25 [21-30] / **29** | 312 [261-364] / **491.0** | 2.8 [2-4] / **1.0** | 1.2 [0-2] / **2.0** |
@@ -291,9 +291,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Michael 
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| MIN | 36 [31-41] / **29** | 26 [21-31] / **29** | 324 [272-374] / **277.0** | 2.5 [1-3] / **3.0** | 1.1 [0-2] / **0.0** |
+| MIN | 36 [31-41] / **29** | 26 [21-31] / **27** | 324 [272-374] / **277.0** | 2.5 [1-3] / **3.0** | 1.1 [0-2] / **0.0** |
 | IND | 35 [30-39] / **27** | 26 [21-30] / **33** | 291 [241-338] / **218.0** | 2.8 [2-4] / **4.0** | 1.3 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -330,10 +330,10 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| NYJ | 35 [29-40] / **33** | 25 [20-30] / **21** | 326 [275-372] / **378.0** | 2.5 [1-4] / **2.0** | 1.1 [0-2] / **1.0** |
-| MIA | 33 [27-37] / **28** | 30 [24-35] / **41** | 315 [266-364] / **362.0** | 2.3 [1-3] / **2.0** | 1.1 [0-2] / **0.0** |
+| NYJ | 35 [29-40] / **33** | 25 [20-30] / **20** | 326 [275-372] / **378.0** | 2.5 [1-4] / **2.0** | 1.1 [0-2] / **1.0** |
+| MIA | 33 [27-37] / **28** | 30 [24-35] / **39** | 315 [266-364] / **362.0** | 2.3 [1-3] / **2.0** | 1.1 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -370,7 +370,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Isaiah D
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | HOU | 37 [32-41] / **30** | 24 [20-28] / **25** | 347 [295-398] / **237.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
 | NYG | 37 [32-42] / **30** | 25 [20-29] / **34** | 299 [245-347] / **420.0** | 3.1 [2-4] / **3.0** | 1.3 [0-2] / **0.0** |
@@ -411,9 +411,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Jameis W
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| ATL | 36 [31-41] / **34** | 27 [22-31] / **29** | 341 [291-393] / **298.0** | 2.6 [1-4] / **0.0** | 1.2 [0-2] / **0.0** |
+| ATL | 36 [31-41] / **34** | 27 [22-31] / **26** | 341 [291-393] / **298.0** | 2.6 [1-4] / **0.0** | 1.2 [0-2] / **0.0** |
 | SF | 38 [33-43] / **41** | 24 [19-28] / **23** | 359 [302-415] / **400.0** | 2.1 [1-3] / **2.0** | 1.1 [0-2] / **4.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -452,10 +452,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Khalil H
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | CAR | 40 [35-44] / **38** | 23 [18-28] / **18** | 357 [308-406] / **266.0** | 2.6 [1-4] / **5.0** | 1.2 [0-2] / **3.0** |
-| TB | 38 [32-42] / **11** | 27 [21-31] / **49** | 334 [282-384] / **325.0** | 2.6 [1-4] / **0.0** | 1.2 [0-2] / **0.0** |
+| TB | 38 [32-42] / **11** | 27 [21-31] / **47** | 334 [282-384] / **325.0** | 2.6 [1-4] / **0.0** | 1.2 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -492,10 +492,10 @@ Played but not expected by the model (3+ attempts / carries / targets): John Met
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | ARI | 37 [32-42] / **53** | 26 [21-31] / **24** | 330 [278-380] / **353.0** | 2.8 [1-4] / **3.0** | 1.1 [0-2] / **0.0** |
-| DEN | 36 [31-41] / **32** | 25 [20-30] / **26** | 329 [277-374] / **379.0** | 2.5 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
+| DEN | 36 [31-41] / **32** | 25 [20-30] / **24** | 329 [277-374] / **379.0** | 2.5 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -533,9 +533,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Bam Knig
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DET | 40 [34-45] / **33** | 24 [20-29] / **33** | 397 [344-448] / **416.0** | 2.3 [1-3] / **1.0** | 1.2 [0-2] / **2.0** |
+| DET | 40 [34-45] / **33** | 24 [20-29] / **32** | 397 [344-448] / **416.0** | 2.3 [1-3] / **1.0** | 1.2 [0-2] / **2.0** |
 | GB | 42 [37-47] / **46** | 21 [17-25] / **19** | 372 [317-426] / **324.0** | 2.7 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -572,10 +572,10 @@ Played but not expected by the model (3+ attempts / carries / targets): MarShawn
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | LV | 41 [35-46] / **49** | 23 [18-27] / **17** | 336 [284-387] / **350.0** | 3.1 [2-4] / **2.0** | 1.2 [0-2] / **0.0** |
-| LA | 39 [34-44] / **30** | 23 [18-27] / **38** | 368 [314-421] / **389.0** | 2.3 [1-3] / **1.0** | 1.2 [0-2] / **2.0** |
+| LA | 39 [34-44] / **30** | 23 [18-27] / **35** | 368 [314-421] / **389.0** | 2.3 [1-3] / **1.0** | 1.2 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -613,7 +613,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Davis Al
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | SEA | 38 [33-42] / **30** | 24 [19-28] / **41** | 330 [283-376] / **410.0** | 2.7 [1-4] / **0.0** | 1.2 [0-2] / **1.0** |
 | KC | 38 [33-43] / **36** | 25 [21-29] / **16** | 340 [289-391] / **213.0** | 2.4 [1-3] / **1.0** | 1.2 [0-2] / **1.0** |
@@ -653,7 +653,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Velus Jo
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | PHI | 40 [35-45] / **38** | 25 [20-30] / **25** | 348 [293-401] / **321.0** | 2.9 [2-4] / **2.0** | 1.3 [0-2] / **1.0** |
 | DAL | 40 [35-45] / **28** | 23 [19-27] / **38** | 350 [296-402] / **416.0** | 2.7 [1-4] / **0.0** | 1.3 [0-2] / **0.0** |
@@ -694,7 +694,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Elijah M
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | GB | 41 [35-46] / **41** | 23 [18-27] / **26** | 373 [321-430] / **354.0** | 2.4 [1-3] / **0.0** | 1.2 [0-2] / **2.0** |
 | CAR | 41 [35-46] / **46** | 24 [19-28] / **23** | 343 [289-396] / **258.0** | 2.9 [2-4] / **6.0** | 1.3 [0-2] / **2.0** |
@@ -733,9 +733,9 @@ Played but not expected by the model (3+ attempts / carries / targets): John Met
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DAL | 39 [34-43] / **37** | 25 [20-29] / **39** | 395 [345-449] / **262.0** | 2.1 [1-3] / **4.0** | 1.1 [0-2] / **0.0** |
+| DAL | 39 [34-43] / **37** | 25 [20-29] / **38** | 395 [345-449] / **262.0** | 2.1 [1-3] / **4.0** | 1.1 [0-2] / **0.0** |
 | ARI | 39 [34-44] / **50** | 24 [19-29] / **27** | 350 [298-406] / **467.0** | 2.7 [1-4] / **5.0** | 1.2 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -775,9 +775,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Gardner 
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| TB | 34 [29-38] / **5** | 28 [23-33] / **56** | 330 [282-379] / **323.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
+| TB | 34 [29-38] / **5** | 28 [23-33] / **55** | 330 [282-379] / **323.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
 | ATL | 35 [30-39] / **25** | 25 [20-29] / **28** | 311 [260-358] / **224.0** | 2.5 [1-3] / **0.0** | 1.3 [0-2] / **4.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -814,10 +814,10 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| BUF | 38 [32-42] / **37** | 26 [21-30] / **41** | 400 [342-456] / **428.0** | 1.8 [1-3] / **1.0** | 1.1 [0-2] / **2.0** |
-| BAL | 38 [33-43] / **31** | 25 [20-29] / **19** | 369 [316-423] / **145.0** | 2.2 [1-3] / **4.0** | 1.2 [0-2] / **3.0** |
+| BUF | 38 [32-42] / **37** | 26 [21-30] / **39** | 400 [342-456] / **428.0** | 1.8 [1-3] / **1.0** | 1.1 [0-2] / **2.0** |
+| BAL | 38 [33-43] / **31** | 25 [20-29] / **18** | 369 [316-423] / **145.0** | 2.2 [1-3] / **4.0** | 1.2 [0-2] / **3.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -854,10 +854,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Joe Fagn
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | PIT | 37 [31-41] / **25** | 25 [20-29] / **33** | 324 [274-371] / **361.0** | 2.7 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
-| CLE | 37 [32-42] / **50** | 25 [20-30] / **15** | 302 [253-347] / **320.0** | 2.9 [2-4] / **8.0** | 1.2 [0-2] / **2.0** |
+| CLE | 37 [32-42] / **50** | 25 [20-30] / **14** | 302 [253-347] / **320.0** | 2.9 [2-4] / **8.0** | 1.2 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -895,10 +895,10 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | JAX | 35 [30-40] / **22** | 25 [21-29] / **33** | 360 [308-408] / **366.0** | 1.9 [1-3] / **3.0** | 1.0 [0-1] / **1.0** |
-| IND | 35 [30-39] / **37** | 27 [22-31] / **26** | 307 [257-360] / **245.0** | 2.7 [1-4] / **4.0** | 1.3 [0-2] / **3.0** |
+| IND | 35 [30-39] / **37** | 27 [22-31] / **24** | 307 [257-360] / **245.0** | 2.7 [1-4] / **4.0** | 1.3 [0-2] / **3.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -935,10 +935,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Ameer Ab
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | NYJ | 37 [32-42] / **35** | 26 [21-31] / **27** | 334 [283-384] / **439.0** | 2.7 [1-4] / **2.0** | 1.1 [0-2] / **1.0** |
-| LV | 39 [34-44] / **27** | 22 [17-26] / **33** | 329 [272-387] / **335.0** | 2.8 [1-4] / **1.0** | 1.2 [0-2] / **0.0** |
+| LV | 39 [34-44] / **27** | 22 [17-26] / **31** | 329 [272-387] / **335.0** | 2.8 [1-4] / **1.0** | 1.2 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -976,10 +976,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Isaiah D
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DET | 38 [33-42] / **29** | 24 [20-29] / **39** | 363 [315-415] / **386.0** | 2.4 [1-3] / **4.0** | 1.1 [0-2] / **1.0** |
-| MIN | 39 [34-44] / **33** | 25 [20-29] / **18** | 327 [271-381] / **267.0** | 2.8 [2-4] / **3.0** | 1.3 [0-2] / **1.0** |
+| DET | 38 [33-42] / **29** | 24 [20-29] / **37** | 363 [315-415] / **386.0** | 2.4 [1-3] / **4.0** | 1.1 [0-2] / **1.0** |
+| MIN | 39 [34-44] / **33** | 25 [20-29] / **17** | 327 [271-381] / **267.0** | 2.8 [2-4] / **3.0** | 1.3 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1017,7 +1017,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Sione Va
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | CIN | 38 [33-43] / **53** | 23 [18-27] / **19** | 381 [328-433] / **510.0** | 2.1 [1-3] / **3.0** | 1.0 [0-2] / **4.0** |
 | TEN | 37 [32-42] / **46** | 26 [21-30] / **28** | 306 [252-356] / **440.0** | 3.2 [2-4] / **2.0** | 1.4 [1-2] / **2.0** |
@@ -1055,7 +1055,7 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | LA | 37 [32-42] / **26** | 24 [19-29] / **27** | 361 [308-413] / **281.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
 | LAC | 36 [31-40] / **36** | 28 [23-32] / **25** | 299 [250-346] / **295.0** | 3.0 [2-4] / **2.0** | 1.2 [0-2] / **2.0** |
@@ -1095,9 +1095,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Ladd McC
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DEN | 37 [32-42] / **34** | 25 [20-29] / **23** | 335 [285-387] / **295.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **0.0** |
+| DEN | 37 [32-42] / **34** | 25 [20-29] / **22** | 335 [285-387] / **295.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **0.0** |
 | KC | 38 [33-43] / **44** | 26 [21-30] / **24** | 340 [290-390] / **399.0** | 2.4 [1-3] / **2.0** | 1.3 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -1137,10 +1137,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Marvin M
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | MIA | 34 [29-39] / **37** | 30 [25-35] / **23** | 334 [284-384] / **269.0** | 2.3 [1-3] / **5.0** | 1.1 [0-2] / **1.0** |
-| NE | 38 [32-43] / **26** | 23 [18-27] / **36** | 356 [305-405] / **316.0** | 2.1 [1-3] / **3.0** | 1.1 [0-2] / **1.0** |
+| NE | 38 [32-43] / **26** | 23 [18-27] / **33** | 356 [305-405] / **316.0** | 2.1 [1-3] / **3.0** | 1.1 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1178,7 +1178,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Jaylen W
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | WAS | 36 [31-40] / **33** | 28 [23-33] / **26** | 348 [298-400] / **339.0** | 2.1 [1-3] / **2.0** | 1.1 [0-2] / **1.0** |
 | PHI | 38 [32-43] / **43** | 24 [20-29] / **29** | 309 [257-361] / **268.0** | 3.0 [2-4] / **5.0** | 1.3 [0-2] / **2.0** |
@@ -1218,10 +1218,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Austin E
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | SEA | 36 [31-41] / **39** | 25 [20-30] / **19** | 337 [286-389] / **252.0** | 2.5 [1-3] / **3.0** | 1.2 [0-2] / **1.0** |
-| CHI | 39 [33-44] / **36** | 24 [20-29] / **35** | 334 [280-386] / **364.0** | 2.7 [1-4] / **1.0** | 1.3 [0-2] / **1.0** |
+| CHI | 39 [33-44] / **36** | 24 [20-29] / **34** | 334 [280-386] / **364.0** | 2.7 [1-4] / **1.0** | 1.3 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1259,10 +1259,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Jadarian
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | BAL | 37 [32-42] / **21** | 25 [19-29] / **34** | 328 [279-377] / **227.0** | 2.7 [1-4] / **1.0** | 1.2 [0-2] / **2.0** |
-| JAX | 35 [29-39] / **26** | 26 [21-30] / **30** | 355 [303-405] / **320.0** | 1.9 [1-3] / **0.0** | 1.1 [0-2] / **1.0** |
+| JAX | 35 [29-39] / **26** | 26 [21-30] / **29** | 355 [303-405] / **320.0** | 1.9 [1-3] / **0.0** | 1.1 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1298,10 +1298,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Ameer Ab
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | ATL | 36 [31-40] / **34** | 27 [22-32] / **24** | 334 [281-387] / **319.0** | 2.6 [1-4] / **0.0** | 1.2 [0-2] / **1.0** |
-| CIN | 40 [34-44] / **32** | 20 [16-25] / **24** | 354 [303-404] / **389.0** | 2.5 [1-3] / **2.0** | 1.2 [0-2] / **0.0** |
+| CIN | 40 [34-44] / **32** | 20 [16-25] / **23** | 354 [303-404] / **389.0** | 2.5 [1-3] / **2.0** | 1.2 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1338,10 +1338,10 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| NO | 38 [33-42] / **45** | 25 [21-30] / **32** | 334 [286-385] / **397.0** | 2.7 [2-4] / **5.0** | 1.1 [0-2] / **1.0** |
-| CLE | 38 [33-43] / **42** | 26 [21-31] / **34** | 295 [245-345] / **356.0** | 3.4 [2-5] / **5.0** | 1.4 [0-2] / **0.0** |
+| NO | 38 [33-42] / **45** | 25 [21-30] / **31** | 334 [286-385] / **397.0** | 2.7 [2-4] / **5.0** | 1.1 [0-2] / **1.0** |
+| CLE | 38 [33-43] / **42** | 26 [21-31] / **33** | 295 [245-345] / **356.0** | 3.4 [2-5] / **5.0** | 1.4 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1379,10 +1379,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Audric E
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | IND | 35 [30-40] / **38** | 28 [23-33] / **23** | 346 [290-397] / **271.0** | 2.4 [1-3] / **2.0** | 1.2 [0-2] / **2.0** |
-| DAL | 37 [32-42] / **38** | 25 [20-29] / **34** | 355 [304-406] / **509.0** | 2.3 [1-3] / **3.0** | 1.2 [0-2] / **2.0** |
+| DAL | 37 [32-42] / **38** | 25 [20-29] / **33** | 355 [304-406] / **509.0** | 2.3 [1-3] / **3.0** | 1.2 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1422,10 +1422,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Ashton D
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | CAR | 39 [33-43] / **43** | 25 [20-29] / **20** | 331 [284-378] / **353.0** | 2.9 [1-4] / **3.0** | 1.3 [0-2] / **2.0** |
-| DEN | 37 [32-42] / **38** | 26 [21-30] / **27** | 333 [284-385] / **313.0** | 2.4 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
+| DEN | 37 [32-42] / **38** | 26 [21-30] / **26** | 333 [284-385] / **313.0** | 2.4 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1462,10 +1462,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Marvin M
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | MIA | 36 [30-41] / **30** | 29 [24-34] / **21** | 348 [297-398] / **228.0** | 2.2 [1-3] / **3.0** | 1.0 [0-2] / **1.0** |
-| DET | 37 [31-41] / **30** | 23 [19-28] / **28** | 372 [319-424] / **272.0** | 2.0 [1-3] / **3.0** | 1.2 [0-2] / **1.0** |
+| DET | 37 [31-41] / **30** | 23 [19-28] / **26** | 372 [319-424] / **272.0** | 2.0 [1-3] / **3.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1502,7 +1502,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Sione Va
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | WAS | 40 [34-45] / **41** | 26 [21-30] / **19** | 346 [292-402] / **313.0** | 2.6 [1-4] / **4.0** | 1.2 [0-2] / **2.0** |
 | LA | 37 [32-42] / **44** | 24 [19-28] / **29** | 367 [316-421] / **343.0** | 2.3 [1-3] / **1.0** | 1.2 [0-2] / **2.0** |
@@ -1541,10 +1541,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Austin E
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | PHI | 37 [31-42] / **46** | 26 [21-31] / **25** | 326 [276-375] / **220.0** | 2.6 [1-4] / **7.0** | 1.2 [0-2] / **1.0** |
-| NYG | 34 [29-39] / **36** | 27 [22-31] / **31** | 312 [262-363] / **244.0** | 2.5 [1-4] / **6.0** | 1.3 [0-2] / **0.0** |
+| NYG | 34 [29-39] / **36** | 27 [22-31] / **30** | 312 [262-363] / **244.0** | 2.5 [1-4] / **6.0** | 1.3 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1582,9 +1582,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Jameis W
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| KC | 38 [33-42] / **35** | 25 [20-30] / **32** | 381 [327-431] / **392.0** | 1.9 [1-3] / **2.0** | 1.0 [0-2] / **2.0** |
+| KC | 38 [33-42] / **35** | 25 [20-30] / **31** | 381 [327-431] / **392.0** | 1.9 [1-3] / **2.0** | 1.0 [0-2] / **2.0** |
 | NYJ | 38 [33-43] / **38** | 24 [20-28] / **25** | 317 [264-369] / **229.0** | 3.1 [2-4] / **5.0** | 1.3 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -1622,10 +1622,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Jaydn Ot
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | LAC | 35 [30-41] / **39** | 28 [23-33] / **30** | 303 [254-351] / **315.0** | 2.9 [2-4] / **8.0** | 1.2 [0-2] / **2.0** |
-| HOU | 36 [31-41] / **40** | 24 [19-29] / **28** | 318 [264-370] / **487.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
+| HOU | 36 [31-41] / **40** | 24 [19-29] / **26** | 318 [264-370] / **487.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1663,9 +1663,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Davis Mi
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| SEA | 36 [31-41] / **29** | 25 [21-30] / **33** | 336 [280-387] / **297.0** | 2.5 [1-4] / **0.0** | 1.1 [0-2] / **0.0** |
+| SEA | 36 [31-41] / **29** | 25 [21-30] / **30** | 336 [280-387] / **297.0** | 2.5 [1-4] / **0.0** | 1.1 [0-2] / **0.0** |
 | ARI | 37 [32-42] / **33** | 26 [20-30] / **18** | 306 [255-355] / **198.0** | 3.1 [2-4] / **3.0** | 1.3 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -1701,7 +1701,7 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | NE | 39 [34-44] / **46** | 26 [21-30] / **16** | 364 [314-410] / **387.0** | 2.4 [1-3] / **4.0** | 1.1 [0-2] / **4.0** |
 | GB | 42 [36-47] / **33** | 20 [16-25] / **32** | 343 [291-397] / **478.0** | 3.0 [2-4] / **3.0** | 1.3 [0-2] / **0.0** |
@@ -1741,9 +1741,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Pierre S
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| SF | 38 [33-42] / **30** | 26 [22-30] / **43** | 388 [336-438] / **417.0** | 1.9 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
+| SF | 38 [33-42] / **30** | 26 [22-30] / **40** | 388 [336-438] / **417.0** | 1.9 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
 | LV | 42 [36-47] / **32** | 21 [16-25] / **15** | 324 [270-374] / **240.0** | 3.2 [2-4] / **0.0** | 1.3 [0-2] / **5.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -1783,9 +1783,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Mac Jone
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| CHI | 36 [31-41] / **41** | 25 [21-29] / **22** | 345 [297-394] / **353.0** | 2.1 [1-3] / **1.0** | 1.0 [0-2] / **5.0** |
+| CHI | 36 [31-41] / **41** | 25 [21-29] / **20** | 345 [297-394] / **353.0** | 2.1 [1-3] / **1.0** | 1.0 [0-2] / **5.0** |
 | TB | 32 [27-36] / **36** | 30 [25-34] / **28** | 309 [261-360] / **352.0** | 2.4 [1-3] / **4.0** | 1.1 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -1824,10 +1824,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Salvon A
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | MIN | 38 [33-43] / **33** | 24 [19-28] / **12** | 320 [268-368] / **178.0** | 3.1 [2-4] / **2.0** | 1.3 [0-2] / **3.0** |
-| BUF | 36 [31-41] / **36** | 28 [23-33] / **44** | 355 [303-404] / **342.0** | 2.0 [1-3] / **4.0** | 1.1 [0-2] / **1.0** |
+| BUF | 36 [31-41] / **36** | 28 [23-33] / **40** | 355 [303-404] / **342.0** | 2.0 [1-3] / **4.0** | 1.1 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1866,10 +1866,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Kyle All
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| NYG | 36 [31-41] / **40** | 26 [21-31] / **27** | 326 [272-375] / **400.0** | 2.6 [1-4] / **1.0** | 1.1 [0-2] / **2.0** |
-| WAS | 37 [32-42] / **39** | 26 [21-31] / **33** | 334 [280-384] / **342.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **2.0** |
+| NYG | 36 [31-41] / **40** | 26 [21-31] / **26** | 326 [272-375] / **400.0** | 2.6 [1-4] / **1.0** | 1.1 [0-2] / **2.0** |
+| WAS | 37 [32-42] / **39** | 26 [21-31] / **30** | 334 [280-384] / **342.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1907,10 +1907,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Austin E
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DET | 39 [33-44] / **34** | 25 [20-29] / **34** | 374 [322-428] / **496.0** | 2.4 [1-3] / **2.0** | 1.2 [0-2] / **2.0** |
-| NE | 40 [35-45] / **36** | 24 [19-29] / **22** | 367 [314-420] / **152.0** | 2.4 [1-3] / **5.0** | 1.2 [0-2] / **1.0** |
+| DET | 39 [33-44] / **34** | 25 [20-29] / **31** | 374 [322-428] / **496.0** | 2.4 [1-3] / **2.0** | 1.2 [0-2] / **2.0** |
+| NE | 40 [35-45] / **36** | 24 [19-29] / **21** | 367 [314-420] / **152.0** | 2.4 [1-3] / **5.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1948,10 +1948,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Joshua D
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | NYJ | 38 [32-43] / **48** | 25 [20-29] / **23** | 326 [277-378] / **376.0** | 3.0 [2-4] / **4.0** | 1.3 [0-2] / **3.0** |
-| BUF | 35 [30-40] / **22** | 27 [23-32] / **32** | 386 [334-443] / **392.0** | 1.8 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
+| BUF | 35 [30-40] / **22** | 27 [23-32] / **29** | 386 [334-443] / **392.0** | 1.8 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -1988,7 +1988,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Cade Klu
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | NO | 39 [34-43] / **43** | 25 [20-30] / **23** | 351 [300-402] / **222.0** | 2.6 [1-4] / **3.0** | 1.2 [0-2] / **2.0** |
 | CAR | 40 [34-45] / **34** | 25 [20-29] / **32** | 351 [298-402] / **283.0** | 2.7 [1-4] / **3.0** | 1.3 [0-2] / **0.0** |
@@ -2027,9 +2027,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Travis E
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| CLE | 39 [34-44] / **46** | 25 [20-29] / **23** | 312 [262-363] / **380.0** | 3.2 [2-4] / **4.0** | 1.2 [0-2] / **1.0** |
+| CLE | 39 [34-44] / **46** | 25 [20-29] / **22** | 312 [262-363] / **380.0** | 3.2 [2-4] / **4.0** | 1.2 [0-2] / **1.0** |
 | HOU | 38 [33-43] / **42** | 23 [19-28] / **24** | 333 [279-389] / **290.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2067,7 +2067,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Emari De
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | TEN | 39 [33-44] / **43** | 25 [20-29] / **17** | 308 [255-359] / **327.0** | 3.3 [2-5] / **1.0** | 1.4 [0-2] / **1.0** |
 | JAX | 35 [30-39] / **37** | 27 [22-31] / **36** | 376 [326-427] / **459.0** | 1.9 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
@@ -2106,7 +2106,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Xavier R
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | ATL | 37 [32-42] / **48** | 26 [21-30] / **20** | 325 [275-379] / **370.0** | 2.9 [2-4] / **3.0** | 1.2 [0-2] / **2.0** |
 | KC | 38 [33-42] / **38** | 25 [20-30] / **27** | 367 [313-417] / **461.0** | 2.2 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
@@ -2147,9 +2147,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Cyrus Al
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| IND | 34 [29-39] / **25** | 27 [22-31] / **34** | 323 [274-372] / **279.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **2.0** |
+| IND | 34 [29-39] / **25** | 27 [22-31] / **32** | 323 [274-372] / **279.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **2.0** |
 | MIA | 32 [27-37] / **37** | 28 [23-33] / **26** | 299 [247-350] / **293.0** | 2.5 [1-4] / **3.0** | 1.1 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2188,10 +2188,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Anthony 
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | GB | 40 [35-45] / **37** | 23 [18-27] / **17** | 350 [296-400] / **220.0** | 2.8 [1-4] / **8.0** | 1.3 [0-2] / **3.0** |
-| MIN | 39 [34-43] / **36** | 23 [18-27] / **31** | 299 [245-351] / **313.0** | 3.4 [2-5] / **3.0** | 1.4 [0-2] / **1.0** |
+| MIN | 39 [34-43] / **36** | 23 [18-27] / **30** | 299 [245-351] / **313.0** | 3.4 [2-5] / **3.0** | 1.4 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -2230,10 +2230,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Chris Br
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | ARI | 40 [35-45] / **24** | 25 [20-29] / **11** | 317 [266-368] / **123.0** | 3.4 [2-5] / **5.0** | 1.3 [1-2] / **2.0** |
-| LA | 38 [32-42] / **28** | 24 [19-28] / **46** | 372 [317-425] / **438.0** | 2.2 [1-3] / **2.0** | 1.2 [0-2] / **1.0** |
+| LA | 38 [32-42] / **28** | 24 [19-28] / **44** | 372 [317-425] / **438.0** | 2.2 [1-3] / **2.0** | 1.2 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -2269,10 +2269,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Devin Du
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | LV | 39 [34-44] / **39** | 24 [19-28] / **24** | 300 [251-349] / **163.0** | 3.4 [2-5] / **6.0** | 1.3 [0-2] / **0.0** |
-| SEA | 35 [29-40] / **22** | 26 [21-31] / **35** | 330 [274-383] / **385.0** | 2.3 [1-3] / **3.0** | 1.0 [0-2] / **2.0** |
+| SEA | 35 [29-40] / **22** | 26 [21-31] / **32** | 330 [274-383] / **385.0** | 2.3 [1-3] / **3.0** | 1.0 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -2309,9 +2309,9 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DAL | 40 [35-45] / **54** | 25 [20-30] / **24** | 385 [329-440] / **440.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **2.0** |
+| DAL | 40 [35-45] / **54** | 25 [20-30] / **23** | 385 [329-440] / **440.0** | 2.6 [1-4] / **1.0** | 1.2 [0-2] / **2.0** |
 | SF | 38 [33-43] / **35** | 26 [21-30] / **29** | 399 [346-453] / **584.0** | 1.9 [1-3] / **5.0** | 1.1 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2350,10 +2350,10 @@ Played but not expected by the model (3+ attempts / carries / targets): KaVontae
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | CIN | 40 [35-45] / **44** | 20 [15-24] / **20** | 372 [320-426] / **484.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
-| PIT | 37 [32-42] / **36** | 25 [20-29] / **23** | 334 [280-389] / **223.0** | 2.7 [1-4] / **3.0** | 1.2 [0-2] / **0.0** |
+| PIT | 37 [32-42] / **36** | 25 [20-29] / **22** | 334 [280-389] / **223.0** | 2.7 [1-4] / **3.0** | 1.2 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -2393,7 +2393,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Mason Ru
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | BAL | 32 [27-37] / **50** | 28 [23-33] / **15** | 332 [280-386] / **347.0** | 2.2 [1-3] / **2.0** | 1.0 [0-2] / **2.0** |
 | LAC | 34 [29-39] / **27** | 27 [21-32] / **34** | 285 [232-335] / **287.0** | 2.8 [1-4] / **2.0** | 1.2 [0-2] / **0.0** |
@@ -2433,9 +2433,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Josh Cue
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| HOU | 37 [32-41] / **31** | 23 [19-28] / **37** | 356 [302-407] / **355.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
+| HOU | 37 [32-41] / **31** | 23 [19-28] / **36** | 356 [302-407] / **355.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **1.0** |
 | IND | 36 [31-41] / **32** | 27 [22-32] / **17** | 302 [250-355] / **167.0** | 2.9 [2-4] / **2.0** | 1.3 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2473,9 +2473,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Ashton D
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| KC | 39 [34-43] / **40** | 25 [21-29] / **31** | 398 [345-450] / **437.0** | 1.9 [1-3] / **1.0** | 1.0 [0-2] / **0.0** |
+| KC | 39 [34-43] / **40** | 25 [21-29] / **29** | 398 [345-450] / **437.0** | 1.9 [1-3] / **1.0** | 1.0 [0-2] / **0.0** |
 | ARI | 41 [35-46] / **36** | 26 [21-30] / **21** | 312 [261-360] / **205.0** | 3.3 [2-4] / **3.0** | 1.3 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2513,9 +2513,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Zay Jone
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| CAR | 38 [32-42] / **33** | 25 [20-30] / **35** | 343 [292-391] / **380.0** | 2.6 [1-4] / **3.0** | 1.2 [0-2] / **1.0** |
+| CAR | 38 [32-42] / **33** | 25 [20-30] / **33** | 343 [292-391] / **380.0** | 2.6 [1-4] / **3.0** | 1.2 [0-2] / **1.0** |
 | BAL | 36 [31-40] / **39** | 26 [21-31] / **22** | 333 [280-383] / **421.0** | 2.4 [1-3] / **2.0** | 1.2 [0-2] / **3.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2552,9 +2552,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Mitchell
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| BUF | 33 [28-37] / **49** | 29 [25-34] / **27** | 392 [342-438] / **406.0** | 1.4 [0-2] / **3.0** | 0.9 [0-1] / **2.0** |
+| BUF | 33 [28-37] / **49** | 29 [25-34] / **26** | 392 [342-438] / **406.0** | 1.4 [0-2] / **3.0** | 0.9 [0-1] / **2.0** |
 | MIA | 35 [30-40] / **37** | 26 [21-30] / **20** | 289 [234-341] / **185.0** | 3.2 [2-4] / **2.0** | 1.3 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2594,9 +2594,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Jaylen W
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| CHI | 39 [34-44] / **27** | 26 [22-31] / **33** | 369 [317-419] / **313.0** | 2.3 [1-3] / **2.0** | 1.1 [0-2] / **2.0** |
+| CHI | 39 [34-44] / **27** | 26 [22-31] / **31** | 369 [317-419] / **313.0** | 2.3 [1-3] / **2.0** | 1.1 [0-2] / **2.0** |
 | NO | 40 [35-45] / **51** | 22 [17-26] / **22** | 320 [267-371] / **307.0** | 3.1 [2-4] / **6.0** | 1.3 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2634,9 +2634,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Alvin Ka
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| PHI | 38 [33-43] / **24** | 27 [22-31] / **26** | 314 [265-361] / **217.0** | 2.9 [2-4] / **3.0** | 1.3 [0-2] / **0.0** |
+| PHI | 38 [33-43] / **24** | 27 [22-31] / **24** | 314 [265-361] / **217.0** | 2.9 [2-4] / **3.0** | 1.3 [0-2] / **0.0** |
 | PIT | 35 [29-39] / **52** | 26 [21-31] / **20** | 319 [269-366] / **255.0** | 2.5 [1-4] / **5.0** | 1.2 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2675,9 +2675,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Roman Wi
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DET | 36 [31-40] / **30** | 24 [19-29] / **29** | 345 [294-396] / **388.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
+| DET | 36 [31-40] / **30** | 24 [19-29] / **27** | 345 [294-396] / **388.0** | 2.3 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
 | TB | 33 [28-37] / **42** | 30 [25-35] / **28** | 314 [262-362] / **274.0** | 2.4 [1-3] / **4.0** | 1.2 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2714,9 +2714,9 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DAL | 38 [33-42] / **36** | 26 [21-31] / **30** | 400 [344-456] / **481.0** | 2.1 [1-3] / **0.0** | 1.1 [0-2] / **0.0** |
+| DAL | 38 [33-42] / **36** | 26 [21-31] / **29** | 400 [344-456] / **481.0** | 2.1 [1-3] / **0.0** | 1.1 [0-2] / **0.0** |
 | TEN | 40 [35-45] / **35** | 25 [21-30] / **28** | 344 [286-401] / **346.0** | 2.9 [2-4] / **5.0** | 1.4 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2755,7 +2755,7 @@ Played but not expected by the model (3+ attempts / carries / targets): Calvin R
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | LAC | 34 [29-39] / **32** | 29 [24-34] / **30** | 319 [270-365] / **261.0** | 2.4 [1-3] / **6.0** | 1.0 [0-2] / **0.0** |
 | NYJ | 36 [31-40] / **23** | 25 [20-29] / **37** | 303 [254-354] / **341.0** | 2.8 [2-4] / **1.0** | 1.2 [0-2] / **0.0** |
@@ -2795,10 +2795,10 @@ Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rus
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| NYG | 38 [33-42] / **43** | 24 [19-29] / **25** | 327 [282-379] / **243.0** | 2.7 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
-| JAX | 35 [30-40] / **50** | 25 [20-30] / **18** | 358 [305-412] / **355.0** | 2.0 [1-3] / **3.0** | 1.1 [0-2] / **2.0** |
+| NYG | 38 [33-42] / **43** | 24 [19-29] / **22** | 327 [282-379] / **243.0** | 2.7 [1-4] / **1.0** | 1.2 [0-2] / **1.0** |
+| JAX | 35 [30-40] / **50** | 25 [20-30] / **17** | 358 [305-412] / **355.0** | 2.0 [1-3] / **3.0** | 1.1 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
@@ -2836,9 +2836,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Jameis W
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| DEN | 36 [31-41] / **37** | 25 [21-30] / **34** | 350 [301-399] / **353.0** | 2.2 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
+| DEN | 36 [31-41] / **37** | 25 [21-30] / **32** | 350 [301-399] / **353.0** | 2.2 [1-3] / **1.0** | 1.0 [0-2] / **1.0** |
 | LV | 38 [33-43] / **44** | 24 [20-29] / **24** | 290 [238-341] / **370.0** | 3.3 [2-4] / **5.0** | 1.4 [0-2] / **1.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2878,9 +2878,9 @@ Played but not expected by the model (3+ attempts / carries / targets): Marvin M
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
-| SF | 37 [32-41] / **28** | 26 [21-30] / **25** | 354 [305-402] / **344.0** | 2.2 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
+| SF | 37 [32-41] / **28** | 26 [21-30] / **22** | 354 [305-402] / **344.0** | 2.2 [1-3] / **1.0** | 1.1 [0-2] / **0.0** |
 | MIN | 40 [35-45] / **44** | 22 [17-26] / **21** | 316 [264-366] / **324.0** | 3.3 [2-5] / **1.0** | 1.4 [0-2] / **2.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
@@ -2920,10 +2920,10 @@ Played but not expected by the model (3+ attempts / carries / targets): Carson W
 
 Team totals (unanchored model mean [25-75%] vs real):
 
-| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |
+| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |
 |---|---|---|---|---|---|
 | WAS | 41 [35-45] / **40** | 26 [21-31] / **26** | 376 [320-428] / **428.0** | 2.3 [1-3] / **3.0** | 1.3 [0-2] / **0.0** |
-| CIN | 42 [36-47] / **43** | 19 [15-23] / **14** | 379 [324-433] / **313.0** | 2.3 [1-3] / **3.0** | 1.1 [0-2] / **0.0** |
+| CIN | 42 [36-47] / **43** | 19 [15-23] / **13** | 379 [324-433] / **313.0** | 2.3 [1-3] / **3.0** | 1.1 [0-2] / **0.0** |
 
 Players (unanchored model mean [25-75%] vs **real**; passing C/A yds TD INT, rushing att yds TD, receiving tgt rec yds TD):
 
