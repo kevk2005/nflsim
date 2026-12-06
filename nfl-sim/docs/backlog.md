@@ -134,3 +134,10 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 2. **Joint refit: slot-group scaling of the team / QB completion term with the overall QB term strength** (cr1 failed because WR targets did not pick up the QB effect the scaling removed), together with the player catch-skill term.
 3. **3-point shortfall:** |final margin| = 3 in 0.103 vs 0.147 (2019-22), 0.105 vs 0.123 (2023-24); late go-for-its ruled out; too many 7-point finals (2019-22, 0.083 vs 0.067) and 10-point finals (2023-24, 0.055 vs 0.036): late scoring around 7-point leads, then OT outcomes and last-possession FGs.
 4. 4th-down score x time x distance interaction model (replacing the dropped patch table), third downs / drive progression (21-40 FG excess), long-play (b) tail-only air shift and (c) no live run compression, teammate over-credit, drive-clock fix if still needed.
+
+## v2.2 holdout (2025 + 2026 through week 13, 465 games; 2026-12-05; report only, `diagnostics/pbp_stage3_holdout.md`)
+- Margins: v2.2 better than v2.1 (margin SD +3% vs +7% of real, total SD -2% vs -5%, one-score -9% vs -12%); blowouts -10%, OT -30% (2026 alone -40%, outside the 35% tolerance, both versions).
+- 3-point finals 0.106 vs real 0.166 (bigger gap than pre-holdout); 6 and 10 too common (v2.3 item 3).
+- **QB1 passing yards: bias +5.7 (v2.1) -> +7.3 (v2.2), slope 1.02 -> 1.08: fails the final props rule (> 2 SE pooled; mechanism: cr2's WR intercept +0.04 raises completions, holdout WR catch rates already over in v2.1).** Same direction pre-holdout on 2023-24 (+0.8 -> +3.6).
+- Level shift in 2025-26, both versions: team targets +1.6 per team-game, RB1 rush attempts -2.4, RB1 rushing yards -11 to -12 (2023-24: -4.4) -> the sim passes too much vs 2025-26.
+- RB2 receptions (user flag, +0.10 on 2023-24): holdout +0.15 (v2.1) -> +0.20 (v2.2), over the 0.1 limit; from targets (RB2 +0.3 per game) more than catch rate (RB2 catch rate still -0.027). RB1 receptions improved -0.28 -> -0.19. WR1 receptions -0.33, WR3 +0.28 (targets -0.65 / +0.36): slot target split, both versions.

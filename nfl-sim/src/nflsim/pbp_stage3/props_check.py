@@ -35,6 +35,8 @@ from nflsim.pbp_engine.forward import depth_slots
 from . import backtest as B
 
 GROUPS = {"chg": "on_s3", "ctl": "ctl_s2"}   # props group -> backtest job whose games and anchor it uses
+if B.HOLDOUT:                                  # 2025-26 holdout: one group, every played game
+    GROUPS = {"ho": "ho_all"}
 SL = {s: SLOTS.index(s) for s in ("QB1", "RB1", "RB2", "WR1", "WR2", "WR3", "TE1")}
 RUSH_SLOTS = list(range(len(SLOTS)))
 FIT, CHECK = (2019, 2020, 2021, 2022), (2023, 2024)

@@ -536,6 +536,8 @@ def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFr
 
 def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) -> pl.DataFrame:
     gs = None
+    if base.endswith("_rs") and "_gs" not in base and base[:-3] in MODELS:   # <model>_rs: anchors re-solved
+        base = base[:-3]
     if "_gs" in base:            # <model>_gs<n>: shared game factor GS[n], anchors = Part C's screen re-solve (plain_rs)
         base, gsn = base.split("_gs")
         gs = GS[int(gsn.split("_")[0])]
@@ -585,7 +587,13 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             U.K1_OVERRIDE["target"] = k1
         try:
             cal_ = U.fit_calibration(log=lambda *a: None, available=True, write=False) if k1 is not None else None
-            usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl, cal=cal_,
+            oth = None
+            if B.HOLDOUT:            # holdout season past the config: walk-forward other rates, as forward v2.1
+                dat = U.Data(U.cutoffs(), log=lambda *a: None)
+                excl = AV.unavailable([s_ for s_ in (B.HOLDOUT - 2, B.HOLDOUT - 1)
+                                       if ((ROOT / "data" / "raw") / "participation" / f"{s_}.parquet").exists()])
+                oth = {B.HOLDOUT: U.other_rates(dat, last=B.HOLDOUT, exclude=excl)[B.HOLDOUT]}
+            usage = U.game_usage(gid, model, calibrate=fixes, goal_line=gl, cal=cal_, other=oth,
                                  cal_section="usage_calibration_av" if base.startswith("plain_av") else "usage_calibration")
         finally:
             U.K1_OVERRIDE.clear()

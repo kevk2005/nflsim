@@ -53,6 +53,16 @@ SEED = 3301
 CHUNK = 60
 MODES = {"final": {"sims": 500, "solve_sims": S.ANCHOR_SOLVE_SIMS, "iters": S.ANCHOR_ITERS},
          "screen": {"sims": 200, "solve_sims": 150, "iters": 4}}
+# 2025-26 holdout (user 2026-12-05; report only): NFLSIM_S3_HOLDOUT=<season> runs that season's played games as one
+# group (all games, job ho_all) with the Stage 2 holdout prep: that season's holdout config, ratings / tendencies
+# walk-forward per game with data before HOLDOUT_AS_OF; outputs in diagnostics/stage3/holdout/<season>.
+HOLDOUT = int(os.environ.get("NFLSIM_S3_HOLDOUT", "0")) or None
+HOLDOUT_AS_OF = dt.date(2026, 12, 5)
+if HOLDOUT:
+    CFG = S.HOLDOUT_CFG[HOLDOUT]
+    SEASONS = [HOLDOUT]
+    DATA_BEFORE = HOLDOUT_AS_OF
+    OUT = ROOT / "diagnostics" / "stage3" / "holdout" / str(HOLDOUT)
 CONTROL_GAMES = 400   # fixed random sample of regular-starter games (seed SEED)
 # 6 physical cores: measured 2026-12-04, total sims/s 608 (1 process), 1452 (3), 2050 (6), 2229 (9)
 WORKERS = 6
@@ -69,6 +79,7 @@ JOBS = {   # name: (games, stage3 QB term, anchored, split rule)
     "on_s3_bin": ("change", True, True, "bin"), "on_s3_g05": ("change", True, True, 0.05),
     "on_s3_g10": ("change", True, True, 0.10), "on_s3_g20": ("change", True, True, 0.20),
     "ctl_s2": ("regular", False, True, None),
+    "ho_all": ("all", True, True, None),          # holdout: every played game, Stage 3 QB term
 }
 DEFAULT_JOBS = ["off_s2", "off_s3", "on_s2", "on_s3", "ctl_s2"]   # the split jobs were settled 2026-12-04
 
@@ -313,7 +324,7 @@ def select(name: str, full_control: bool = False):
     which, s3, _, _ = JOBS[name]
     cfg, games, R, info = inputs()
     chg = (info["qb_change_home"] | info["qb_change_away"]).to_numpy()
-    sel = chg if which == "change" else ~chg
+    sel = chg if which == "change" else (np.ones_like(chg) if which == "all" else ~chg)
     if which == "regular" and not full_control:
         idx = np.flatnonzero(sel)
         keep = np.sort(np.random.default_rng(SEED).choice(idx, size=min(CONTROL_GAMES, len(idx)), replace=False))
