@@ -64,6 +64,19 @@ if FIX:
     U.ROLES[0] = RS.SLOTS_FIX
     DIST_DIR = ROOT / "diagnostics" / "stage3" / "blind_v2"
     LOCK_DIR = ROOT / "forward_test" / "2026" / "blind_v2"
+# 2026 BACKTEST (user 2026-12-06; run after the games, not blind; report only, nothing tuned on 2026):
+# NFLSIM_BACKTEST=v22refit -> v2.2 method on the 2023-25 refit with corrected 2025 availability
+# (config/holdout/pbp_engine_2026_v22.toml); =v21 -> the v2.1 model (variant plain_av_dir_pm_rs, as in the holdout
+# check) on its own game config (config/holdout/pbp_engine_2026.toml). Both with the corrected 2026 player set.
+BACKTEST = os.environ.get("NFLSIM_BACKTEST") or None
+if BACKTEST:
+    assert FIX and BACKTEST in ("v22refit", "v21"), "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21"
+    if BACKTEST == "v22refit":
+        B.CFG = S.HOLDOUT_CFG[2026] = ROOT / "config" / "holdout" / "pbp_engine_2026_v22.toml"
+    else:
+        VARIANT = {"anchored": "plain_av_dir_pm_rs", "unanchored": "plain_av_dir_pm_rs"}
+    DIST_DIR = ROOT / "diagnostics" / "stage3" / f"backtest_{BACKTEST}"
+    LOCK_DIR = DIST_DIR / "predictions"
 INPUT_AS_OF = dt.date(2026, 12, 8)          # data cutoff for the ratings tables (walk-forward per game anyway)
 QB_STATS = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "rush_td"]
 SKILL_STATS = ["rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"]
@@ -145,7 +158,7 @@ def run(mode: str, workers: int = 4) -> None:
     os.environ["NFLSIM_BLIND_MODE"] = mode
     (DIST_DIR / mode).mkdir(parents=True, exist_ok=True)
     B.inputs = _inputs_override(mode)
-    B.OUT = DIST_DIR / "work"
+    B.OUT = DIST_DIR / "work" / mode if BACKTEST else DIST_DIR / "work"
     B.MODES = {**B.MODES, "screen": {**B.MODES["screen"], "sims": SIMS}}
     RM._w = _wd
     if mode == "unanchored":
@@ -177,7 +190,10 @@ def lock() -> None:
     LOCK_DIR.mkdir(parents=True, exist_ok=True)
     info = {"locked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "code_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip(),
-            "model": "pbp-v2.2-method (ed101b8): Stage 3 v2.1 model + shared game factor 0.047 + catch-up CU[12]",
+            "model": {None: "pbp-v2.2-method (ed101b8): Stage 3 v2.1 model + shared game factor 0.047 + catch-up CU[12]",
+                      "v22refit": "BACKTEST (run after the games, not blind): pbp-v2.2-method on the 2023-25 refit with "
+                                  "corrected 2025 availability (config/holdout/pbp_engine_2026_v22.toml)",
+                      "v21": "BACKTEST (run after the games, not blind): v2.1 model (plain_av_dir_pm_rs) on its game config"}[BACKTEST],
             "input_fix": ("v2: input-bug fix only (pregame availability join: weekly roster status != ACT and current "
                           "Out / Doubtful removed from the 2026 player set; stage3/roster_status.py); no model change. "
                           "Supersedes pbp-blind-2026-w01-13 for evaluation; that tag is kept unchanged.") if FIX else None,

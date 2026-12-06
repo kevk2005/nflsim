@@ -253,6 +253,7 @@ def games_report() -> list[str]:
                 f"{r['player_display_name']} ({r['team']} {r['position']}: {int(r['pass_att'])} att, {int(r['rush_att'])} car, "
                 f"{int(r['targets'])} tgt, {int(r['rec_yds'] + r['rush_yds'] + r['pass_yds'])} yds)" for r in extra.iter_rows(named=True))]
         md_games.append("")
+    LAST["games"] = (summ_rows, win_rows)
     # summary
     md = [f"# Game report: 2026 weeks 7-11, model before kickoff vs what happened (locked blind predictions{', v2: availability input fix' if SUFFIX else ''})", "",
           f"{len(gids)} games. Unanchored = the model's own picture (no shift to the betting line); anchored = shifted so "
@@ -697,6 +698,120 @@ def props_full() -> list[str]:
     return md
 
 
+BT = {"v2.1": D.ROOT / "diagnostics" / "stage3" / "backtest_v21" / "predictions",
+      "v2.2 refit": D.ROOT / "diagnostics" / "stage3" / "backtest_v22refit" / "predictions",
+      "v2.2 old fit": LOCK_V2}
+
+
+def backtest_report() -> list[str]:
+    """2026 BACKTEST (user 2026-12-06; run after the games, not blind; report only): v2.1 vs v2.2 refit (2023-25 fit
+    with corrected 2025 availability), both on the corrected 2026 player set; v2.2 old fit = the blind v2 lock, for
+    reference. Weeks 7-11 game report and weeks 1-7 props, side by side."""
+    global LOCK, SUFFIX
+    res = {}
+    for lab, lk in BT.items():
+        LOCK, SUFFIX = lk, "_v2"
+        gm = games_report()
+        if lab != "v2.2 old fit":
+            (OUT / f"pbp_backtest_2026_games_w07-11_{lab.replace(' ', '_').replace('.', '')}.md").write_text(
+                "\n".join(["**BACKTEST (run after the games, not blind): " + lab + "**", ""] + gm) + "\n", encoding="utf-8")
+        summ, win = LAST["games"]
+        props_report()
+        res[lab] = {"summ": summ, "win": np.array(win), "R": LAST["R"].copy()}
+    LOCK, SUFFIX = LOCK_V1, ""
+    labs = list(BT)
+    eps = 1e-4
+
+    def ll(p, y):
+        p = np.clip(np.asarray(p, float), eps, 1 - eps)
+        y = np.asarray(y, float)
+        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
+    md = ["# 2026 BACKTEST, v2.1 vs v2.2 refit (report only; run after the games, NOT a blind test; nothing tuned on 2026)", "",
+          "v2.2 refit = pbp-v2.2-method (shared factor 0.047 + catch-up CU[12]) on config/holdout/pbp_engine_2026_v22.toml "
+          "(2023-25 refit with corrected 2025 availability, diagnostics/pbp_v22_refit.md). v2.1 = Stage 3 v2.1 model "
+          "(remeasure variant plain_av_dir_pm_rs, as in the holdout check) on its game config pbp_engine_2026.toml. "
+          "Both on the corrected 2026 player set (roster status != ACT or Out / Doubtful removed), weeks 1-13, 1000 sims "
+          "per game, anchored to the schedule lines (weeks 1-13) and unanchored (weeks 7-11). v2.2 old fit = the blind v2 "
+          "lock (pbp-blind-2026-w01-13-v2: v2.2 on the old game config), for reference. The game config's 2023-25 fit "
+          "has no 2026 game; the Stage 3 settings are 2019-24 or earlier.", "",
+          "## Weeks 7-11 game report", "", "### Averages, players who played (unanchored): bias = model - real", "",
+          "| stat | slot | n | real | " + " | ".join(f"bias {x}" for x in labs) + " |", "|---|---|---:|---:|" + "---:|" * len(labs)]
+    for st in ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td", "td"]:
+        for sl in MAIN_SLOTS:
+            cells, n0, y0 = [], None, None
+            for lab in labs:
+                z = [r for r in res[lab]["summ"] if r[0] == "player" and r[1] == st and r[9] == sl]
+                if len(z) < 10:
+                    cells.append("")
+                    continue
+                m, y = np.mean([r[2] for r in z]), np.mean([r[3] for r in z])
+                cells.append(f"{m - y:+.2f}")
+                if lab == "v2.2 refit":
+                    n0, y0 = len(z), y
+            if n0:
+                md.append(f"| {st} | {sl} | {n0} | {y0:.2f} | " + " | ".join(cells) + " |")
+    md += ["", "| team stat | n | real | " + " | ".join(f"bias {x}" for x in labs) + " |", "|---|---:|---:|" + "---:|" * len(labs)]
+    for k in TEAM_K:
+        cells = []
+        for lab in labs:
+            z = [r for r in res[lab]["summ"] if r[0] == "team" and r[1] == k]
+            cells.append(f"{np.mean([r[2] for r in z]) - np.mean([r[3] for r in z]):+.1f}")
+        md.append(f"| {k} | {len(z)} | {np.mean([r[3] for r in z]):.1f} | " + " | ".join(cells) + " |")
+    md += ["", "### Range coverage: share of real values inside the model's 25-75 / 10-90 range (target 50% / 80%)", "",
+           "| stat | n | " + " | ".join(f"{x} 25-75 / 10-90" for x in labs) + " |", "|---|---:|" + "---|" * len(labs)]
+    for st in ["pass_att", "pass_yds", "rush_att", "rush_yds", "targets", "rec", "rec_yds"]:
+        sls = RANGE_SLOTS["rush"] if st.startswith("rush") else (RANGE_SLOTS["rec"] if st in ("targets", "rec", "rec_yds") else MAIN_SLOTS)
+        cells, n0 = [], 0
+        for lab in labs:
+            u = np.array([r[8] for r in res[lab]["summ"] if r[0] == "player" and r[1] == st and r[9] in sls])
+            n0 = max(n0, len(u))
+            cells.append(f"{((u >= .25) & (u <= .75)).mean():.0%} / {((u >= .1) & (u <= .9)).mean():.0%}" if len(u) else "")
+        md.append(f"| {st} | {n0} | " + " | ".join(cells) + " |")
+    for k in TEAM_K:
+        cells = []
+        for lab in labs:
+            z = [r for r in res[lab]["summ"] if r[0] == "team" and r[1] == k]
+            cells.append(f"{np.mean([r[5] <= r[3] <= r[6] for r in z]):.0%} / {np.mean([r[4] <= r[3] <= r[7] for r in z]):.0%}")
+        md.append(f"| team {k} | {len(z)} | " + " | ".join(cells) + " |")
+    md += ["", "### Win chance (home side; ties = half)", "", "| version | games | Brier unanchored | Brier anchored | Brier sportsbook |", "|---|---:|---:|---:|---:|"]
+    for lab in labs:
+        W = res[lab]["win"]
+        yy = W[:, 3]
+        md.append(f"| {lab} | {len(yy)} | {np.mean((W[:, 0] - yy) ** 2):.4f} | {np.mean((W[:, 2] - yy) ** 2):.4f} | {np.mean((W[:, 1] - yy) ** 2):.4f} |")
+    md += ["", "## Weeks 1-7 props vs closing lines (anchored predictions)", "",
+           "Each version on its own matched set; market log loss shown per set. Lower is better; model - market > 0 = the "
+           "market is better.", "",
+           "| market | " + " | ".join(f"n {x} | model - market {x} | blend - market {x}" for x in labs) + " |",
+           "|---|" + "---:|---:|---:|" * len(labs)]
+    for mkt in MARKET_STAT:
+        cells = []
+        for lab in labs:
+            x = res[lab]["R"]
+            x = x[x.market == mkt]
+            if not len(x):
+                cells += ["", "", ""]
+                continue
+            lk = ll(x.p_market, x.y)
+            cells += [str(len(x)), f"{ll(x.p_model, x.y) - lk:+.4f}", f"{ll(0.5 * (x.p_model + x.p_market), x.y) - lk:+.4f}"]
+        md.append(f"| {mkt}{' (QB: low sample)' if mkt in QB_MARKETS else ''} | " + " | ".join(cells) + " |")
+    md += ["", "### Receiving markets by the side the model favours", "",
+           "Model side = over if model P(over) > market P(over), else under. Won = share of player-markets where that side "
+           "won (pushes excluded). Results only, no recommendation.", "",
+           "| market | side | " + " | ".join(f"n {x} | won {x} | model - market LL {x}" for x in labs) + " |",
+           "|---|---|" + "---:|---:|---:|" * len(labs)]
+    for mkt in ("receiving_yards", "receptions"):
+        for side in ("over", "under"):
+            cells = []
+            for lab in labs:
+                z = res[lab]["R"]
+                z = z[z.market == mkt]
+                z = z[(z.p_model > z.p_market) if side == "over" else (z.p_model <= z.p_market)]
+                won = (z.y if side == "over" else 1 - z.y).mean() if len(z) else np.nan
+                cells += [str(len(z)), f"{won:.1%}", f"{ll(z.p_model, z.y) - ll(z.p_market, z.y):+.4f}" if len(z) else ""]
+            md.append(f"| {mkt} | {side} | " + " | ".join(cells) + " |")
+    return md
+
+
 def main(argv=None) -> int:
     global LOCK, SUFFIX
     a = argv or sys.argv[1:] or ["check"]
@@ -711,6 +826,8 @@ def main(argv=None) -> int:
         md, out = recon(), OUT / "pbp_blind_2026_receiving_recon.md"
     elif cmd == "compare":
         md, out = compare(), OUT / "pbp_blind_2026_v1_vs_v2.md"
+    elif cmd == "backtest":
+        md, out = backtest_report(), OUT / "pbp_backtest_2026_v21_vs_v22refit.md"
     elif cmd == "props_full":
         md, out = props_full(), OUT / "pbp_blind_2026_props_w01-07_v2.md"
     else:
