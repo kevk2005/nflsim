@@ -1,0 +1,398 @@
+# Walk-forward split 2025 (props rule v2.1): SEEDED 2026-12-06 from config/pbp_stage3.toml. Each section the test
+# path reads is replaced by its fitter run with NFLSIM_WF_SEASON=2025 (fit_seasons = [2022, 2023, 2024]) and merged
+# in (walkforward.merge); the manifest refuses the split while any of them still has other fit seasons.
+
+
+[qb_ratings]
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+check_seasons = [2023, 2024]
+candidate = "one prior + backup drop-off c"
+chosen_by = "user choice 2026-12-04 (one-SE rule picked 'draft group + experience prior + c'; near-tie, fewer settings)"
+unit = "opponent-adjusted EPA per dropback vs league mean"
+team_rating_config = "config/holdout/pbp_engine_2025.toml"
+K = 100
+halflife = 20.0
+season_carry = 0.5
+garbage_w = 1.0
+prior = "one"
+halflife_none = false
+exp_cap = 4
+prior_cols = ["one"]
+prior_coef = [-0.100479]
+# lam and c refit on 2019-24 pooled on 2026-12-04 (user decision); the rating
+# settings and prior above are still the 2019-22 fit. 2023-24 is no longer a clean check for lam and c.
+lam = 0.398851
+lam_se = 0.0922735
+c = -0.0369871
+c_se = 0.00941182
+lam_c_fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+lam_c_fit_date = "2026-12-04"
+lam_2019_22 = 0.310997
+lam_se_2019_22 = 0.115564
+c_2019_22 = -0.052765
+c_se_2019_22 = 0.012014
+
+[anchor_split]
+# Pass/run split of the market anchor's shift in QB-change games (see diagnostics/pbp_stage3_qb.md).
+rule = "equal"   # pass and run offense move by the same amount, as in Stage 2
+decided = "2026-12-04"
+# Chosen using 2023-24: the pre-set rule on 2019-22 picked "binary" (all on pass), but no split beat the equal
+# split on 2023-24 (binary +0.010, SE 0.011), so the user kept the equal split. 2023-24 is no longer a clean
+# check for this choice.
+chosen_using_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+pre_set_rule_pick_2019_22 = "binary"
+
+[snap_slots]
+# Item 0: walk-forward snap share for depth-slot ranks (stage3/slots.py); fit on 2019-22 by
+# next-game snap-share error, simplest within one SE of the best (1.5, 0.25, 0.5).
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+halflife = 1
+halflife_none = false
+carry = 0.25
+M = 0.5
+rmse = 0.1678
+rmse_chart_rank_table = 0.2326
+# Item 1c (2026-12-05): injury-exit games (stage3/availability.exit_games) left out of the snap history like
+# missed games. Returning starters mis-slotted 2019-24: 131 -> 106 of 203; next-game snap RMSE 2019-22 0.1678 -> 0.1672.
+exits_out = true
+
+[usage_buckets]
+# Touch situation buckets (stage3/usage.py), user spec 2026-12-04; cutoffs fit on 2019-22 where the
+# depth-slot mix of carries / targets shifts most (log-likelihood gain, coordinate search over CUT_GRID).
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+buckets = ["normal", "passing", "short_goal", "red_zone"]
+long = 20        # 2nd-and-long: to go >= this
+two_min = 60    # seconds left in either half
+late_s = 900     # trailing late: 4th quarter, seconds left in the game <= this
+late_d = 19       # and down by at least this many points
+loglik_gain = 1523.6
+
+[usage_shares]
+# Walk-forward touch shares (stage3/usage.py): overall share shrunk to the prior with K1 team touches,
+# bucket share shrunk to overall x the slot's bucket profile with K2; history weight 0.5^(games back /
+# halflife), last season x carry. Settings per kind and candidate fit on 2019-22 (log-loss of who got
+# each touch among the team's active players); the prior is chosen by the one-SE rule (leave one season
+# out); plain vs bucketed is chosen on props in the sims.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+carry.plain_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 10, K2 = 0 }
+carry.plain_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 20, K2 = 0 }
+carry.bucketed_slot_prior = { halflife = 2, halflife_none = false, carry = 0.5, K1 = 20, K2 = 40 }
+carry.bucketed_snap_prior = { halflife = 4, halflife_none = false, carry = 0.5, K1 = 80, K2 = 40 }
+carry.chosen_prior_plain = "plain, snap prior"
+carry.chosen_prior_bucketed = "bucketed, snap prior"
+target.plain_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 20, K2 = 0 }
+target.plain_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 80, K2 = 0 }
+target.bucketed_slot_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 20, K2 = 160 }
+target.bucketed_snap_prior = { halflife = 4, halflife_none = false, carry = 0.25, K1 = 80, K2 = 160 }
+target.chosen_prior_plain = "plain, snap prior"
+target.chosen_prior_bucketed = "bucketed, snap prior"
+# Plain vs bucketed decided on props (stage3/remeasure.py, screen, 2026-12-04): one-SE on scaled CRPS per
+# team-game, 2019-22: bucketed - plain +0.107 (SE 0.105) control, -0.024 (SE 0.089) QB-change -> plain (simpler).
+chosen_model = "plain"
+# Goal-line carry share tested 2026-12-05 (remeasure plain_gl): anytime-TD Brier vs plain within 1 SE for
+# RB1/RB2/WR1/TE1 on 2019-22; not adopted.
+goal_line = false
+chosen_date = "2026-12-04"
+
+[usage_calibration]
+# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
+# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons
+# (placed on untracked slots); factors per slot class fit on 2019-22 so predicted touches by class match.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+model = "plain"
+other_rate = { "2019" = [0.02319, 0.01763], "2020" = [0.02401, 0.01613], "2021" = [0.03505, 0.02413], "2022" = [0.04857, 0.03665], "2023" = [0.04387, 0.03147], "2024" = [0.03518, 0.01937] }
+carry_factor = { "QB1" = 1.1196, "QB2" = 0.9584, "RB1" = 1.0000, "RB2" = 0.9499, "RB3+FB" = 0.7650, "WR1" = 0.8883, "WR2" = 0.9811, "WR3" = 0.8459, "WR4+" = 0.9925, "TE1" = 0.8385, "TE2+" = 0.8697 }
+target_factor = { "RB1" = 0.9228, "RB2" = 0.9514, "RB3+FB" = 0.7520, "WR1" = 1.0000, "WR2" = 0.9661, "WR3" = 0.9331, "WR4+" = 0.7089, "TE1" = 1.0392, "TE2+" = 0.7790 }
+
+[ypt_calibration]
+# Slot-level yards-per-target calibration (stage3/engine3.py, 2026-12-05): yards added to the YAC draw on
+# completions, by target slot group [WR1, WR2, WR3+, TE1, TE2+, RB/QB]; = actual minus sim receiving yards per
+# reception, 2019-22 screen re-measure games (plain shares, control + QB-change), sim yards per target x actual
+# targets. TE2+ not calibrated. Completion rates unchanged.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+yac_shift = [0.51, 0.73, 0.02, 0.46, 0.0, 0.21]
+
+[qb_c_walk]
+# Walk-forward backup drop-off c (stage3/walk_c.py): per game, the dropback- and recency-weighted mean of
+# (y - lam x gap) over earlier QB-change team-games from 2016; replaces the constant c in qb_term.
+# 2019-22 cannot separate half-lives (all within one SE); 1 season chosen a priori (recency weighting), 2023-24 check.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+history_from = 2016
+halflife = 1
+halflife_none = false
+enabled = false
+
+[qb_scramble]
+# Walk-forward per-QB scramble rate (stage3/qb_scramble.py): shrunk to the previous seasons' league rate
+# with K dropbacks; engine3 adds log(rate / league) to the scramble logit while the starter plays.
+# Fit 2019-22 starters, binomial log-likelihood, one SE (most shrinkage, longest memory).
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+K = 50
+halflife = 32
+halflife_none = false
+carry = 1.0
+enabled = true
+# Mean fix (2026-12-05): the engine's own scramble rate runs high (sim 2.23 vs real 1.50 scrambles per team-game,
+# 150 control games 2019-22, screen sims), so the starter's shift gets a constant offset log(1.50 / 2.23); yards
+# per scramble -0.17 and per designed QB run +0.19 (sim 7.48 / 4.25 vs real 2019-22 starters 7.31 / 4.44).
+engine_offset = -0.397
+qb_yds = [-0.17, 0.19]
+
+[qb_c_live]
+# Backup drop-off c for the LIVE v2 config only (user 2026-12-05): fit on 2023-25 with lam fixed at
+# [qb_ratings] lam. The 2025-26 holdout is spent; 2023-25 are no longer a clean check for c. Backtests keep
+# the constant [qb_ratings] c (the walk-forward c, [qb_c_walk], did not help 2023-24 and hurt 2019-22).
+fit_date = "2026-12-04"
+fit_seasons = [2023, 2024, 2025]
+c = -0.0292842
+c_se = 0.0120223
+n_team_games = 361
+
+[ypt_calibration_live]
+# Slot YAC shift for the LIVE v2 config only (stage3/ypt_fit.py, user 2026-12-05): same fit as
+# [ypt_calibration] on 2019-24 plain0 screen re-measure games. 2023-24 are no longer a clean check for it;
+# backtests keep the 2019-22 [ypt_calibration]. TE2+ not calibrated.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+yac_shift = [0.76, 0.75, 0.35, 0.50, 0.00, 0.24]
+
+[run_ypc_shrink]
+# Run-yards matchup shrink (stage3/engine3.py usage["run_k"], fit 2026-12-05): scale on the run matchup feature
+# (offense run + opponent run defense) in the run-yards team term. Team-level check, 274 control games 2019-22, 100
+# sims: the matchup term is 80% of the sim's variance in team designed-run yards per carry across team-games; actual
+# ypc on the matchup part has slope 0.21 (SE 0.19), on the rest (game script) 0.96 (SE 0.29). k = that slope.
+# Carry K1 retest (same date): data-level RB1/RB2 carry slopes 0.93/1.03 at K1 = 20 vs 0.96/1.08 at 40: K1 kept.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+k = 0.21
+k_se = 0.19
+
+[goal_line_usage]
+# Goal-line carries / red-zone targets (stage3/goal_line.py, user 2026-12-05): per-QB walk-forward share of
+# team designed carries at the 10 or closer (shrunk to the league starter rate with K carries), RB1/RB2/rest
+# carry multipliers there, red-zone (20 or closer) target multipliers by slot group. Fit 2019-22.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+K = 20
+halflife = 0
+halflife_none = true
+carry = 0.5
+car_mult = [1.0000, 0.9166, 0.9314]    # RB1, RB2, rest
+tgt_mult = [1.0000, 0.9752, 0.9560, 1.2490, 1.3572, 1.0577]    # WR1, WR2, WR3+, TE1, TE2+, RB
+enabled = true
+
+[td_calibration]
+# Post-hoc anytime-TD calibration (stage3/td_calib.py, user rule 2026-12-05: only because the goal-line usage
+# fix did not get RB1/RB2 there): P' = logistic(a + b logit(P)), fit 2019-22 screen re-measure team-games.
+# Applied to forward outputs only; sims unchanged.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+# RB1 not adopted: its layer fit 2019-22 but worsened the 2023-24 Brier (+0.0031, SE 0.0018); RB1s scored
+# more in 2023-24 (0.42 vs 0.38) and the uncalibrated sim was right there.
+RB2 = [-0.3472, 0.9349]
+
+[q_active]
+# P(active | Questionable on the final report) by position group and final practice status, shrunk to the
+# group's pooled rate with K = 20 reports (stage3/q_active.py). Fit 2019-22; active = any off/ST snap.
+fit_date = "2026-12-04"
+fit_seasons = [2019, 2020, 2021, 2022]
+RB = { dnp = 0.3504, full = 0.7274, limited = 0.6502, none = 0.6753, pooled = 0.6143 }
+WR = { dnp = 0.5053, full = 0.8419, limited = 0.7562, none = 0.7074, pooled = 0.7197 }
+TE = { dnp = 0.4732, full = 0.8329, limited = 0.7249, none = 0.7069, pooled = 0.6982 }
+
+[availability]
+# Non-QB availability (stage3/availability.py): per group, in-game exit hazard per team offensive play
+# (injury-evidenced early stops before 60% of the team's plays, constant hazard) and P(inactive |
+# no game status on the final report). Questionable players use [q_active]. Fit 2019-22, checked 2023-24;
+# player-games on the COVID list (weekly rosters R59) that week or the next are left out (user 2026-12-05).
+# replace = share of an out player's touches given to the next man up at his position (RB3 / WR4 / TE2);
+# the rest goes to the other non-QB players in proportion (QB shares held fixed). RB1 and RB2 have their
+# own replace (fit 2019-22 on games with one slot player inactive). Used by the backtests (walk-forward).
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+exit_window = 0.6
+# replace_used = false: on known-out games (stage3/known_out.py, 2026-12-05) replacement did not beat
+# proportional by 1 SE for RB1 / RB2 and lost for WR / TE, so the engine uses proportional (user rule).
+replace_used = false
+RB = { hazard = 0.000539, p_inactive_none = 0.0400, replace_RB1 = 0.209, replace_RB2 = 0.459 }   # 2019-22 exits 107 / 4102, P(exit) per game 0.043; 2023-24 hazard 0.000452, P(inactive | none) 0.0315
+WR = { hazard = 0.000449, p_inactive_none = 0.0329, replace = 0.550 }   # 2019-22 exits 136 / 6246, P(exit) per game 0.036; 2023-24 hazard 0.000341, P(inactive | none) 0.0214
+TE = { hazard = 0.000409, p_inactive_none = 0.0186, replace = 0.955 }   # 2019-22 exits 42 / 2113, P(exit) per game 0.033; 2023-24 hazard 0.000260, P(inactive | none) 0.0102
+[availability_live]
+# Same model for the forward track (a future v2.1 tag only): refit on 2019-24 without 2021 (user 2026-12-05),
+# COVID-list player-games left out; replace as fit on 2019-22.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2022, 2023, 2024]
+exit_window = 0.6
+replace_used = false
+RB = { hazard = 0.000510, p_inactive_none = 0.0344, replace_RB1 = 0.209, replace_RB2 = 0.459 }   # exits 129 / 5236, P(exit) per game 0.041
+WR = { hazard = 0.000395, p_inactive_none = 0.0273, replace = 0.550 }   # exits 152 / 7958, P(exit) per game 0.032
+TE = { hazard = 0.000352, p_inactive_none = 0.0154, replace = 0.955 }   # exits 46 / 2694, P(exit) per game 0.028
+
+[share_noise]
+# Per-game share variation (stage3/share_noise.py): per sim each slot player's carry / target share x m,
+# m = X / s, X ~ Gamma(a s, 1 / a) (about Dirichlet(a x shares)); a per kind x slot class fit by composite
+# beta-binomial likelihood on 2019-22 team-games with full availability (RB1-2, WR1-3, TE1 played
+# throughout), shares = plain walk-forward with [usage_calibration_av]; 2023-24 checked.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+carry = { "RB1" = 11.5, "RB2" = 9.9, "RB3+FB" = 5.5 }
+# carry: RB1 SE(log a) 0.059, 2023-24 own fit 12.7; RB2 SE(log a) 0.059, 2023-24 own fit 12.8; RB3+FB SE(log a) 0.058, 2023-24 own fit 6.1
+target = { "RB1" = 66.5, "RB2" = 56.1, "RB3+FB" = 39.7, "WR1" = 93.6, "WR2" = 66.8, "WR3" = 44.6, "WR4+" = 25.9, "TE1" = 74.4, "TE2+" = 36.9 }
+# target: RB1 SE(log a) 0.120, 2023-24 own fit 65.7; RB2 SE(log a) 0.115, 2023-24 own fit 61.5; RB3+FB SE(log a) 0.100, 2023-24 own fit 40.6; WR1 SE(log a) 0.151, 2023-24 own fit 88.4; WR2 SE(log a) 0.122, 2023-24 own fit 78.5; WR3 SE(log a) 0.097, 2023-24 own fit 54.5; WR4+ SE(log a) 0.063, 2023-24 own fit 29.6; TE1 SE(log a) 0.133, 2023-24 own fit 86.8; TE2+ SE(log a) 0.076, 2023-24 own fit 47.2
+
+[usage_calibration_av]
+# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
+# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons
+# (placed on untracked slots); factors per slot class fit on 2019-22 so predicted touches by class match.
+# Availability model: fit only on team-games where RB1-2, WR1-3 and TE1 all played the whole game
+# (stage3/availability.py); the engine's availability draws handle inactives and exits.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+model = "plain"
+other_rate = { "2019" = [0.01836, 0.01471], "2020" = [0.02041, 0.01428], "2021" = [0.02675, 0.02127], "2022" = [0.03138, 0.02706], "2023" = [0.02682, 0.01898], "2024" = [0.02314, 0.01356] }
+carry_factor = { "QB1" = 1.0425, "QB2" = 0.9180, "RB1" = 1.0000, "RB2" = 0.9118, "RB3+FB" = 0.5634, "WR1" = 0.8301, "WR2" = 0.9878, "WR3" = 0.8609, "WR4+" = 0.8604, "TE1" = 0.8058, "TE2+" = 0.8679 }
+target_factor = { "RB1" = 0.9363, "RB2" = 0.9797, "RB3+FB" = 0.5931, "WR1" = 1.0000, "WR2" = 0.9772, "WR3" = 0.9626, "WR4+" = 0.5493, "TE1" = 1.0359, "TE2+" = 0.7127 }
+
+[pass_mix]
+# Pass/run mix (stage3/pass_mix.py): k = scale on the team pass-tendency term (beta_proe x proe) in the
+# play-call logit, ML on 2019-22 calls (kept at 1 unless it moves by more than 1 SE and 2023-24 agrees on the
+# side); sigma = SD of a
+# per-game logit shift on every pass call, drawn per sim and team at kickoff, ML on neutral situations
+# (Q1-3, score within 14) per team-game residuals net of sampling noise. 2023-24 checked.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022]
+k = 1.0000   # fit 1.0447 (SE 0.0351); 2023-24 own fit 0.8821 (SE 0.0570)
+sigma = 0.2120   # SE 0.0119; 2023-24 own fit 0.1767
+
+[usage_calibration_av_live]
+# Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
+# targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons
+# (placed on untracked slots); factors per slot class fit on 2019-24 so predicted touches by class match.
+# Availability model: fit only on team-games where RB1-2, WR1-3 and TE1 all played the whole game
+# (stage3/availability.py); the engine's availability draws handle inactives and exits.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+model = "plain"
+other_rate = { "2019" = [0.01836, 0.01471], "2020" = [0.02041, 0.01428], "2021" = [0.02675, 0.02127], "2022" = [0.03138, 0.02706], "2023" = [0.02682, 0.01898], "2024" = [0.02314, 0.01356] }
+carry_factor = { "QB1" = 1.0285, "QB2" = 0.9227, "RB1" = 1.0000, "RB2" = 0.9214, "RB3+FB" = 0.5610, "WR1" = 0.8402, "WR2" = 0.9697, "WR3" = 0.8366, "WR4+" = 0.8566, "TE1" = 0.8212, "TE2+" = 0.7319 }
+target_factor = { "RB1" = 0.9187, "RB2" = 0.9622, "RB3+FB" = 0.5762, "WR1" = 1.0000, "WR2" = 0.9704, "WR3" = 0.9455, "WR4+" = 0.5591, "TE1" = 1.0408, "TE2+" = 0.7009 }
+
+[share_noise_live]
+# Per-game share variation (stage3/share_noise.py): per sim each slot player's carry / target share x m,
+# m = X / s, X ~ Gamma(a s, 1 / a) (about Dirichlet(a x shares)); a per kind x slot class fit by composite
+# beta-binomial likelihood on 2019-24 team-games with full availability (RB1-2, WR1-3, TE1 played
+# throughout), shares = plain walk-forward with [usage_calibration_av_live]; live refit for forward v2.1.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+carry = { "RB1" = 11.9, "RB2" = 10.8, "RB3+FB" = 5.7 }
+# carry: RB1 SE(log a) 0.047, 2023-24 own fit 12.7; RB2 SE(log a) 0.048, 2023-24 own fit 12.7; RB3+FB SE(log a) 0.048, 2023-24 own fit 6.1
+target = { "RB1" = 67.0, "RB2" = 58.4, "RB3+FB" = 40.9, "WR1" = 91.4, "WR2" = 70.4, "WR3" = 48.1, "WR4+" = 26.6, "TE1" = 77.9, "TE2+" = 40.5 }
+# target: RB1 SE(log a) 0.098, 2023-24 own fit 66.8; RB2 SE(log a) 0.095, 2023-24 own fit 62.3; RB3+FB SE(log a) 0.085, 2023-24 own fit 41.7; WR1 SE(log a) 0.121, 2023-24 own fit 88.5; WR2 SE(log a) 0.102, 2023-24 own fit 78.6; WR3 SE(log a) 0.082, 2023-24 own fit 55.3; WR4+ SE(log a) 0.051, 2023-24 own fit 29.1; TE1 SE(log a) 0.110, 2023-24 own fit 86.8; TE2+ SE(log a) 0.063, 2023-24 own fit 47.7
+
+[pass_mix_live]
+# Live refit for forward v2.1 (stage3/pass_mix.py --live): sigma as [pass_mix] on 2019-24 neutral-situation
+# team-game residuals; k = 1 (user 2026-12-05: the team pass-tendency scale stays 1).
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+k = 1.0000
+sigma = 0.2007   # SE 0.0099; team-games 3196
+
+[shared_game_factor]
+# v2.2 (user 2026-12-05; not in any frozen tag): per sim one draw z ~ N(0, sd) added to BOTH offenses' pass and run
+# ratings (anchor-shift scale; stage3/remeasure.py _ratings, own random stream 17). Chosen by total noise (residual of
+# game totals against closing lines): the covariance target (+3.5 on 2019-22, +2.5 pooled 2019-25) would need sd
+# about 0.088 and overshoot total noise. Screen grid 0 / 0.025 / 0.04 / 0.055 on 989 games, 200 sims
+# (diagnostics/pbp_stage3_shared_factor.md). backtest: real total noise 13.17 on the 2019-22 games, checked on
+# 2023-24; live: pooled 2019-25 all games (13.11), with the sim's 2019-24 pooled response.
+fit_date = "2026-12-05"
+sd_backtest = 0.047
+fit_seasons_backtest = [2019, 2020, 2021, 2022]
+sd_live = 0.053
+fit_seasons_live = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+
+[catch_up]
+# v2.2 (adopted by the user 2026-12-05; not in any frozen tag): score-state catch-up, engine3 (usage["cu"]).
+# s_per: leader kneels when the time left after the kneels (given defense timeouts) is at most (scores needed - 1) x
+#   s_per seconds, leads of 9+ in Q4 (a one-score lead is v1's victory rule).
+# lead_run: run-call logit shift for offenses up 9+ in the last 5:00 (sets their pass share; 0.18 without, real 0.11-0.14).
+# go_t9: 4th-down go logit for offenses down 9-16 in Q4 before 5:00 (go rate 0.35 -> 0.44, real 0.44-0.47).
+# tr_cmp: completion logit for offenses down 9+ in Q4 (soft coverage).
+# Fit on pooled 2019-24 with 2023-24 weighted up (user rule): logged grid on 989 games with the shared factor
+# (diagnostics/stage3/cu_grid/), 200-sim check diagnostics/pbp_stage3_cu_eval.md. 2023-24 is inside the fit, so it is
+# not an out-of-sample check for these four values. Same values for backtest and live.
+fit_date = "2026-12-05"
+s_per = 20.0
+lead_run = 0.5
+go_t9 = 0.7
+tr_cmp = 0.10
+
+[fourth_down_patch]
+# v2.2 (user 2026-12-05): go / FG logit shifts by 4th-down cell, engine3 (usage['f4p'], read via remeasure.F4P).
+# Cell index ((zone x 2 + to go) x 5 + score) x 4 + time: zone inside 20 / 21-40 / 41-60 / own half; to go <= 2 / 3+;
+# score down 9+ / down 1-8 / tied / up 1-8 / up 9+; time H1 / Q3 / Q4 before 5:00 / last 5:00 and OT.
+# Fit 2026-12-05 on 2019-24 only (pbp_stage3/fourth_audit.py; sim plain_av_dir_pm_gs4_cu12_rz = shared factor + catch-up CU[12],
+# so these are residual shifts on top of [catch_up] go_t9): only cells with real n >= 40 and a gap > 2 SE;
+# log-odds gap with 0.5 pseudo-counts per call, shrunk toward neighbouring cells (weight n / (n + 40)),
+# capped at +-1.5. Temporary: the 4th-down model needs a score x time x distance interaction (backlog).
+# NOT in v2.2 (user 2026-12-05): fixed the decisions but not margins, key numbers or props; 4 cells at the cap point
+# to the base model. Kept for the record; v2.3 replaces it with the score x time x distance interaction.
+fit_date = "2026-12-05"
+go = [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, -0.524, 0.000, 0.000, -0.599, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, -1.252, -1.467, 0.000, -1.400, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.497, 0.000, 0.000, 0.563, 0.000, 0.000, 0.000, 0.000, 0.704, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, -0.443, 0.000, 0.127, -0.805, -0.371, -0.671, -0.673, -0.788, 0.000, 0.000, 0.000, 0.000, -0.533, -1.500, -1.373, -1.500, 0.000, -1.500, 0.000, -1.347, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, -1.500, 0.000, 0.000, 0.000, -0.596, 0.000, 0.000, 0.284, -0.670, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 1.056, 0.000, 0.000, 0.000, 0.000]
+fg = [0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.484, 0.000, 0.000, 0.542, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.725, 0.879, 0.000, 0.919, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.367, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, -0.458, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000]
+
+[catch_rate]
+# NOT in v2.2 (user 2026-12-05, option 3): moved to v2.3. On the 2025-26 holdout cr2 raised the QB1 passing-yards
+# bias +5.7 -> +7.3 (fails the final props rule). Kept for the record; engine3 uses it only with variant suffix _cr2.
+# v2.2 (user 2026-12-05: "keep the simplest version that passes", judged on receptions props): completion logit
+# intercept by the target's slot group (engine3, usage["cr"]["b"]); WR = slot groups WR1 / WR2 / WR3+, TE = TE1 /
+# TE2+, RB = RB / FB. Values = logit(real) - logit(sim) of the pooled 2019-24 catch rate in the v2.2 run (200 sims):
+# WR 0.628 vs 0.636, TE 0.692 vs 0.699, RB 0.734 vs 0.775. Variant cr2 in diagnostics/pbp_stage3_cr2_eval.md. The
+# slot-group scaling of the team / QB completion term (cr1, cr3) was not adopted: QB1 passing-yards calibration slope
+# worse by > 2 SE on 2019-22 (1.11 -> 1.19 / 1.17; scaling shrinks the QB spread on TE / RB targets).
+# Flag: TE1 catch-rate slope is a "minor" hit in both eras (0.42 -> 0.26, 0.44 -> 0.34; SE 0.17-0.28), no mechanism.
+fit_date = "2026-12-05"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+b_wr = 0.04
+b_te = 0.03
+b_rb = 0.22
+
+[catch_rate_v23]
+# v2.3 step 2 (docs/v23_catch_rate_plan.md; report only, NOT in any live version). Read by remeasure only for the
+# variant tokens _cr4 (C1), _ta (throwaway shift) and _cr5 (C2 intercepts). Baseline = v2.2 + V1 (target counting
+# fix, props rule exemption E1). Fit with `python -m nflsim.pbp_stage3.v23_catch_rate fit-ta` / `fit-b c1|c2`:
+# ta = log((real - 0.15) / (sim - 0.15)) of untargeted throws per team-game (0.15 = sim spikes per team-game, both
+# sides count them); b_<group> = logit(real) - logit(sim) of the pooled catch rate of WR1-3 / TE1 / RB1-2, players
+# who played. Split "pre" is used by the 2019-24 screen runs, split "ho" by the holdout runs (2026 test). Nothing from
+# 2026 is in any value.
+
+[catch_rate_v23.pre]
+fit_date = "2026-12-06"
+fit_data = "2019-24 screen runs (plain_av_dir_pm_gs4_cu12_tf, live engine config), in sample"
+ta = -0.3822          # untargeted sim 1.937 vs real 1.369
+c1_b_wr = -0.0888     # catch rate sim 0.6548 vs real 0.6344
+c1_b_te = -0.1155     # sim 0.7225 vs real 0.6988
+c1_b_rb = 0.0419      # sim 0.7662 vs real 0.7736
+# C2 intercepts: fit on the shift-only run plain_av_dir_pm_gs4_cu12_tf_ta (untargeted after the shift 1.454 vs 1.369)
+c2_b_wr = -0.0866     # catch rate sim 0.6543 vs real 0.6344
+c2_b_te = -0.1096     # sim 0.7213 vs real 0.6988
+c2_b_rb = 0.0460      # sim 0.7655 vs real 0.7736
+
+[catch_rate_v23.ho]
+fit_date = "2026-12-06"
+fit_data = "2025 holdout run (2025 games, engine fit 2022-24, _avfix prep; plain_av_dir_pm_gs4_cu12_tf_rs), out of sample"
+ta = -0.2307          # untargeted sim 1.903 vs real 1.542
+c1_b_wr = -0.1614     # catch rate sim 0.6575 vs real 0.6203
+c1_b_te = -0.0244     # sim 0.7218 vs real 0.7169
+c1_b_rb = 0.0918      # sim 0.7678 vs real 0.7837
+# C2 intercepts: fit on the 2025 shift-only run ..._tf_ta_rs (untargeted after the shift 1.598 vs 1.542)
+c2_b_wr = -0.1566     # catch rate sim 0.6565 vs real 0.6203
+c2_b_te = -0.0192     # sim 0.7208 vs real 0.7169
+c2_b_rb = 0.0954      # sim 0.7671 vs real 0.7837

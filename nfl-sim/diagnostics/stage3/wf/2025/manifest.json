@@ -1,0 +1,23 @@
+{
+ "season": 2025,
+ "engine_fit_seasons": [
+  2022,
+  2023,
+  2024
+ ],
+ "stage3_fit_seasons": [
+  2022,
+  2023,
+  2024
+ ],
+ "availability_fit_seasons": [
+  2022,
+  2023,
+  2024
+ ],
+ "kickoff_fit_seasons": [
+  2025
+ ],
+ "engine_config": "config/walkforward/pbp_engine_2025.toml",
+ "stage3_config": "config/walkforward/pbp_stage3_2025.toml"
+}
