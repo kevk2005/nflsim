@@ -117,8 +117,10 @@ def main(argv=None) -> int:
         elif not a.dry_run:
             J2.sync_data(log)
         if not a.dry_run and not a.grade_only:
-            from .forward_v2 import fetch_rosters_weekly
-            log(f"weekly rosters: {fetch_rosters_weekly(a.season)}")
+            # availability input fix (pbp-v2.1-avail): fresh weekly rosters + injury report, player list rebuilt;
+            # any fetch failure raises -> the job stops and alerts instead of running with the old list
+            from nflsim import live_avail as LA
+            LA.prepare(a.season, log)
         if a.grade_only:
             for m in grade_pending(a.season, log):
                 FO.alert(m)
@@ -134,6 +136,9 @@ def main(argv=None) -> int:
             FO.alert(f"v2.1 Saturday week {week} skipped: the injury file has no final statuses yet (Tuesday prediction stands)")
             ping(True)
             return 0
+        if not a.dry_run:
+            from nflsim import live_avail as LA
+            LA.ghost_check(a.season, week, log)
         if a.dry_run:
             log(f"dry run: week {week}")
             return 0

@@ -167,6 +167,46 @@ def _status_out(seasons) -> set:
     return set(zip(inj["season"], inj["week"], inj["team"], inj["gsis_id"]))
 
 
+AVAIL_FROM = 2026   # availability input fix (live_avail.py, pbp-v2-avail / pbp-v2.1-avail): seasons it applies to
+
+
+def _roster_unavailable(seasons) -> dict:
+    """(season, team, player) -> [(week, roster status)] from the nflverse weekly rosters, seasons >= AVAIL_FROM.
+    Input-bug fix (2026-12-06): the 2025+ depth-chart snapshots keep reserve-list players (IR / PUP / suspended),
+    which the injury report never lists. A missing roster file for such a season is an error (no silent fallback)."""
+    import polars as pl
+    from .ingest import RAW
+    out = defaultdict(list)
+    for s in seasons:
+        if s < AVAIL_FROM:
+            continue
+        f = RAW / "rosters_weekly" / f"{s}.parquet"
+        if not f.exists():
+            raise FileNotFoundError(f"{f} missing: the availability fix needs the {s} weekly rosters")
+        r = pl.read_parquet(f, columns=["gsis_id", "team", "week", "status"]).drop_nulls(["gsis_id", "week"])
+        for p, t, w, st in r.unique(["gsis_id", "team", "week"]).sort("week").iter_rows():
+            out[(s, t, p)].append((int(w), st))
+    return out
+
+
+def _unavailable_status(unav: dict, season: int, week: int, team: str, pid: str):
+    """The roster status that rules the player out for this game, or None. Same week: any status but ACT (RES
+    reserve lists, INA game-day inactive, DEV practice squad, CUT ...). Week not published yet: his latest earlier
+    status carries forward, except INA (a game-day status)."""
+    lst = unav.get((season, team, pid))
+    if not lst:
+        return None
+    prev = [x for x in lst if x[0] <= week]
+    if not prev:
+        return None
+    w, st = prev[-1]
+    if st is None or st == "ACT":
+        return None
+    if w == week or st != "INA":
+        return st
+    return None
+
+
 def build_roles(games: pd.DataFrame, player_games: pd.DataFrame) -> pd.DataFrame:
     """Pregame offensive roster per team-game: depth-chart players (rank within
     position) plus players active for the team in its previous game of the same
@@ -195,6 +235,7 @@ def build_roles(games: pd.DataFrame, player_games: pd.DataFrame) -> pd.DataFrame
         dn["ts"] = pd.to_datetime(dn["dt"], utc=True).dt.tz_localize(None)
         snaps_by_team = {t: x.sort_values("ts") for t, x in dn.groupby("team")}
     out_set = _status_out(seasons)
+    unav = _roster_unavailable(seasons)
 
     prev_active = {}   # team -> (season, players active in the team's previous game)
     pg_by_game = {k: v for k, v in player_games.groupby("game_id")}
@@ -226,7 +267,7 @@ def build_roles(games: pd.DataFrame, player_games: pd.DataFrame) -> pd.DataFrame
                 seen = set()
                 if arr is not None:
                     for pid, pos, rk in arr:
-                        if (g.season, g.week, t, pid) in out_set:
+                        if (g.season, g.week, t, pid) in out_set or _unavailable_status(unav, g.season, g.week, t, pid):
                             continue
                         rows.append((g.game_id, t, pid, pos, int(rk), "depth_chart"))
                         seen.add(pid)
@@ -234,7 +275,7 @@ def build_roles(games: pd.DataFrame, player_games: pd.DataFrame) -> pd.DataFrame
                 for pid in (prev_ids if prev_season == g.season else []):
                     if pid in seen or listed_team.get(pid, t) != t:
                         continue
-                    if (g.season, g.week, t, pid) in out_set:
+                    if (g.season, g.week, t, pid) in out_set or _unavailable_status(unav, g.season, g.week, t, pid):
                         continue
                     pos = pos_map.get(pid)
                     if pos in SKILL:
