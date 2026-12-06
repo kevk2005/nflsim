@@ -80,6 +80,7 @@ JOBS = {   # name: (games, stage3 QB term, anchored, split rule)
     "on_s3_g10": ("change", True, True, 0.10), "on_s3_g20": ("change", True, True, 0.20),
     "ctl_s2": ("regular", False, True, None),
     "ho_all": ("all", True, True, None),          # holdout: every played game, Stage 3 QB term
+    "ho_all_s2": ("all", False, True, None),      # same games, Stage 2 QB handling (forward v1; QB-yards ladder 2026-12-06)
 }
 DEFAULT_JOBS = ["off_s2", "off_s3", "on_s2", "on_s3", "ctl_s2"]   # the split jobs were settled 2026-12-04
 

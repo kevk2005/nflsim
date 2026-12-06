@@ -550,6 +550,11 @@ def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFr
 
 def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) -> pl.DataFrame:
     gs = None
+    # QB passing-yards ladder (user 2026-12-06, report only): token _ua = no anchor shift (as the blind "unanchored"
+    # mode); lad0 in the holdout group = the v1 engine with Stage 2 QB handling (job ho_all_s2), i.e. forward v1
+    ua = "_ua" in base
+    noyac = "_noyac" in base            # ladder split: slot YAC shift off (share calibration + goal line kept)
+    base = base.replace("_ua", "").replace("_noyac", "")
     if base.endswith("_rs") and "_gs" not in base and base[:-3] in MODELS:   # <model>_rs: anchors re-solved
         base = base[:-3]
     if "_gs" in base:            # <model>_gs<n>: shared game factor GS[n], anchors = Part C's screen re-solve (plain_rs)
@@ -563,6 +568,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     mcu = re.search(r"_cu(\d+)", variant)
     cu = CU[int(mcu.group(1))] if mcu else None
     job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
+    if group == "ho" and base == "lad0":
+        job = "ho_all_s2"
     resolve = (mode == "final" and MODELS[base] is not None) or variant.endswith("_rs")
     if gs is not None and mode == "screen" and not variant.endswith("_rs"):
         games, R, shift, gap = B.select(job)
@@ -632,6 +639,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             import tomllib
             from . import qb_scramble as QS
             extra["yac_shift"] = np.array(tomllib.loads(U.S3_CFG.read_text())["ypt_calibration"]["yac_shift"])
+            if noyac:
+                extra["yac_shift"] = np.zeros_like(extra["yac_shift"])
             extra["qb_yds"] = np.array(tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("qb_yds", [0.0, 0.0]))
             extra["run_k"] = float(tomllib.loads(U.S3_CFG.read_text()).get("run_ypc_shrink", {}).get("k", 1.0))
             sc = QS.game_shift(games)
@@ -667,6 +676,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
                     miss += 1
     log(f"{group}/{variant}: inputs {time.time() - t0:.0f} s ({miss} team-games without usage rows)")
     pair = (lambda k: None) if usage is None else (lambda k: (usage[(gid[k], ht[k])], usage[(gid[k], at[k])], cut, extra))
+    if d is None and ua:
+        d = np.zeros((games.height, 2))
+        log(f"{group}/{variant}: unanchored (no anchor shift)")
     if d is None:
         af = B.OUT / "cache" / f"anchor3_{B._hash('anchor3', key)}.npz"
         if af.exists():

@@ -2,6 +2,9 @@
 
 v1 = the frozen forward-v1 engine (pbp-forward-v1; Stage 2 engine, no Stage 3 usage / availability model; remeasure model v1 = usage None; engine code differs from the tag only by the off-by-default v2.3 target fix) on v2.1's game config config/holdout/pbp_engine_2026.toml (2023-25 fit, data before 2026-09-01). v2.1 = plain_av_dir_pm_rs on the same config; v2.2 refit = pbp-v2.2-method on config/holdout/pbp_engine_2026_v22.toml. All three: team ratings / tendencies walk-forward per game, anchored to the schedule lines (weeks 1-13) and unanchored (weeks 7-11), 1000 sims per game, and the same corrected 2026 player-to-slot mapping (roster status != ACT or Out / Doubtful removed). Live v1 maps players from the raw depth chart (reserve-list 'ghosts' possible); here it gets the corrected mapping, so this compares the models on equal inputs, not v1 as it would have run live.
 
+
+**Correction (2026-12-06, after the QB-yards ladder, `diagnostics/pbp_qb_yards_ladder.md`):** the holdout / backtest job `ho_all` turns on the Stage 3 QB term, so "v1" in this report is the v1 engine **plus v2's Stage 3 QB term**, not exactly forward v1 (Stage 2 QB handling). With forward v1's QB handling, unanchored weeks 7-11 QB1 passing yards bias is +3.5 instead of +1.5 (200-sim ladder run; job `ho_all_s2`).
+
 ## Weeks 7-11 game report
 
 ### Averages, players who played (unanchored): bias = model - real
