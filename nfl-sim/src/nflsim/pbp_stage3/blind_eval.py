@@ -346,6 +346,16 @@ def props_report() -> list[str]:
                    "mins_before_kickoff": [float((pr["commence_time"] - ts).dt.total_seconds().min() / 60),
                                            float((pr["commence_time"] - ts).dt.total_seconds().max() / 60)]})
     pr = pr[~early]
+    # reviewed name aliases for the props test only (user 2026-12-06; data only, config/props_name_aliases.csv): a
+    # book name that odds_feed.PlayerMapper left unmatched gets the reviewed player id when his team is in the game
+    al = pd.read_csv(D.ROOT / "config" / "props_name_aliases.csv")
+    amap = {(int(r.season), r.team, r.book_name): r.gsis_id for r in al.itertuples()}
+    miss = pr["player_id"].isna()
+    fill = [next((amap.get((int(g[:4]), t, nm)) for t in g.split("_")[2:4] if (int(g[:4]), t, nm) in amap), None)
+            for g, nm in zip(pr.loc[miss, "game_id"], pr.loc[miss, "player_raw"])]
+    pr = pr.copy()
+    pr.loc[miss, "player_id"] = fill
+    TIMING["alias_rows"] = int(pd.notna(pd.Series(fill, dtype=object)).sum())
     pred = load_pred("anchored").filter(pl.col("week").is_between(1, 7) & pl.col("player_id").is_not_null()).to_pandas()
     pred = pred.set_index(["game_id", "player_id", "stat"])
     act = actual_lines().to_pandas().set_index(["game_id", "player_id"])
@@ -410,7 +420,8 @@ def props_report() -> list[str]:
           "Hypothetical flat-bet ROI: 1 unit on the side the model favours, paid at the median over books of each book's "
           "closing payout (decimal odds - 1) for that side; "
           "results only, not a recommendation.", "",
-          f"Matched {len(R)} player-markets; skipped: {unmatched}.", ""]
+          f"Matched {len(R)} player-markets; skipped: {unmatched}. Reviewed name aliases filled "
+          f"{TIMING.get('alias_rows', 0)} line rows (config/props_name_aliases.csv).", ""]
     eps = 1e-4
 
     def ll(p, y):

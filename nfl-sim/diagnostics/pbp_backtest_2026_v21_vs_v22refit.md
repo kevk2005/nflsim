@@ -105,15 +105,15 @@ Each version on its own matched set; market log loss shown per set. Lower is bet
 
 | market | n v2.1 | model - market v2.1 | blend - market v2.1 | n v2.2 refit | model - market v2.2 refit | blend - market v2.2 refit | n v2.2 old fit | model - market v2.2 old fit | blend - market v2.2 old fit |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| receiving_yards | 1310 | +0.0291 | +0.0065 | 1310 | +0.0292 | +0.0067 | 1310 | +0.0283 | +0.0061 |
-| receptions | 1303 | +0.0435 | +0.0111 | 1303 | +0.0424 | +0.0106 | 1303 | +0.0429 | +0.0107 |
+| receiving_yards | 1315 | +0.0289 | +0.0064 | 1315 | +0.0291 | +0.0066 | 1315 | +0.0282 | +0.0060 |
+| receptions | 1308 | +0.0434 | +0.0111 | 1308 | +0.0422 | +0.0105 | 1308 | +0.0428 | +0.0107 |
 | rushing_yards | 632 | +0.0300 | +0.0028 | 632 | +0.0229 | -0.0005 | 632 | +0.0242 | +0.0003 |
 | rush_attempts | 407 | +0.0458 | +0.0080 | 407 | +0.0456 | +0.0080 | 407 | +0.0476 | +0.0094 |
 | passing_yards (QB: low sample) | 211 | +0.0039 | -0.0016 | 211 | +0.0075 | +0.0001 | 211 | +0.0099 | +0.0013 |
 | pass_attempts (QB: low sample) | 211 | +0.0234 | +0.0054 | 211 | +0.0202 | +0.0040 | 211 | +0.0206 | +0.0044 |
 | completions (QB: low sample) | 211 | +0.0138 | +0.0000 | 211 | +0.0139 | -0.0003 | 211 | +0.0115 | -0.0013 |
 | passing_tds (QB: low sample) | 211 | +0.0056 | +0.0013 | 211 | +0.0043 | +0.0008 | 211 | +0.0051 | +0.0011 |
-| anytime_td | 2308 | +0.0068 | +0.0010 | 2308 | +0.0050 | +0.0002 | 2308 | +0.0054 | +0.0003 |
+| anytime_td | 2321 | +0.0066 | +0.0009 | 2321 | +0.0048 | +0.0001 | 2321 | +0.0052 | +0.0003 |
 
 ### Receiving markets by the side the model favours
 
@@ -121,7 +121,7 @@ Model side = over if model P(over) > market P(over), else under. Won = share of 
 
 | market | side | n v2.1 | won v2.1 | model - market LL v2.1 | n v2.2 refit | won v2.2 refit | model - market LL v2.2 refit | n v2.2 old fit | won v2.2 old fit | model - market LL v2.2 old fit |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| receiving_yards | over | 615 | 47.2% | +0.0287 | 601 | 45.8% | +0.0281 | 605 | 46.1% | +0.0280 |
-| receiving_yards | under | 695 | 52.4% | +0.0294 | 709 | 51.2% | +0.0302 | 705 | 51.5% | +0.0285 |
-| receptions | over | 575 | 45.7% | +0.0326 | 589 | 46.7% | +0.0318 | 580 | 46.4% | +0.0345 |
-| receptions | under | 728 | 51.2% | +0.0521 | 714 | 52.0% | +0.0512 | 723 | 51.7% | +0.0496 |
+| receiving_yards | over | 616 | 47.2% | +0.0282 | 603 | 45.9% | +0.0275 | 606 | 46.2% | +0.0276 |
+| receiving_yards | under | 699 | 52.2% | +0.0296 | 712 | 51.1% | +0.0305 | 709 | 51.3% | +0.0287 |
+| receptions | over | 576 | 45.7% | +0.0334 | 591 | 46.7% | +0.0324 | 581 | 46.3% | +0.0353 |
+| receptions | under | 732 | 51.2% | +0.0513 | 717 | 52.0% | +0.0503 | 727 | 51.7% | +0.0488 |
