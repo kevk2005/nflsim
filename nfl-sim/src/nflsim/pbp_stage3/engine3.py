@@ -43,6 +43,9 @@ from nflsim.pbp_engine.data import PERSONNEL, PERSONNEL_NAMES, ROOT
 from nflsim.pbp_engine.features import N_US, onehot
 
 ONFIELD_CFG = ROOT / "config" / "pbp_stage3_onfield.toml"
+from . import walkforward as _WF
+if _WF.SEASON:
+    ONFIELD_CFG = _WF.onfield_cfg()
 _ONF = None
 NS = len(E.SLOTS)
 POS_OF_SLOT = np.array(["QB", "QB", "RB", "RB", "RB", "RB", "WR", "WR", "WR", "WR", "WR", "TE", "TE", "TE"])

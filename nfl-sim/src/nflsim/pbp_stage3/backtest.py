@@ -63,6 +63,19 @@ if HOLDOUT:
     SEASONS = [HOLDOUT]
     DATA_BEFORE = HOLDOUT_AS_OF
     OUT = ROOT / "diagnostics" / "stage3" / "holdout" / (str(HOLDOUT) + os.environ.get("NFLSIM_S3_HOLDOUT_SUFFIX", ""))
+# walk-forward split (props rule v2.1, walkforward.py): NFLSIM_WF_SEASON=<s> uses the split's engine and Stage 3
+# configs; fit screens run on F = s-3 .. s-1 (wf/<s>/fit); with NFLSIM_S3_HOLDOUT=<s> the test season (wf/<s>).
+from . import walkforward as WF
+if WF.SEASON:
+    CFG = WF.engine_cfg()
+    S3_CFG = WF.stage3_cfg()
+    if HOLDOUT:
+        assert HOLDOUT == WF.SEASON, "NFLSIM_S3_HOLDOUT must equal NFLSIM_WF_SEASON"
+        OUT = WF.OUT_DIR / str(WF.SEASON)
+    else:
+        SEASONS = list(WF.prior(WF.SEASON))
+        DATA_BEFORE = dt.date(WF.SEASON, 3, 1)
+        OUT = WF.OUT_DIR / str(WF.SEASON) / "fit"
 CONTROL_GAMES = 400   # fixed random sample of regular-starter games (seed SEED)
 # 6 physical cores: measured 2026-12-04, total sims/s 608 (1 process), 1452 (3), 2050 (6), 2229 (9)
 WORKERS = 6

@@ -49,7 +49,7 @@ TUNE_FIRST, TUNE_THROUGH = 2019, 2024   # settings are tuned on these seasons; 2
 # Walk-forward split (props rule v2.1, user 2026-12-06): NFLSIM_WF_SEASON=<s> moves every tuned / fitted Stage 2
 # window to the 3 prior seasons s-3 .. s-1. Unset: the original windows (bit-identical behaviour).
 import os as _os
-WF_SEASON = int(_os.environ.get("NFLSIM_WF_SEASON", "0")) or None
+WF_SEASON = int(_os.environ.get("NFLSIM_WF_SEASON") or 0) or None
 if WF_SEASON:
     TUNE_FIRST, TUNE_THROUGH = WF_SEASON - 3, WF_SEASON - 1
 LEAGUE_WINDOW_DAYS = 380     # league mean EPA: trailing ~1 year of plays strictly before the game date

@@ -41,8 +41,9 @@ from nflsim.ratings.engine import RatingConfig, run_ctx
 
 GROUPS = ["round1", "round2_3", "round4_7", "undrafted"]
 EXP_CAP = 4                  # years in the league beyond this add nothing to the prior
-FIT_SEASONS = (2019, 2020, 2021, 2022)
-CHECK_SEASONS = (2023, 2024)
+from . import walkforward as _WF
+FIT_SEASONS = _WF.fit((2019, 2020, 2021, 2022))
+CHECK_SEASONS = _WF.check((2023, 2024))
 
 
 @dataclass(frozen=True)

@@ -43,7 +43,8 @@ AV_SLOTS = ["RB1", "RB2", "WR1", "WR2", "WR3", "TE1"]
 GROUP = {"RB1": "RB", "RB2": "RB", "WR1": "WR", "WR2": "WR", "WR3": "WR", "TE1": "TE"}
 GROUPS = ("RB", "WR", "TE")
 EXIT_WINDOW = 0.6
-FIT, CHECK = (2019, 2020, 2021, 2022), (2023, 2024)
+from . import walkforward as _WF
+FIT, CHECK = _WF.fit_availability((2019, 2020, 2021, 2022)), _WF.check((2023, 2024))   # split: s-3..s-1 minus 2021 (rule v2.1)
 LIVE = (2019, 2020, 2022, 2023, 2024)       # live config (forward track): 2019-24 without 2021 (user 2026-12-05)
 COVID_ABBR = "R59"                          # nflverse weekly rosters: Reserve/COVID-19 (2020-21 only)
 

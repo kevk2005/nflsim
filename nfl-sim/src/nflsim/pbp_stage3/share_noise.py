@@ -31,7 +31,8 @@ from nflsim.pbp_engine.engine import SLOTS
 
 from .backtest import S3_CFG
 
-FIT, CHECK = (2019, 2020, 2021, 2022), (2023, 2024)
+from . import walkforward as _WF
+FIT, CHECK = _WF.fit((2019, 2020, 2021, 2022)), _WF.check((2023, 2024))
 # kind -> group -> usage classes (usage.CLS indices: QB1 0, QB2 1, RB1 2, RB2 3, RB3+FB 4, WR1 5, WR2 6, WR3 7,
 # WR4+ 8, TE1 9, TE2+ 10)
 CLS_IDX = {"RB1": 2, "RB2": 3, "RB3+FB": 4, "WR1": 5, "WR2": 6, "WR3": 7, "WR4+": 8, "TE1": 9, "TE2+": 10}

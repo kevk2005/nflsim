@@ -40,7 +40,8 @@ LAST = HIST_SEASONS[-1] + 1        # tables keyed by season run through the seas
 # ruled out on the final injury report removed (default), or the Tuesday-information table (stage3/tuesday.py).
 # Fitted tables (slot classes of past touches, slot snap means) always use SL.OUT.
 ROLES = [SL.OUT]
-FIT = (2019, 2020, 2021, 2022)
+from . import walkforward as _WF
+FIT = _WF.fit((2019, 2020, 2021, 2022))
 BUCKETS = ["normal", "passing", "short_goal", "red_zone"]
 CLS = ["QB1", "QB2", "RB1", "RB2", "RB3+FB", "WR1", "WR2", "WR3", "WR4+", "TE1", "TE2+", "other"]
 _CLS_OF = {"QB1": 0, "QB2": 1, "RB1": 2, "RB2": 3, "RB3": 4, "FB": 4, "WR1": 5, "WR2": 6, "WR3": 7, "WR4": 8,
@@ -145,7 +146,7 @@ def write_cutoffs(f: dict):
     raw = raw.rstrip("\n") + (
         "\n\n[usage_buckets]\n# Touch situation buckets (stage3/usage.py), user spec 2026-12-04; cutoffs fit on 2019-22 where the\n"
         "# depth-slot mix of carries / targets shifts most (log-likelihood gain, coordinate search over CUT_GRID).\n"
-        f"fit_date = \"{dt.date.today().isoformat()}\"\nfit_seasons = [2019, 2020, 2021, 2022]\n"
+        f"fit_date = \"{dt.date.today().isoformat()}\"\nfit_seasons = {list(FIT)}\n"
         f"buckets = {BUCKETS}\n".replace("'", '"') +
         f"long = {c['long']}        # 2nd-and-long: to go >= this\n"
         f"two_min = {c['two_min']}    # seconds left in either half\n"
@@ -410,7 +411,7 @@ def write_settings(sel: dict):
              "# halflife), last season x carry. Settings per kind and candidate fit on 2019-22 (log-loss of who got",
              "# each touch among the team's active players); the prior is chosen by the one-SE rule (leave one season",
              "# out); plain vs bucketed is chosen on props in the sims.",
-             f"fit_date = \"{dt.date.today().isoformat()}\"", "fit_seasons = [2019, 2020, 2021, 2022]"]
+             f"fit_date = \"{dt.date.today().isoformat()}\"", f"fit_seasons = {list(FIT)}"]
     for kind, v in sel.items():
         for name, st in v["settings"].items():
             key = f"{kind}.{name.replace(', ', '_').replace(' ', '_')}"

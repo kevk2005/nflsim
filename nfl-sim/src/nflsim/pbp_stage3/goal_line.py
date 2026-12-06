@@ -32,7 +32,8 @@ from . import qb_scramble as QS
 from . import usage as U
 from .backtest import S3_CFG
 
-FIT = (2019, 2020, 2021, 2022)
+from . import walkforward as _WF
+FIT = _WF.fit((2019, 2020, 2021, 2022))
 GL_YL, RZ_YL = 10, 20
 K_GRID = [5, 10, 20, 40, 80, 160]
 H_GRID = [8, 16, 32, None]
@@ -170,7 +171,7 @@ def main(argv=None):
             "# Goal-line carries / red-zone targets (stage3/goal_line.py, user 2026-12-05): per-QB walk-forward share of",
             "# team designed carries at the 10 or closer (shrunk to the league starter rate with K carries), RB1/RB2/rest",
             "# carry multipliers there, red-zone (20 or closer) target multipliers by slot group. Fit 2019-22.",
-            f'fit_date = "{dt.date.today().isoformat()}"', "fit_seasons = [2019, 2020, 2021, 2022]",
+            f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(FIT)}",
             f"K = {pick[0]}", f"halflife = {pick[1] or 0}", f"halflife_none = {str(pick[1] is None).lower()}",
             f"carry = {pick[2]}",
             "car_mult = [" + ", ".join(f"{v:.4f}" for v in m) + "]    # " + ", ".join(CAR_CLS),

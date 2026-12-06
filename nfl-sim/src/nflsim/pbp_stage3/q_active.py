@@ -18,6 +18,8 @@ import polars as pl
 from nflsim.pbp_engine import data as D
 
 from .backtest import S3_CFG
+from . import walkforward as _WF
+FIT = _WF.fit((2019, 2020, 2021, 2022))   # walk-forward split: s-3..s-1 (walkforward.py)
 
 GROUPS = ("RB", "WR", "TE")
 PRACTICE = {"Did Not Participate In Practice": "dnp", "Limited Participation in Practice": "limited",
@@ -64,7 +66,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args(argv)
-    tr, ck = table(range(2019, 2023)), table(range(2023, 2025))
+    tr, ck = table(FIT), table(_WF.check((2023, 2024)))
     r = fit(tr)
     one = float(tr["y"].mean())
     y = ck["y"].to_numpy()
@@ -83,7 +85,7 @@ def main(argv=None):
         lines = ["", "[q_active]",
                  "# P(active | Questionable on the final report) by position group and final practice status, shrunk to the",
                  f"# group's pooled rate with K = {K} reports (stage3/q_active.py). Fit 2019-22; active = any off/ST snap.",
-                 f'fit_date = "{dt.date.today().isoformat()}"', "fit_seasons = [2019, 2020, 2021, 2022]"]
+                 f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(FIT)}"]
         lines += [f"{g} = {{ " + ", ".join(f'{k} = {v:.4f}' for k, v in sorted(r[g].items())) + " }" for g in GROUPS]
         raw = raw.rstrip(NL) + NL + NL.join(lines) + NL
         tomllib.loads(raw)

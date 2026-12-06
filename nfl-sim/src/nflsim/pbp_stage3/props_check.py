@@ -39,7 +39,8 @@ if B.HOLDOUT:                                  # 2025-26 holdout: one group, eve
     GROUPS = {"ho": "ho_all"}
 SL = {s: SLOTS.index(s) for s in ("QB1", "RB1", "RB2", "WR1", "WR2", "WR3", "TE1")}
 RUSH_SLOTS = list(range(len(SLOTS)))
-FIT, CHECK = (2019, 2020, 2021, 2022), (2023, 2024)
+from . import walkforward as _WF
+FIT, CHECK = _WF.fit((2019, 2020, 2021, 2022)), _WF.check((2023, 2024))
 MD = ROOT / "diagnostics" / "pbp_stage3_props_width.md"
 
 # stat -> (layer, position group)

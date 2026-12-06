@@ -8,6 +8,8 @@ Half-life chosen on 2019-22 by weighted squared error (one SE, the longest half-
 2023-24 is the check."""
 from __future__ import annotations
 
+from . import qb_ratings as _WFQ  # noqa: E402
+
 import argparse
 import datetime as dt
 import tomllib
@@ -90,7 +92,7 @@ def main(argv=None):
             "# Walk-forward backup drop-off c (stage3/walk_c.py): per game, the dropback- and recency-weighted mean of",
             "# (y - lam x gap) over earlier QB-change team-games from 2016; replaces the constant c in qb_term.",
             "# 2019-22 cannot separate half-lives (all within one SE); 1 season chosen a priori (recency weighting), 2023-24 check.",
-            f'fit_date = "{dt.date.today().isoformat()}"', "fit_seasons = [2019, 2020, 2021, 2022]", "history_from = 2016",
+            f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(_WFQ.FIT_SEASONS)}", "history_from = 2016",
             f"halflife = {pick or 0}", f"halflife_none = {str(pick is None).lower()}", "enabled = true"]) + NL
         tomllib.loads(raw)
         S3_CFG.write_text(raw)

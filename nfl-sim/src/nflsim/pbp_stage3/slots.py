@@ -38,7 +38,8 @@ from .backtest import S3_CFG
 OUT = Path(os.environ["NFLSIM_S3_ROLES"]) if os.environ.get("NFLSIM_S3_ROLES") else D.PROCESSED / "stage3_roles.parquet"
 POSITIONS = ("RB", "FB", "WR", "TE")
 SEASONS = list(range(2016, 2027))
-FIT = (2019, 2020, 2021, 2022)
+from . import walkforward as _WF2
+FIT = _WF2.fit((2019, 2020, 2021, 2022))
 GRID = {"halflife": [0.5, 1, 1.5, 2, 3, 6, None], "carry": [0.0, 0.25, 0.5, 1.0], "M": [0.1, 0.25, 0.5, 1, 2]}
 
 
@@ -195,7 +196,7 @@ def write_config(f: dict):
         raw = raw.split("\n[snap_slots]")[0].rstrip("\n") + "\n"
     raw += (f"\n[snap_slots]\n# Item 0: walk-forward snap share for depth-slot ranks (stage3/slots.py); fit on 2019-22 by\n"
             f"# next-game snap-share error, simplest within one SE of the best {f['best']}.\n"
-            f"fit_date = \"{dt.date.today().isoformat()}\"\nfit_seasons = [2019, 2020, 2021, 2022]\n"
+            f"fit_date = \"{dt.date.today().isoformat()}\"\nfit_seasons = {list(FIT)}\n"
             f"halflife = {hl if hl is not None else 0}\nhalflife_none = {'true' if hl is None else 'false'}\n"
             f"carry = {c}\nM = {M}\nrmse = {f['rmse']:.4f}\nrmse_chart_rank_table = {f['chart_rank_rmse']:.4f}\n")
     tomllib.loads(raw)
@@ -221,6 +222,9 @@ def main(argv=None):
 
 # --------------------------------------------------------------------------- on-field weights on snap slots
 ONFIELD_CFG = ROOT / "config" / "pbp_stage3_onfield.toml"
+from . import walkforward as _WF
+if _WF.SEASON:
+    ONFIELD_CFG = _WF.onfield_cfg()
 
 
 def fit_onfield(log=print) -> dict:

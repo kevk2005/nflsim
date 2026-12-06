@@ -23,7 +23,8 @@ from nflsim.pbp_engine import team_ratings as TR
 from . import usage as U
 from .backtest import S3_CFG
 
-FIT = (2019, 2020, 2021, 2022)
+from . import walkforward as _WF
+FIT = _WF.fit((2019, 2020, 2021, 2022))
 K_GRID = [25, 50, 100, 200, 400, 800]
 H_GRID = [4, 8, 16, 32, None]
 C_GRID = [0.25, 0.5, 1.0]
@@ -139,7 +140,7 @@ def main(argv=None):
             "# Walk-forward per-QB scramble rate (stage3/qb_scramble.py): shrunk to the previous seasons' league rate",
             "# with K dropbacks; engine3 adds log(rate / league) to the scramble logit while the starter plays.",
             "# Fit 2019-22 starters, binomial log-likelihood, one SE (most shrinkage, longest memory).",
-            f'fit_date = "{dt.date.today().isoformat()}"', "fit_seasons = [2019, 2020, 2021, 2022]",
+            f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(FIT)}",
             f"K = {pick[0]}", f"halflife = {pick[1] or 0}", f"halflife_none = {str(pick[1] is None).lower()}",
             f"carry = {pick[2]}", "enabled = true"]) + NL
         tomllib.loads(raw)

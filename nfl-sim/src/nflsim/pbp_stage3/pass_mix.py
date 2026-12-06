@@ -28,7 +28,8 @@ from scipy.optimize import minimize, minimize_scalar
 
 from .backtest import S3_CFG
 
-FIT, CHECK = (2019, 2020, 2021, 2022), (2023, 2024)
+from . import walkforward as _WF
+FIT, CHECK = _WF.fit((2019, 2020, 2021, 2022)), _WF.check((2023, 2024))
 NEUTRAL_SD = 14
 
 

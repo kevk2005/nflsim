@@ -17,6 +17,8 @@ import polars as pl
 
 from . import remeasure as RM
 from .backtest import OUT, S3_CFG
+from . import walkforward as _WF
+FIT = _WF.fit((2019, 2020, 2021, 2022))   # walk-forward split: s-3..s-1 (walkforward.py)
 
 SLOTS = ("RB1", "RB2")
 ADOPT = ("RB2",)          # decided 2026-12-05 on the 2023-24 check
@@ -55,7 +57,7 @@ def main(argv=None):
     a_ = ap.parse_args(argv)
     out = {}
     for sl in SLOTS:
-        p, y = rows(sl, range(2019, 2023))
+        p, y = rows(sl, FIT)
         a, b = fit_ab(p, y)
         out[sl] = (a, b)
         pc, yc = rows(sl, range(2023, 2025))
@@ -81,7 +83,7 @@ def main(argv=None):
             "# Post-hoc anytime-TD calibration (stage3/td_calib.py, user rule 2026-12-05: only because the goal-line usage",
             "# fix did not get RB1/RB2 there): P' = logistic(a + b logit(P)), fit 2019-22 screen re-measure team-games.",
             "# Applied to forward outputs only; sims unchanged.",
-            f'fit_date = "{dt.date.today().isoformat()}"', "fit_seasons = [2019, 2020, 2021, 2022]"]
+            f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(FIT)}"]
             + ["# RB1 not adopted: its layer fit 2019-22 but worsened the 2023-24 Brier (+0.0031, SE 0.0018); RB1s scored",
                "# more in 2023-24 (0.42 vs 0.38) and the uncalibrated sim was right there."]
             + [f"{sl} = [{a:.4f}, {b:.4f}]" for sl, (a, b) in out.items() if sl in ADOPT]) + NL
