@@ -252,7 +252,21 @@ def lp_tally(x, add):
             add(s, f"lp:{b}_{t}_gtd")
 
 
-def rz_counts(rows) -> list[dict]:
+def cu_phase(qtr, clock):
+    return "h1" if qtr <= 2 else ("q3" if qtr == 3 else ("q4a" if (qtr == 4 and clock > 300) else "q4b"))
+
+
+def cu_sd(d):
+    return ("t17" if d <= -17 else "t9" if d <= -9 else "t1" if d <= -1 else "tie" if d == 0 else
+            "l1" if d <= 8 else "l9" if d <= 16 else "l17")
+
+
+def cu_mb(m):
+    m = abs(m)
+    return "m0" if m <= 3 else ("m4" if m <= 8 else ("m9" if m <= 16 else "m17"))
+
+
+def rz_counts(rows, final=None) -> list[dict]:
     """Red-zone tallies for one sim's play log, per offense side (0 home, 1 away): plays inside the 20 by zone
     (1-5, 6-10, 11-20 yards to go to the goal) and type (designed run by a QB / by others, dropback), TDs on them
     (offensive), 4th-down calls (fg / punt / go) and red-zone trips with their result (TD, FG, other). Rows are the
@@ -261,6 +275,31 @@ def rz_counts(rows) -> list[dict]:
     add = lambda s, k, v=1: c[s].__setitem__(k, c[s].get(k, 0) + v)
     cur, trip, res = None, False, None
     deep, dfg = 999, False
+    q3 = None
+    dst = None              # drive start: (phase, score-difference bucket, offense score, defense score, game secs)
+    nplay = ndrop = 0
+
+    def gsec(x):
+        return (4 - min(x["qtr"], 4)) * 900 + x["clock"] if x["qtr"] <= 4 else 0.0
+
+    def close_cu(nxt):
+        # catch-up check (2026-12-05): per drive by phase and the offense's score difference at the start
+        if cur is None or dst is None:
+            return
+        ph, sd, so, sdf, g0 = dst
+        k = f"cu:{ph}_{sd}"
+        add(cur, f"{k}_n")
+        add(cur, f"{k}_plays", nplay)
+        add(cur, f"{k}_drop", ndrop)
+        if res == "td":
+            add(cur, f"{k}_td")
+        elif dfg:
+            add(cur, f"{k}_fg")
+        if nxt is not None:
+            pts = (nxt["home"] if cur == 0 else nxt["away"]) - so
+            add(cur, f"{k}_pts", max(pts, 0))
+            add(cur, f"{k}_secs", max(g0 - gsec(nxt), 0.0))
+            add(cur, f"{k}_m")              # drives with a measured result (points, time)
 
     def close():
         if cur is not None and trip:
@@ -278,12 +317,21 @@ def rz_counts(rows) -> list[dict]:
             continue
         s = x["pos"]
         if s != cur:
+            close_cu(x)
             close()
             cur, trip, res = s, False, None
             deep, dfg = 999, False
+            so, sdf = (x["home"], x["away"]) if s == 0 else (x["away"], x["home"])
+            dst = (cu_phase(x["qtr"], x["clock"]), cu_sd(so - sdf), so, sdf, gsec(x))
+            nplay = ndrop = 0
+        if k not in ("fg", "punt", "downs"):
+            nplay += 1
+            ndrop += k in RZ_DROP
         deep = min(deep, x["yl"])
         if k == "fg" and "GOOD" in x["desc"]:
             dfg = True
+        if q3 is None and x["qtr"] >= 4:
+            q3 = x["home"] - x["away"]
         lp_tally(x, add)
         if x["yl"] > 20:
             continue
@@ -304,7 +352,15 @@ def rz_counts(rows) -> list[dict]:
         if td:
             add(s, f"{z}_{t}_td")
             res = "td"
+    close_cu(None)
     close()
+    if final is not None and q3 is not None:      # margin from the end of Q3 to the final (home side's dict)
+        fm = final[0] - final[1]
+        b = cu_mb(q3)
+        add(0, f"cu:g_{b}_n")
+        add(0, f"cu:g_{b}_dabs", abs(fm) - abs(q3))
+        if q3 != 0 and np.sign(fm) != np.sign(q3):
+            add(0, f"cu:g_{b}_flip")
     return c
 
 
@@ -368,7 +424,8 @@ def _w(items, sims, flag):
         if rzl:                   # red-zone tallies per team-game (mean over sims in the mean column)
             tot = [{}, {}]
             for i_ in range(k * sims, (k + 1) * sims):
-                for s_, cc in enumerate(rz_counts(r.logs.get(i_, []))):
+                fin = (r.team[i_, 0, TS["points"]], r.team[i_, 1, TS["points"]])
+                for s_, cc in enumerate(rz_counts(r.logs.get(i_, []), final=fin)):
                     for kk, vv_ in cc.items():
                         tot[s_][kk] = tot[s_].get(kk, 0) + vv_
             for s_ in (0, 1):
@@ -384,7 +441,7 @@ def v1_code_key() -> str:
 
 def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
-    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally)) + PC.sim_code() + inspect.getsource(E3) + \
+    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally, cu_phase, cu_sd, cu_mb)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
         inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
