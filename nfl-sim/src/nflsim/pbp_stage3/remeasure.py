@@ -103,6 +103,8 @@ def _build_usage(items, sims):
             usage["run_k"] = extra["run_k"]
         if extra.get("lp"):
             usage["lp"] = extra["lp"]
+        if extra.get("cu"):
+            usage["cu"] = extra["cu"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -140,6 +142,22 @@ def _build_usage(items, sims):
 # anchor shift (pass and run, as backtest.apply_shift with W = 0.5), own random stream 17, fixed per game. gs on
 # the anchor-shift scale (about 75-90 points per unit for a team's own points).
 GS = {0: 0.0, 1: 0.025, 2: 0.04, 3: 0.055, 4: 0.047, 5: 0.053}      # 4 / 5: v2.2 backtest / live ([shared_game_factor])
+# v2.2 catch-up grid (engine3 Game3.kneel_check / _TT; user 2026-12-05): s_per = seconds the trailing team needs per
+# extra score (kneel when the clock after the kneels is under (scores needed - 1) x s_per; a 1-score lead reduces to
+# the v1 victory rule), lead_run = run-call logit shift for offenses up 9+ in the last 5:00 (the residual).
+# go_t9 = 4th-down go logit for offenses down 9-16 in Q4 before 5:00 (0.5 from logit(0.466) - logit(0.347));
+# tr_cmp = completion logit for offenses down 9+ in Q4 (fit to yards / plays per drive)
+CU = {0: None, 1: {"s_per": 60.0, "lead_run": 0.5}, 2: {"s_per": 120.0, "lead_run": 1.0},
+      3: {"s_per": 60.0, "lead_run": 0.5, "go_t9": 0.5},
+      4: {"s_per": 60.0, "lead_run": 0.5, "go_t9": 0.5, "tr_cmp": 0.3},
+      5: {"s_per": 60.0, "lead_run": 0.0, "go_t9": 0.5, "tr_cmp": 0.3},
+      # lead_run residual has no effect (cu4 = cu5), so 0; s_per 35 interpolated between 0 (v1 rule) and 60 on
+      # leaders' points per drive in the last 5:00 (up 9-16 and 17+)
+      6: {"s_per": 35.0, "lead_run": 0.0, "go_t9": 0.5, "tr_cmp": 0.3},
+      7: {"s_per": 35.0, "lead_run": 0.0, "go_t9": 0.5, "tr_cmp": 0.2},
+      # candidate (fit 2026-12-05 on 2019-22): tr_cmp interpolated on trailing offenses' yards per drive in Q4 (0 34.1,
+      # 0.2 35.5, 0.3 36.6, real 36.2); go_t9 raised by logit(0.466) - logit(0.420) after cu6 measured 0.420
+      8: {"s_per": 35.0, "lead_run": 0.0, "go_t9": 0.7, "tr_cmp": 0.25}}
 # v2.2 long-play fit grid (engine3 _LongQ; user 2026-12-05): air-yards stretch 21-40 / 41-60 yards out, run-yards
 # compression above run_t yards for runs 21-40 yards out. Variant suffix _lp<k>.
 LP = {0: None, 1: {"air20": 3.0, "air40": 2.0, "air60": 1.0, "run_t": 10.0, "run_c": 0.85},
@@ -286,17 +304,19 @@ def rz_counts(rows, final=None) -> list[dict]:
         # catch-up check (2026-12-05): per drive by phase and the offense's score difference at the start
         if cur is None or dst is None:
             return
-        ph, sd, so, sdf, g0 = dst
+        ph, sd, so, sdf, g0, y0 = dst
         k = f"cu:{ph}_{sd}"
+        pts = None if nxt is None else (nxt["home"] if cur == 0 else nxt["away"]) - so
+        td = (pts >= 6) if pts is not None else (res == "td")      # any offensive TD on the drive (fixed 2026-12-05)
         add(cur, f"{k}_n")
         add(cur, f"{k}_plays", nplay)
         add(cur, f"{k}_drop", ndrop)
-        if res == "td":
+        add(cur, f"{k}_yds", y0 - (0 if td else min(deep, y0)))
+        if td:
             add(cur, f"{k}_td")
         elif dfg:
             add(cur, f"{k}_fg")
         if nxt is not None:
-            pts = (nxt["home"] if cur == 0 else nxt["away"]) - so
             add(cur, f"{k}_pts", max(pts, 0))
             add(cur, f"{k}_secs", max(g0 - gsec(nxt), 0.0))
             add(cur, f"{k}_m")              # drives with a measured result (points, time)
@@ -313,7 +333,7 @@ def rz_counts(rows, final=None) -> list[dict]:
                 add(cur, f"dr:fg_{lp_band(deep)}")
     for x in rows:
         k = x["kind"]
-        if k not in RZ_OFF:
+        if k not in RZ_OFF and k not in ("kneel", "spike"):     # kneels / spikes belong to drives, as in pbp
             continue
         s = x["pos"]
         if s != cur:
@@ -322,14 +342,19 @@ def rz_counts(rows, final=None) -> list[dict]:
             cur, trip, res = s, False, None
             deep, dfg = 999, False
             so, sdf = (x["home"], x["away"]) if s == 0 else (x["away"], x["home"])
-            dst = (cu_phase(x["qtr"], x["clock"]), cu_sd(so - sdf), so, sdf, gsec(x))
+            dst = (cu_phase(x["qtr"], x["clock"]), cu_sd(so - sdf), so, sdf, gsec(x), x["yl"])
             nplay = ndrop = 0
+        if k in ("kneel", "spike"):
+            continue
         if k not in ("fg", "punt", "downs"):
             nplay += 1
             ndrop += k in RZ_DROP
         deep = min(deep, x["yl"])
         if k == "fg" and "GOOD" in x["desc"]:
             dfg = True
+        if x["down"] == 4 and x["qtr"] >= 3 and k in RZ_OFF and k != "downs":     # 4th-down calls by score state
+            so_, sd_ = (x["home"], x["away"]) if s == 0 else (x["away"], x["home"])
+            add(s, f"c4:{cu_phase(x['qtr'], x['clock'])}_{cu_sd(so_ - sd_)}_{'fg' if k == 'fg' else ('punt' if k == 'punt' else 'go')}")
         if q3 is None and x["qtr"] >= 4:
             q3 = x["home"] - x["away"]
         lp_tally(x, add)
@@ -443,7 +468,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally, cu_phase, cu_sd, cu_mb)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + str(CU) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -466,6 +491,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
         gs = GS[int(gsn.split("_")[0])]
     mlp = re.search(r"_lp(\d+)", variant)
     lp = LP[int(mlp.group(1))] if mlp else None
+    mcu = re.search(r"_cu(\d+)", variant)
+    cu = CU[int(mcu.group(1))] if mcu else None
     job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
     resolve = (mode == "final" and MODELS[base] is not None) or variant.endswith("_rs")
     if gs is not None and mode == "screen" and not variant.endswith("_rs"):
@@ -513,6 +540,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
         extra = {} if gs is None else {"gs": gs}
         if lp:
             extra["lp"] = lp
+        if cu:
+            extra["cu"] = cu
         if variant.endswith("_rz"):
             extra["rzlog"] = True
         if fixes:

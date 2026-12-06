@@ -120,6 +120,37 @@ class _TT:
         self.base, self.g = base, game
 
     def logit_add(self, name, F, n_classes):
+        z = self._logit_add(name, F, n_classes)
+        g = self.g
+        cu = getattr(g, "cu", None)
+        if cu and name == "fourth_down" and cu.get("go_t9"):
+            # v2.2 catch-up: offenses down 9-16 in Q4 with more than 5:00 left go for it more (real 0.47 vs 0.35)
+            i = getattr(g, "_f4_i", None)
+            if i is not None and len(i) == len(F):
+                sd = g.sd(i)
+                m = (g.qtr[i] == 4) & (g.clock[i] > 300) & (sd <= -9) & (sd >= -16)
+                if m.any():
+                    z = np.array(z, float, copy=True)
+                    z[:, 0] += cu["go_t9"] * m
+            else:
+                g.cu_miss = getattr(g, "cu_miss", 0) + 1
+        if cu and name == "throw" and cu.get("tr_cmp") and getattr(g, "_thr_i", None) is not None and len(g._thr_i) == len(F):
+            # v2.2 catch-up: offenses down 9+ in Q4 complete more (soft coverage); fit to yards / plays per drive
+            i = g._thr_i
+            m = (g.qtr[i] == 4) & (g.sd(i) <= -9)
+            if m.any():
+                z = np.array(z, float, copy=True)
+                z[:, 0] += cu["tr_cmp"] * m
+        if cu and name == "call_pass" and cu.get("lead_run") and g._cur_i is not None and len(g._cur_i) == len(F):
+            # v2.2 catch-up residual: offenses up 9+ in the last 5:00 call fewer passes
+            i = g._cur_i
+            m = (g.qtr[i] == 4) & (g.clock[i] <= 300) & (g.sd(i) >= 9)
+            if m.any():
+                z = np.array(z, float, copy=True)
+                z[:, 1] -= cu["lead_run"] * m
+        return z
+
+    def _logit_add(self, name, F, n_classes):
         g = self.g
         if name == "call_pass" and (g.pm_k != 1.0 or g.U_pm is not None):
             # pass/run mix (stage3/pass_mix.py): proe term x k, per-sim per-team logit shift on the pass call
@@ -153,6 +184,19 @@ class _TT:
         return getattr(self.base, k)
 
 
+class _RecR(np.ndarray):
+    """Ratings array that records the play rows of the 4th-down model's read (engine.Game reads column 6 only
+    there: F4 = R[i[f4], p[f4], 6]); v2.2 catch-up go term needs those rows."""
+
+    def __getitem__(self, key):
+        out = np.ndarray.__getitem__(self.view(np.ndarray), key)
+        if isinstance(key, tuple) and len(key) == 3 and isinstance(key[2], (int, np.integer)) and key[2] == 6:
+            g = getattr(self, "_g", None)
+            if g is not None:
+                g._f4_i = np.asarray(key[0])
+        return out
+
+
 class Game3(E.Game):
     def __init__(self, *a, usage=None, **k):
         super().__init__(*a, **k)
@@ -183,6 +227,11 @@ class Game3(E.Game):
             if usage.get("gl_q") is not None:
                 self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
                 self.gl_car, self.gl_tgt = np.asarray(usage["gl_car"], float), np.asarray(usage["gl_tgt"], float)
+            self.cu = usage.get("cu")          # v2.2 catch-up (dict: s_per, lead_run) or None
+            if self.cu and self.cu.get("go_t9") and self.R is not None:
+                rr = np.asarray(self.R).view(_RecR)
+                rr._g = self
+                self.R = rr
             self.lp = usage.get("lp")          # v2.2 long-play fix (dict: air40, air60, run_t, run_c) or None
             pm = self.pm_k != 1.0 or self.U_pm is not None
             if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None                     or self.run_k != 1.0 or pm:
@@ -197,7 +246,7 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
-            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")):
+            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")) or self.cu:
                 if not isinstance(self.P.tt, _TT):
                     self.P = copy.copy(self.P)
                     self.P.tt = _TT(self.P.tt, self)
@@ -206,6 +255,22 @@ class Game3(E.Game):
                 self.P.q = dict(self.P.q)
                 self.P.q["air"] = _LongQ(self.P.q["air"], self, "air", self.lp)
                 self.P.q["run"] = _LongQ(self.P.q["run"], self, "run", self.lp)
+
+    def kneel_check(self, i):
+        kneel = super().kneel_check(i)
+        cu = getattr(self, "cu", None)
+        if self.usage is None or not cu or not cu.get("s_per"):
+            return kneel
+        # v2.2 catch-up: kneel when the trailing team could not get the scores it needs in the time left after the
+        # kneels (v1's victory rule is the one-score case)
+        p = self.pos[i]
+        sd = self.sd(i)
+        downs_left = 5 - self.down[i]
+        t_def = self.to[i, 1 - p]
+        burn = downs_left * E.RULES["kneel_play_secs"] + np.maximum(0, downs_left - 1 - t_def) * E.RULES["kneel_runoff_secs"]
+        need = np.ceil(np.maximum(sd, 0) / 8.0)
+        ext = (self.qtr[i] >= 4) & (sd >= 9) & (self.clock[i] - burn <= (need - 1) * cu["s_per"]) & (self.yl[i] < 99)
+        return kneel | ext
 
     def play_kneel(self, i):
         if self.usage is not None:
@@ -379,10 +444,11 @@ class Game3(E.Game):
             on[np.arange(len(i)), self.touch[i]] = True
         self._lp_yl = self.yl[i].astype(int)
         self._lp_ez = None
+        self._thr_i = i
         try:
             return super().throw(i, X, on, pt, pres, blitz, man, sh, qb, u, Fp)
         finally:
-            self._lp_yl = self._lp_ez = None
+            self._lp_yl = self._lp_ez = self._thr_i = None
 
 
 def simulate(n: int = 10000, seed: int = 0, params=None, seeds=None, playoff=False, log_sample: int = 20,

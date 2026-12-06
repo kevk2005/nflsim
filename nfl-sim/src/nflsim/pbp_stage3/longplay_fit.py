@@ -77,6 +77,9 @@ def real_fp(game_ids) -> pl.DataFrame:
     return pl.DataFrame(rows, schema=["game_id", "team", "stat", "real"], orient="row")
 
 
+RUN_BLEND_W = 0.5      # live run targets: weight on 2025-26 vs pooled 2019-25 (2026-12-05)
+
+
 def per_game(df: pl.DataFrame, t: pl.DataFrame, col: str) -> dict:
     n = t.height
     return dict(df.join(t, on=["game_id", "team"]).group_by("stat").agg(v=pl.col(col).sum() / n).iter_rows())
@@ -148,7 +151,9 @@ def main(argv=None) -> int:
     live_t = dict(R["live 2019-25"])
     # run targets from 2025-26 (user rule: use them if the rise is clear; trend() in the report: long-run TD share
     # 0.26 in 2025-26 vs 0.20 in 2019-24, about 3 SE; 20+ rate 0.021 vs 0.024, about 2.7 SE)
-    live_t["run20_40"], live_t["runtd_40"] = R["2025-26"]["run20_40"], R["2025-26"]["runtd_40"]
+    # user 2026-12-05: blend, don't replace -- half weight on 2025-26, half on pooled 2019-25 (RUN_BLEND_W)
+    for k in ("run20_40", "runtd_40"):
+        live_t[k] = RUN_BLEND_W * R["2025-26"][k] + (1 - RUN_BLEND_W) * R["live 2019-25"][k]
     live = fit([S[v]["all"] for v in GRID], live_t)
     md = ["# v2.2 long-play fit (2026-12-05)", "", f"Runtime: {a.runtime}.", "",
           "| metric | real 2019-22 | real 2023-24 | real 2019-25 all games | real 2025-26 all games | sim lp0 2019-22 | lp1 | lp2 | sim lp0 2023-24 | lp1 | lp2 |",
