@@ -30,7 +30,7 @@ def real(game_ids) -> pl.DataFrame:
     p = pl.concat([pl.read_parquet(D.RAW / "pbp" / f"{s}.parquet", columns=[
         "game_id", "posteam", "qtr", "game_seconds_remaining", "posteam_score", "defteam_score", "fixed_drive",
         "fixed_drive_result", "play_type", "qb_dropback", "qb_kneel", "two_point_attempt", "total_home_score",
-        "total_away_score", "home_team", "yardline_100", "down"]) for s in seasons], how="diagonal_relaxed").filter(pl.col("game_id").is_in(list(game_ids)))
+        "total_away_score", "home_team", "yardline_100", "down", "ydstogo"]) for s in seasons], how="diagonal_relaxed").filter(pl.col("game_id").is_in(list(game_ids)))
     sc = p.filter(pl.col("posteam").is_not_null() & pl.col("play_type").is_in(["run", "pass", "field_goal", "punt", "qb_kneel", "qb_spike"]))
     dr = sc.sort("game_id", "fixed_drive", "game_seconds_remaining", descending=[False, False, True]).group_by(
         "game_id", "posteam", "fixed_drive", maintain_order=True).agg(
@@ -67,6 +67,14 @@ def real(game_ids) -> pl.DataFrame:
         clock = r["game_seconds_remaining"] - (4 - r["qtr"]) * 900
         c = "fg" if r["play_type"] == "field_goal" else ("punt" if r["play_type"] == "punt" else "go")
         rows.append((r["game_id"], r["posteam"], f"c4:{RM.cu_phase(r['qtr'], clock)}_{RM.cu_sd(int(r['posteam_score'] - r['defteam_score']))}_{c}", 1.0))
+    # 4th-down audit cells, all quarters
+    f4a = p.filter((pl.col("down") == 4) & pl.col("posteam").is_not_null() & pl.col("ydstogo").is_not_null()
+                   & pl.col("play_type").is_in(["run", "pass", "punt", "field_goal"]) & (pl.col("qb_kneel") != 1))
+    for r in f4a.iter_rows(named=True):
+        q = min(r["qtr"], 5)
+        clock = r["game_seconds_remaining"] - (4 - min(q, 4)) * 900 if q <= 4 else 0.0
+        c = "fg" if r["play_type"] == "field_goal" else ("punt" if r["play_type"] == "punt" else "go")
+        rows.append((r["game_id"], r["posteam"], f"f4:{RM.f4_cell(r['yardline_100'], r['ydstogo'], q, clock, int(r['posteam_score'] - r['defteam_score']))}_{c}", 1.0))
     # game level: margin at the first Q4 snap vs the final
     sch = pl.concat([pl.read_parquet(D.RAW / "schedules" / f"{s}.parquet", columns=["game_id", "home_team", "home_score", "away_score"])
                      for s in seasons]).filter(pl.col("game_id").is_in(list(game_ids)))

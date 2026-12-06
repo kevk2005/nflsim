@@ -292,6 +292,15 @@ def cu_mb(m):
     return "m0" if m <= 3 else ("m4" if m <= 8 else ("m9" if m <= 16 else "m17"))
 
 
+def f4_cell(yl, togo, qtr, clock, sd):
+    """4th-down audit cell (2026-12-05): field zone x distance to go x score x time."""
+    z = "z20" if yl <= 20 else ("z40" if yl <= 40 else ("z60" if yl <= 60 else "zown"))
+    t = "s" if togo <= 2 else "l"
+    b = "t9" if sd <= -9 else ("t1" if sd < 0 else ("e" if sd == 0 else ("l1" if sd <= 8 else "l9")))
+    ph = "h1" if qtr <= 2 else ("q3" if qtr == 3 else ("q4a" if (qtr >= 4 and clock > 300) else "q4b"))
+    return f"{z}_{t}_{b}_{ph}"
+
+
 def rz_counts(rows, final=None) -> list[dict]:
     """Red-zone tallies for one sim's play log, per offense side (0 home, 1 away): plays inside the 20 by zone
     (1-5, 6-10, 11-20 yards to go to the goal) and type (designed run by a QB / by others, dropback), TDs on them
@@ -363,6 +372,9 @@ def rz_counts(rows, final=None) -> list[dict]:
         if x["down"] == 4 and x["qtr"] >= 3 and k in RZ_OFF and k != "downs":     # 4th-down calls by score state
             so_, sd_ = (x["home"], x["away"]) if s == 0 else (x["away"], x["home"])
             add(s, f"c4:{cu_phase(x['qtr'], x['clock'])}_{cu_sd(so_ - sd_)}_{'fg' if k == 'fg' else ('punt' if k == 'punt' else 'go')}")
+        if x["down"] == 4 and k in RZ_OFF and k != "downs":             # 4th-down audit, all quarters
+            so_, sd_ = (x["home"], x["away"]) if s == 0 else (x["away"], x["home"])
+            add(s, f"f4:{f4_cell(x['yl'], x['togo'], x['qtr'], x['clock'], so_ - sd_)}_{'fg' if k == 'fg' else ('punt' if k == 'punt' else 'go')}")
         if q3 is None and x["qtr"] >= 4:
             q3 = x["home"] - x["away"]
         lp_tally(x, add)
@@ -474,7 +486,7 @@ def v1_code_key() -> str:
 
 def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
-    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally, cu_phase, cu_sd, cu_mb)) + PC.sim_code() + inspect.getsource(E3) + \
+    return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally, cu_phase, cu_sd, cu_mb, f4_cell)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
         inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + str(CU) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
