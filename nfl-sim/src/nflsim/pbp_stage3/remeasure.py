@@ -109,6 +109,8 @@ def _build_usage(items, sims):
             usage["f4p"] = extra["f4p"]
         if extra.get("cr"):
             usage["cr"] = extra["cr"]
+        if extra.get("tf"):
+            usage["tf"] = True
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -607,6 +609,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             extra["f4p"] = f4p
         if cr:
             extra["cr"] = cr
+        if "_tf" in variant:          # v2.3 step 1 (docs/v23_untargeted_plan.md): target counting fix
+            extra["tf"] = True
         if variant.endswith("_rz"):
             extra["rzlog"] = True
         if fixes:

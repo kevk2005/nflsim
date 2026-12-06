@@ -261,6 +261,7 @@ class Game3(E.Game):
             self.cu = usage.get("cu")          # v2.2 catch-up (dict: s_per, lead_run) or None
             self.f4p = usage.get("f4p")        # v2.2 4th-down patch (2, 160) or None
             self.cr = usage.get("cr")          # v2.2 catch-rate fix (dict k / b by slot group) or None
+            self.target_fix = bool(usage.get("tf"))   # v2.3 step 1: reverse targets on nullified throws (off by default)
             if ((self.cu and self.cu.get("go_t9")) or self.f4p is not None) and self.R is not None:
                 rr = np.asarray(self.R).view(_RecR)
                 rr._g = self

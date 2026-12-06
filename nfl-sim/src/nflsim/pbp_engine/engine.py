@@ -1404,14 +1404,14 @@ class Game:
             sm = sh_st[m]
             oob_p = np.where(sm > 0, P.shot_res[np.maximum(sm - 1, 0), (yl[m] <= FG_RANGE_YL).astype(int), 2], np.nan)
             self.resolve(j, gain, kind="complete", carrier=tgt[m], passer=qb[m], fumble_lost=lost, fam=1,
-                         u_extra=uu[:, 2], dpi_ok=True, ay=ay[m], oob_p=oob_p,
+                         u_extra=uu[:, 2], dpi_ok=True, ay=ay[m], oob_p=oob_p, tgt=tgt[m],
                          desc_fn=lambda k: f"pass complete to {SLOTS[tg_[k]]} ({ay_[k]} air + {yac_[k]} YAC)")
         m = res == 1
         if m.any():
             j = i[m]
             tg_, ay_ = tgt[m], ay[m]
             self.resolve(j, np.zeros(m.sum(), int), kind="incomplete", carrier=qb[m], fumble_lost=np.zeros(m.sum(), bool),
-                         fam=-1, u_extra=u[m, 10], dpi_ok=True, ay=ay[m],
+                         fam=-1, u_extra=u[m, 10], dpi_ok=True, ay=ay[m], tgt=tgt[m],
                          desc_fn=lambda k: f"pass incomplete to {SLOTS[tg_[k]]} ({ay_[k]} air)")
         m = res == 2
         if m.any():
@@ -1427,7 +1427,7 @@ class Game:
         if dpi.any():
             self.resolve(i[dpi], np.zeros(dpi.sum(), int), kind="incomplete", carrier=qb[dpi],
                          fumble_lost=np.zeros(dpi.sum(), bool), fam=-1, u_extra=np.zeros(dpi.sum()),
-                         dpi_force=True, ay=ay[dpi], desc_fn=lambda k: "interception wiped out by DPI")
+                         dpi_force=True, ay=ay[dpi], tgt=tgt[dpi], desc_fn=lambda k: "interception wiped out by DPI")
         i, ay, qb, tgt, yl, p = i[~dpi], ay[~dpi], qb[~dpi], tgt[~dpi], yl[~dpi], p[~dpi]
         if len(i) == 0:
             return
@@ -1469,8 +1469,9 @@ class Game:
 
     # ---- shared result handling for run/pass outcomes
     def resolve(self, i, gain, kind, carrier, fumble_lost, fam, u_extra, desc_fn, passer=None, grounding=None,
-                dpi_ok=False, dpi_force=False, ay=None, oob_p=None):
-        """Apply a play's yardage, penalties, turnovers, scores, downs and clock."""
+                dpi_ok=False, dpi_force=False, ay=None, oob_p=None, tgt=None):
+        """Apply a play's yardage, penalties, turnovers, scores, downs and clock. tgt: the targeted slot of a throw
+        (only used with self.target_fix: v2.3 step 1, a nullified throw's target is reversed as in nflverse)."""
         P = self.P
         n = len(i)
         p = self.pos[i].copy()
@@ -1614,6 +1615,8 @@ class Game:
                     self.tadd(k, pk, "pass_cmp", -1)
                     self.padd(k, pk, qbs, "pass_cmp", -1)
                     self.padd(k, pk, car, "rec", -1)
+                if tgt is not None and getattr(self, "target_fix", False):
+                    self.padd(k, pk, np.asarray(tgt)[nullified], "targets", -1)
         # ---------- outcome after penalties
         eff_gain = np.where(acc_pen & replay & ~off_pen, pen_yds,
                             np.where(acc_pen & replay & off_pen, -pen_yds,
