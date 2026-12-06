@@ -1,5 +1,5 @@
 {
- "tag": "pbp-v2-avail",
+ "tag": "pbp-v2-avail2",
  "frozen_at": "2026-12-06",
  "files": {
   "src/nflsim/pbp_engine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -30,7 +30,7 @@
   "src/nflsim/pbp_stage3/fit_qb.py": "d96071797489312390a02c1b49b2167d801ed9c34bac8d8a4be78062b36e27f5",
   "src/nflsim/pbp_stage3/forward_v2.py": "a9bf5eb59d31981146bcfeb5577a6174bf4ae96be47a166bd1677efbd1f41eb5",
   "src/nflsim/pbp_stage3/forward_v2_grade.py": "39fafba3c74b2e7541f686024ea460d97c20e2acdb976db7cdee74aed24069b6",
-  "src/nflsim/pbp_stage3/forward_v2_job.py": "3635a5d6363e960dd263cb43d9ddf8374f42516313315bc1431529ed5c2fa601",
+  "src/nflsim/pbp_stage3/forward_v2_job.py": "26a1b98b4ea0ff3e462ec4f7f8c9c0317634084415fa7cc2e9d8b364f2acc0bc",
   "src/nflsim/pbp_stage3/goal_line.py": "e9648010ee35b3a1f621ad1d2c80e3f0ae273fa2dda257c8e8244c3f56012118",
   "src/nflsim/pbp_stage3/participation_diag.py": "2855a38f0771f72ff0f2f7a56f0e02d987377cdbaf631b67e37f716651785576",
   "src/nflsim/pbp_stage3/props_check.py": "c655f15d0ca86eddb42b70f72d41391480db2753ccc0ae395a6ff2be8e24dea1",
@@ -46,7 +46,7 @@
   "src/nflsim/pbp_stage3/usage.py": "c230225d5c1afcef6647011f699b3a11c710878391ecd4bd801b847254411a90",
   "src/nflsim/pbp_stage3/walk_c.py": "31832d1ec3b57b34b8178bc41dcc26e9adb46e29fd0716a6175c0093ca895b8b",
   "src/nflsim/pbp_stage3/ypt_fit.py": "b2d3997ae4ca29a0616de47216a4d978e15bdd0c8d2304a812a706baef9aa797",
-  "src/nflsim/players.py": "dc9e81d419565bff0c496bbd7a08507b0fca7152158405eda8a6d7dbd3257b34",
+  "src/nflsim/players.py": "27d1d60708bb3b52c083fd972da1fa598edd109d1f32dcf403952f3674bb2b18",
   "config/pbp_engine.toml": "2c5727c79c1e0c7f3579022b7a2ec5076625f480f058943b565ddc73f6159f9c",
   "config/pbp_stage3.toml": "6fddaeeaa76fc9814450b565a14694d6433049764a2db212a5769a44ea971f54",
   "config/pbp_stage3_onfield.toml": "9172aa5144e490abe49bedd1916d53c3048a9f01be9d5626f3b183ab2382fceb"

@@ -19,6 +19,7 @@ one for injury status, by design). Game-day inactives are not used before they a
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 
 import pandas as pd
@@ -61,6 +62,7 @@ def rebuild_roles(log=print) -> int:
 
 def prepare(season: int, log=print) -> dict:
     info = fetch(season, log)
+    info["fetched_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     info["roles_rows"] = rebuild_roles(log)
     return info
 
@@ -86,3 +88,52 @@ def ghost_check(season: int, week: int, log=print) -> None:
     if len(g):
         raise RuntimeError(f"{len(g)} unavailable players still in the week-{week} player list: "
                            f"{g.head(8).to_dict('records')}")
+
+
+# --------------------------------------------------------------------------- output labels (pbp-*-avail2)
+def info_label(saturday: bool, info: dict | None) -> str:
+    when = (info or {}).get("fetched_at", "unknown")
+    if saturday:
+        return f"final injury report (Out / Doubtful removed) + reserve lists, fetched {when}"
+    return f"pre-injury-report: depth chart + reserve lists (IR / PUP / NFI / suspended), fetched {when}"
+
+
+def annotate(d, tag: str, label: str, log=print) -> None:
+    """Add the information_as_of column to the week's output files (games, props, prop_pctl)."""
+    for k in ("games", "props", "prop_pctl"):
+        f = d / f"{tag}_{k}.csv"
+        if f.exists():
+            x = pd.read_csv(f, dtype=str, keep_default_na=False)
+            x["information_as_of"] = label
+            x.to_csv(f, index=False)
+    log(f"information as of: {label}")
+
+
+def may_return(season: int, week: int) -> pd.DataFrame:
+    """Skill players of the week's teams on a reserve list who show return signs: designated for return (roster code
+    R48) or on the latest injury report with a practice status. Listed only; not in the simulations."""
+    import polars as pl
+    from .features import read_processed
+    g = read_processed("games")
+    g = g[(g["season"] == season) & (g["week"] == week)]
+    teams = {t: gid for gid, h, a in zip(g["game_id"], g["home_team"], g["away_team"]) for t in (h, a)}
+    rw = pl.read_parquet(RAW / "rosters_weekly" / f"{season}.parquet").filter(
+        (pl.col("week") <= week) & pl.col("position").is_in(["QB", "RB", "WR", "TE", "FB"]))
+    last = rw.sort("week").unique(["gsis_id"], keep="last").filter((pl.col("status") == "RES") & pl.col("team").is_in(list(teams)))
+    inj = pl.read_parquet(RAW / "injuries" / f"{season}.parquet")
+    wk = int(inj["week"].max())
+    inj = inj.filter(pl.col("week") == wk).select("gsis_id", "practice_status", "report_status")
+    x = last.join(inj, on="gsis_id", how="left").filter((pl.col("status_description_abbr") == "R48") | pl.col("practice_status").is_not_null())
+    x = x.to_pandas()
+    return pd.DataFrame({"game_id": [teams[t] for t in x["team"]], "team": x["team"], "player_id": x["gsis_id"],
+                         "player": x["full_name"], "position": x["position"], "roster_code": x["status_description_abbr"],
+                         "roster_week": x["week"], f"practice_status_week{wk}": x["practice_status"],
+                         f"report_status_week{wk}": x["report_status"],
+                         "note": "on a reserve list, may return; NOT in the simulations"}).sort_values(["team", "player"])
+
+
+def write_may_return(d, tag: str, season: int, week: int, log=print) -> pd.DataFrame:
+    m = may_return(season, week)
+    m.to_csv(d / f"{tag}_may_return.csv", index=False)
+    log(f"may return (not in the sims): {len(m)} players -> {tag}_may_return.csv")
+    return m
