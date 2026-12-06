@@ -20,9 +20,11 @@ today. It is written by Claude and decides nothing. The frozen props rule is unc
     (tests/test_props_rule_v2.py).
 - The v1 rule file (`props_rule.py`) is unchanged, as history.
 - cr2, C1 and C2 are not re-judged under v2 (user).
-- **Open point for the user** (it affects building the 2023 and 2024 splits, not the rule): the availability
-  calibration leaves out 2021 (an earlier user rule, COVID lists). Under "3 prior seasons only", the 2023 split
-  (2020-22) and 2024 split (2021-23) would have 2 seasons each for availability if that exclusion stays.
+- **Rule v2.1** (user, 2026-12-06, before anything was judged; tag `props-rule-v2.1`): the availability calibration
+  keeps its documented, pre-existing 2021 exclusion (COVID lists).
+  - The 2023 split fits availability on 2020 and 2022; the 2024 split on 2022 and 2023.
+  - The manifest check accepts exactly this one exclusion and nothing else.
+  - Everything else in v2 is unchanged.
 
 ## Part 1: the question
 Which seasons should engine fixes be fit on, and which should they be judged on?

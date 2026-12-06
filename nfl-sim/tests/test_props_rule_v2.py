@@ -10,19 +10,28 @@ from nflsim.pbp_stage3 import props_rule_v2 as R2
 from nflsim.pbp_stage3 import v22_eval as VE
 
 
-def _write_manifest(root, s, eng, s3):
+def _write_manifest(root, s, eng, s3, av):
     (root / str(s)).mkdir(parents=True, exist_ok=True)
-    (root / str(s) / "manifest.json").write_text(json.dumps({"season": s, "engine_fit_seasons": eng, "stage3_fit_seasons": s3}))
+    (root / str(s) / "manifest.json").write_text(json.dumps({"season": s, "engine_fit_seasons": eng, "stage3_fit_seasons": s3,
+                                                            "availability_fit_seasons": av}))
 
 
 def test_manifest_must_be_three_prior_seasons(tmp_path):
-    _write_manifest(tmp_path, 2024, [2021, 2022, 2023], [2021, 2022, 2023])
+    _write_manifest(tmp_path, 2024, [2021, 2022, 2023], [2021, 2022, 2023], [2022, 2023])     # 2021 out: allowed
     R2.check_manifest(2024, tmp_path)
-    _write_manifest(tmp_path, 2023, [2020, 2021, 2022], [2019, 2020, 2021, 2022])   # Stage 3 fit too long
+    _write_manifest(tmp_path, 2025, [2022, 2023, 2024], [2022, 2023, 2024], [2022, 2023, 2024])
+    R2.check_manifest(2025, tmp_path)
+    _write_manifest(tmp_path, 2024, [2021, 2022, 2023], [2021, 2022, 2023], [2021, 2022, 2023])  # must drop 2021
+    with pytest.raises(SystemExit):
+        R2.check_manifest(2024, tmp_path)
+    _write_manifest(tmp_path, 2025, [2022, 2023, 2024], [2022, 2023, 2024], [2023, 2024])  # no other exclusion
+    with pytest.raises(SystemExit):
+        R2.check_manifest(2025, tmp_path)
+    _write_manifest(tmp_path, 2023, [2020, 2021, 2022], [2019, 2020, 2021, 2022], [2020, 2022])   # Stage 3 too long
     with pytest.raises(SystemExit):
         R2.check_manifest(2023, tmp_path)
     with pytest.raises(SystemExit):
-        R2.check_manifest(2025, tmp_path)                                            # missing
+        R2.check_manifest(2026, tmp_path)                                            # missing
 
 
 def _synthetic(shift=0.0):

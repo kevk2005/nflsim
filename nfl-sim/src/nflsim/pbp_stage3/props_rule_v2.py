@@ -1,4 +1,7 @@
-"""Props rule v2: walk-forward judging (user 2026-12-06; frozen at tag props-rule-v2). props_rule.py (v1) is kept
+"""Props rule v2.1: walk-forward judging (user 2026-12-06; v2 frozen at tag props-rule-v2, v2.1 at props-rule-v2.1).
+v2.1 change (user 2026-12-06, before anything was judged): the availability calibration keeps its pre-existing,
+documented 2021 exclusion (COVID lists), so a split's manifest may list availability_fit_seasons = its 3 prior seasons
+minus 2021; nothing else may differ. props_rule.py (v1) is kept
 unchanged as history; fixes judged before 2026-12-06 (cr2, C1, C2) are NOT re-judged under v2 (user).
 
     python -m nflsim.pbp_stage3.props_rule_v2 <baseline variant> <candidate variant> [--label "..."]
@@ -9,7 +12,8 @@ the engine's 2023-25 fit) with a different passing era (2019-22).
 Data: walk-forward seasons 2023, 2024, 2025. Season s is simulated by an engine AND all Stage 3 calibrations (the slot
 YAC shift included) fit only on the 3 prior seasons s-3 .. s-1. Outputs: diagnostics/stage3/wf/<s>/screen/
 usage_ho_<variant>.parquet with a manifest diagnostics/stage3/wf/<s>/manifest.json:
-{"season": s, "engine_fit_seasons": [s-3, s-2, s-1], "stage3_fit_seasons": [s-3, s-2, s-1]}.
+{"season": s, "engine_fit_seasons": [s-3, s-2, s-1], "stage3_fit_seasons": [s-3, s-2, s-1],
+"availability_fit_seasons": [s-3, s-2, s-1] minus 2021}.
 The rule refuses to judge a season whose manifest is missing or lists other fit seasons. 2026 (fit on 2023-25) is a
 final look only: reported, never used to accept or reject.
 
@@ -37,6 +41,9 @@ from nflsim.pbp_engine import data as D
 from . import v22_eval as VE
 
 FROZEN = "2026-12-06"
+VERSION = "2.1"
+# the one documented, pre-existing exclusion (user 2026-12-06): availability is never fit on 2021 (COVID lists)
+AVAILABILITY_EXCLUDE = {2021}
 SEASONS = [2023, 2024, 2025]
 FINAL_LOOK = 2026
 POOLED = "pooled 2023-25"
@@ -55,8 +62,10 @@ def check_manifest(s: int, root=None) -> None:
     if not f.exists():
         raise SystemExit(f"props rule v2: no walk-forward manifest for {s} ({f})")
     m = json.loads(f.read_text())
-    if m.get("season") != s or m.get("engine_fit_seasons") != prior(s) or m.get("stage3_fit_seasons") != prior(s):
-        raise SystemExit(f"props rule v2: {s} is not walk-forward on {prior(s)}: {m}")
+    av = [x for x in prior(s) if x not in AVAILABILITY_EXCLUDE]
+    if (m.get("season") != s or m.get("engine_fit_seasons") != prior(s) or m.get("stage3_fit_seasons") != prior(s)
+            or m.get("availability_fit_seasons") != av):
+        raise SystemExit(f"props rule v2.1: {s} is not walk-forward on {prior(s)} (availability {av}): {m}")
 
 
 def load(variant: str, seasons=None, root=None) -> pl.DataFrame:
@@ -117,7 +126,7 @@ def report(base: str, cand: str, label: str) -> list[str]:
     d0, d1 = load(base), load(cand)
     rows = judge(d0, d1, label, np.random.default_rng(11))
     fails = [r for r in rows if r[6]]
-    md = [f"# Props rule v2 (walk-forward, frozen {FROZEN}): {label}: {'FAIL' if fails else 'pass'}", "",
+    md = [f"# Props rule v{VERSION} (walk-forward, frozen {FROZEN}): {label}: {'FAIL' if fails else 'pass'}", "",
           f"Baseline `{base}`, candidate `{cand}`. Seasons {SEASONS}, each fit on its 3 prior seasons (manifests "
           "checked). Rows: every screen hit, plus catch rates, receptions, receiving yards and QB1 passing yards.", "",
           "| prop | bias before | after | slope before | after | pooled worsening (bias, slope) | SE | verdict |",
@@ -142,7 +151,7 @@ def main(argv=None) -> int:
     base, cand = a[0], a[1]
     label = a[a.index("--label") + 1] if "--label" in a else cand
     md = report(base, cand, label)
-    out = D.ROOT / "diagnostics" / f"pbp_props_rule_v2_{label.replace(' ', '_')}.md"
+    out = D.ROOT / "diagnostics" / f"pbp_props_rule_v21_{label.replace(' ', '_')}.md"
     out.write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
     return 0
