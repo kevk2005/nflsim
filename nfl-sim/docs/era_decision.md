@@ -25,6 +25,13 @@ today. It is written by Claude and decides nothing. The frozen props rule is unc
   - The 2023 split fits availability on 2020 and 2022; the 2024 split on 2022 and 2023.
   - The manifest check accepts exactly this one exclusion and nothing else.
   - Everything else in v2 is unchanged.
+- **Rule v2.2** (user, 2026-12-06, before anything was judged; tag `props-rule-v2.2`): the 2025 split's engine
+  kickoff tables use 2025 kickoffs. This is the documented 2026-12-03 exception: the 2025 kickoff rules have no
+  earlier data.
+  - The 2025 manifest lists `kickoff_fit_seasons = [2025]`; every other split must list its 3 prior seasons.
+  - Kickoffs affect drive starts, not the passing / receiving props the rule judges.
+  - Same day (user): the hand-set v2.2 values (run-yards shrink, shared game factor, catch-up) are refit
+    mechanically on each split's 3 prior seasons with their stated rules, not kept.
 
 ## Correction (2026-12-06, found while building Phase A)
 Part 1 and Part 2 below say the 2019-24 screen runs use "the live engine config, fit on 2023-25". **That is wrong.**

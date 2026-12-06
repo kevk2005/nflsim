@@ -1,4 +1,7 @@
-"""Props rule v2.1: walk-forward judging (user 2026-12-06; v2 frozen at tag props-rule-v2, v2.1 at props-rule-v2.1).
+"""Props rule v2.2: walk-forward judging (user 2026-12-06; tags props-rule-v2, props-rule-v2.1, props-rule-v2.2).
+v2.2 change (user 2026-12-06, before anything was judged): the 2025 split's engine kickoff tables may use 2025 kickoffs
+(the documented 2026-12-03 exception: the 2025 kickoff rules have no earlier data); its manifest lists
+kickoff_fit_seasons = [2025]. Every other split's kickoff tables use its 3 prior seasons. Nothing else changes.
 v2.1 change (user 2026-12-06, before anything was judged): the availability calibration keeps its pre-existing,
 documented 2021 exclusion (COVID lists), so a split's manifest may list availability_fit_seasons = its 3 prior seasons
 minus 2021; nothing else may differ. props_rule.py (v1) is kept
@@ -41,7 +44,9 @@ from nflsim.pbp_engine import data as D
 from . import v22_eval as VE
 
 FROZEN = "2026-12-06"
-VERSION = "2.1"
+VERSION = "2.2"
+# the second documented exception (user 2026-12-06): {split season: allowed kickoff-table seasons}
+KICKOFF_EXCEPTION = {2025: [2025]}
 # the one documented, pre-existing exclusion (user 2026-12-06): availability is never fit on 2021 (COVID lists)
 AVAILABILITY_EXCLUDE = {2021}
 SEASONS = [2023, 2024, 2025]
@@ -64,8 +69,10 @@ def check_manifest(s: int, root=None) -> None:
     m = json.loads(f.read_text())
     av = [x for x in prior(s) if x not in AVAILABILITY_EXCLUDE]
     if (m.get("season") != s or m.get("engine_fit_seasons") != prior(s) or m.get("stage3_fit_seasons") != prior(s)
-            or m.get("availability_fit_seasons") != av):
-        raise SystemExit(f"props rule v2.1: {s} is not walk-forward on {prior(s)} (availability {av}): {m}")
+            or m.get("availability_fit_seasons") != av
+            or m.get("kickoff_fit_seasons") != KICKOFF_EXCEPTION.get(s, prior(s))):
+        raise SystemExit(f"props rule v{VERSION}: {s} is not walk-forward on {prior(s)} (availability {av}, kickoffs "
+                         f"{KICKOFF_EXCEPTION.get(s, prior(s))}): {m}")
 
 
 def load(variant: str, seasons=None, root=None) -> pl.DataFrame:
@@ -151,7 +158,7 @@ def main(argv=None) -> int:
     base, cand = a[0], a[1]
     label = a[a.index("--label") + 1] if "--label" in a else cand
     md = report(base, cand, label)
-    out = D.ROOT / "diagnostics" / f"pbp_props_rule_v21_{label.replace(' ', '_')}.md"
+    out = D.ROOT / "diagnostics" / f"pbp_props_rule_v22_{label.replace(' ', '_')}.md"
     out.write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
     return 0
