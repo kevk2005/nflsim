@@ -100,6 +100,7 @@ def main(argv=None) -> int:
     log = J2.log_to(lines)
     py = sys.executable
     t0 = time.time()
+    avail = None
     try:
         waited = 0
         while run := others_running():
@@ -120,7 +121,7 @@ def main(argv=None) -> int:
             # availability input fix (pbp-v2.1-avail): fresh weekly rosters + injury report, player list rebuilt;
             # any fetch failure raises -> the job stops and alerts instead of running with the old list
             from nflsim import live_avail as LA
-            LA.prepare(a.season, log)
+            avail = LA.prepare(a.season, log)
         if a.grade_only:
             for m in grade_pending(a.season, log):
                 FO.alert(m)
@@ -147,12 +148,20 @@ def main(argv=None) -> int:
         FW._run(cmd + (["--saturday"] if a.saturday else []), log, env=env)
         d = FW.out_dir() / str(a.season) / MODEL
         tag = f"week{week:02d}{'_sat' if a.saturday else ''}"
-        for k in ("games", "props", "prop_pctl"):
+        # pbp-*-avail2: information-as-of column on the outputs; Tuesday: separate may-return list (not in the sims)
+        from nflsim import live_avail as LA
+        info_as_of = LA.info_label(a.saturday, avail)
+        LA.annotate(d, tag, info_as_of, log)
+        mr = None if a.saturday else LA.write_may_return(d, tag, a.season, week, log)
+        for k in ("games", "props", "prop_pctl") + (() if a.saturday else ("may_return",)):
             f = d / f"{tag}_{k}.csv"
             h = hashlib.sha256(f.read_bytes().replace(b"\r\n", b"\n")).hexdigest() if f.exists() else "missing"
             log(f"{f.name} sha256 {h}")
         log(f"v2.1 run time {time.time() - t0:.0f} s")
-        FO.alert(f"v2.1 {'Saturday' if a.saturday else 'Tuesday'} sim OK\n" + "\n".join(lines))
+        FO.alert(f"v2.1 {'Saturday' if a.saturday else 'Tuesday'} sim OK\ninformation as of: {info_as_of}\n"
+                 + ("" if mr is None else "may return (not in the sims): "
+                    + (", ".join(mr["player"] + " (" + mr["team"] + ")") or "none") + "\n")
+                 + "\n".join(lines))
         if not a.saturday:
             for m in grade_pending(a.season, log):
                 FO.alert(m)

@@ -191,8 +191,9 @@ def _roster_unavailable(seasons) -> dict:
 
 def _unavailable_status(unav: dict, season: int, week: int, team: str, pid: str):
     """The roster status that rules the player out for this game, or None. Same week: any status but ACT (RES
-    reserve lists, INA game-day inactive, DEV practice squad, CUT ...). Week not published yet: his latest earlier
-    status carries forward, except INA (a game-day status)."""
+    reserve lists, INA game-day inactive, DEV practice squad, CUT ...). Week not published yet: only a reserve-list
+    status (RES: IR / PUP / NFI / suspended) carries forward from his latest earlier week (user 2026-12-06,
+    pbp-*-avail2); a game-day inactive, practice-squad or cut status does not."""
     lst = unav.get((season, team, pid))
     if not lst:
         return None
@@ -202,7 +203,7 @@ def _unavailable_status(unav: dict, season: int, week: int, team: str, pid: str)
     w, st = prev[-1]
     if st is None or st == "ACT":
         return None
-    if w == week or st != "INA":
+    if w == week or st == "RES":
         return st
     return None
 

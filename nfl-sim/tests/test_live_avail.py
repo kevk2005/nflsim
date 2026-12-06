@@ -17,6 +17,11 @@ def test_unavailable_status_rule():
     assert f(unav, 2026, 9, "MIA", "p3") is None
     assert f(unav, 2026, 9, "BUF", "p1") is None                    # other team: no row
     assert f(unav, 2026, 4, "MIA", "p1") is None                    # no status yet
+    unav[(2026, "MIA", "p5")] = [(13, "DEV")]
+    unav[(2026, "MIA", "p6")] = [(13, "CUT")]
+    assert f(unav, 2026, 13, "MIA", "p5") == "DEV"                  # same week: any non-ACT status
+    assert f(unav, 2026, 14, "MIA", "p5") is None                   # carried: reserve lists only (avail2)
+    assert f(unav, 2026, 14, "MIA", "p6") is None
 
 
 def test_rule_off_before_2026(tmp_path, monkeypatch):
