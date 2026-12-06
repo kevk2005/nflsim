@@ -1,0 +1,35 @@
+{
+ "locked_at": "2026-12-06T07:38:56+00:00",
+ "code_commit": "0d6929260ddc017f62e8bbbe8caca0629375eb61",
+ "model": "pbp-v2.2-method (ed101b8): Stage 3 v2.1 model + shared game factor 0.047 + catch-up CU[12]",
+ "game_config": "config\\holdout\\pbp_engine_2026.toml",
+ "inputs": "    python -m nflsim.pbp_stage3.blind run --mode anchored              # weeks 1-13, anchored to the game lines     python -m nflsim.pbp_stage3.blind run --mode unanchored            # weeks 7-11, no anchor shift     python -m nflsim.pbp_stage3.blind lock                             # write the locked prediction files",
+ "modes": {
+  "anchored": {
+   "variant": "plain_av_dir_pm_gs4_cu12_bla_rs",
+   "sims": 1000,
+   "runtime_s": 263,
+   "finished": "2026-12-06T07:33:29+00:00",
+   "games": 193,
+   "weeks": [
+    1,
+    13
+   ],
+   "missing_games": [],
+   "player_stat_rows": 42116
+  },
+  "unanchored": {
+   "variant": "plain_av_dir_pm_gs4_cu12_blu_rs",
+   "sims": 1000,
+   "runtime_s": 74,
+   "finished": "2026-12-06T07:34:46+00:00",
+   "games": 70,
+   "weeks": [
+    7,
+    11
+   ],
+   "missing_games": [],
+   "player_stat_rows": 15288
+  }
+ }
+}
