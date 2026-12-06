@@ -1,0 +1,52 @@
+"""Props rule v2 (walk-forward, frozen at tag props-rule-v2): manifests enforce fits on the 3 prior seasons; the judge
+passes an identical candidate and fails a clearly worse one."""
+import json
+
+import numpy as np
+import polars as pl
+import pytest
+
+from nflsim.pbp_stage3 import props_rule_v2 as R2
+from nflsim.pbp_stage3 import v22_eval as VE
+
+
+def _write_manifest(root, s, eng, s3):
+    (root / str(s)).mkdir(parents=True, exist_ok=True)
+    (root / str(s) / "manifest.json").write_text(json.dumps({"season": s, "engine_fit_seasons": eng, "stage3_fit_seasons": s3}))
+
+
+def test_manifest_must_be_three_prior_seasons(tmp_path):
+    _write_manifest(tmp_path, 2024, [2021, 2022, 2023], [2021, 2022, 2023])
+    R2.check_manifest(2024, tmp_path)
+    _write_manifest(tmp_path, 2023, [2020, 2021, 2022], [2019, 2020, 2021, 2022])   # Stage 3 fit too long
+    with pytest.raises(SystemExit):
+        R2.check_manifest(2023, tmp_path)
+    with pytest.raises(SystemExit):
+        R2.check_manifest(2025, tmp_path)                                            # missing
+
+
+def _synthetic(shift=0.0):
+    rng = np.random.default_rng(3)
+    rows = []
+    for s in R2.SEASONS:
+        for g in range(60):
+            for t in ("A", "B"):
+                gid = f"{s}_{g:02d}"
+                for st in VE.PROPS:
+                    m = rng.uniform(2, 80)
+                    rows.append((gid, t, s, st, m + (shift if st == "QB1_pass_yds" else 0.0), 25.0, m + rng.normal(0, 5)))
+                for c in VE.CATCH:
+                    tg = float(rng.integers(3, 10))
+                    rows.append((gid, t, s, f"{c}_targets", tg, 4.0, tg))
+                    rows.append((gid, t, s, f"{c}_rec", 0.65 * tg, 3.0, float(rng.binomial(int(tg), 0.65))))
+    return pl.DataFrame(rows, schema=["game_id", "team", "season", "stat", "mean", "var", "actual"], orient="row")
+
+
+def test_judge_identical_passes_and_shift_fails():
+    d0 = _synthetic()
+    same = R2.judge(d0, d0, "same", np.random.default_rng(0))
+    assert not any(r[6] for r in same) and not any(r[5] for r in same)
+    worse = R2.judge(d0, _synthetic(shift=8.0), "worse", np.random.default_rng(0))
+    qb = [r for r in worse if r[0] == "QB1_pass_yds"][0]
+    assert qb[5] and qb[6]
+    assert VE.ERAS == {"2019-22": (2019, 2022), "2023-24": (2023, 2024)}      # v1's eras restored

@@ -1,8 +1,28 @@
-# Era decision (open; for the user to decide)
+# Era decision (decided 2026-12-06: walk-forward judging)
 
 Created 2026-12-06 by Claude. The user asked for Part 2 to be added to "the era decision doc", but no such doc existed
 in the repo, its branches or the notes. Part 1 is therefore a summary of the era question as the evidence stands
 today. It is written by Claude and decides nothing. The frozen props rule is unchanged.
+
+## Decision (user, 2026-12-06)
+**Walk-forward judging.**
+- Reason (user): the current rule's eras mix in-sample seasons (2023-24, inside the engine fit) with a different
+  passing era (2019-22), as Part 2 shows.
+- **Props rule v2** (`src/nflsim/pbp_stage3/props_rule_v2.py`, frozen at tag `props-rule-v2` before any fix is judged
+  with it):
+  - Candidate fixes are judged on pooled walk-forward seasons 2023, 2024 and 2025.
+  - Each season is predicted by an engine **and** Stage 3 calibrations (the slot YAC shift included) fit only on its
+    3 prior seasons (2023: 2020-22; 2024: 2021-23; 2025: 2022-24).
+  - Thresholds, SE rules and stats are the same as v1. v1's "> 1 SE in each era" becomes "> 1 SE in each of 2023,
+    2024 and 2025".
+  - 2026 (fit on 2023-25) is a final look only: reported, never used to accept or reject.
+  - Each season's outputs must carry a manifest recording the fit seasons; the rule refuses anything else
+    (tests/test_props_rule_v2.py).
+- The v1 rule file (`props_rule.py`) is unchanged, as history.
+- cr2, C1 and C2 are not re-judged under v2 (user).
+- **Open point for the user** (it affects building the 2023 and 2024 splits, not the rule): the availability
+  calibration leaves out 2021 (an earlier user rule, COVID lists). Under "3 prior seasons only", the 2023 split
+  (2020-22) and 2024 split (2021-23) would have 2 seasons each for availability if that exclusion stays.
 
 ## Part 1: the question
 Which seasons should engine fixes be fit on, and which should they be judged on?
