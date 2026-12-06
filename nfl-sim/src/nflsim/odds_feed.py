@@ -616,7 +616,7 @@ def _save_raw(sub: str, name: str, payload: dict) -> Path:
     return p
 
 
-LINE_KEY = ["pull_id", "event_id", "book", "market", "outcome", "point"]
+LINE_KEY = ["pull_id", "event_id", "book", "market", "outcome", "team", "point"]   # team: home / away team totals can share a line (fix 2026-12-06)
 PROP_KEY = ["pull_id", "event_id", "book", "market", "player_raw", "side", "point"]
 
 
