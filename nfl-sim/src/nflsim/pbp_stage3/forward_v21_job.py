@@ -100,6 +100,10 @@ def main(argv=None) -> int:
     log = J2.log_to(lines)
     py = sys.executable
     t0 = time.time()
+    # --dry-run (user 2026-12-06): fetches fresh rosters / injuries and runs the ghost check like the real run (the
+    # Saturday nflsim.refresh stays skipped: 3 GB peak), sends no Discord alert and no health ping
+    alert = (lambda msg: log("[dry run, not sent] " + msg.splitlines()[0])) if a.dry_run else FO.alert
+    pg = (lambda ok: None) if a.dry_run else ping
     avail = None
     try:
         waited = 0
@@ -117,29 +121,28 @@ def main(argv=None) -> int:
                 J2.check_memory(log, "after the refresh")
         elif not a.dry_run:
             J2.sync_data(log)
-        if not a.dry_run and not a.grade_only:
+        if not a.grade_only:
             # availability input fix (pbp-v2.1-avail): fresh weekly rosters + injury report, player list rebuilt;
             # any fetch failure raises -> the job stops and alerts instead of running with the old list
             from nflsim import live_avail as LA
             avail = LA.prepare(a.season, log)
         if a.grade_only:
             for m in grade_pending(a.season, log):
-                FO.alert(m)
+                alert(m)
             push(a.season, "Forward v2.1: grades (VPS)", log)
-            ping(True)
+            pg(True)
             return 0
         week = a.week or FW.coming_week(a.season, pd.Timestamp.now(tz="UTC"))
         if week is None:
             log("no unplayed games left")
-            ping(True)
+            pg(True)
             return 0
         if a.saturday and not J2.injuries_final(a.season, week, log):
-            FO.alert(f"v2.1 Saturday week {week} skipped: the injury file has no final statuses yet (Tuesday prediction stands)")
-            ping(True)
+            alert(f"v2.1 Saturday week {week} skipped: the injury file has no final statuses yet (Tuesday prediction stands)")
+            pg(True)
             return 0
-        if not a.dry_run:
-            from nflsim import live_avail as LA
-            LA.ghost_check(a.season, week, log)
+        from nflsim import live_avail as LA
+        LA.ghost_check(a.season, week, log)
         if a.dry_run:
             log(f"dry run: week {week}")
             return 0
@@ -158,19 +161,19 @@ def main(argv=None) -> int:
             h = hashlib.sha256(f.read_bytes().replace(b"\r\n", b"\n")).hexdigest() if f.exists() else "missing"
             log(f"{f.name} sha256 {h}")
         log(f"v2.1 run time {time.time() - t0:.0f} s")
-        FO.alert(f"v2.1 {'Saturday' if a.saturday else 'Tuesday'} sim OK\ninformation as of: {info_as_of}\n"
+        alert(f"v2.1 {'Saturday' if a.saturday else 'Tuesday'} sim OK\ninformation as of: {info_as_of}\n"
                  + ("" if mr is None else "may return (not in the sims): "
                     + (", ".join(mr["player"] + " (" + mr["team"] + ")") or "none") + "\n")
                  + "\n".join(lines))
         if not a.saturday:
             for m in grade_pending(a.season, log):
-                FO.alert(m)
+                alert(m)
         push(a.season, f"Forward v2.1: week {week} {'Saturday' if a.saturday else 'Tuesday'} predictions (VPS, frozen)", log)
-        ping(True)
+        pg(True)
         return 0
     except Exception as e:  # noqa: BLE001 - every failure alerts
-        FO.alert(f"v2.1 job FAILED: {type(e).__name__}: {e}\n" + "\n".join(lines[-8:]))
-        ping(False)
+        alert(f"v2.1 job FAILED: {type(e).__name__}: {e}\n" + "\n".join(lines[-8:]))
+        pg(False)
         print(f"FAILED: {e}", file=sys.stderr)
         return 1
 
