@@ -51,6 +51,19 @@ WEEKS = {"anchored": (1, 13), "unanchored": (7, 11)}
 VARIANT = {"anchored": "plain_av_dir_pm_gs4_cu12_bla_rs", "unanchored": "plain_av_dir_pm_gs4_cu12_blu_rs"}
 DIST_DIR = ROOT / "diagnostics" / "stage3" / "blind"
 LOCK_DIR = ROOT / "forward_test" / "2026" / "blind"
+# v2 (user 2026-12-06, input-bug fix; NFLSIM_BLIND_FIX=1, set before import so workers see it): the 2026 pregame
+# player set drops players whose weekly roster status is not ACT (reserve lists incl. IR / PUP / suspension, game-day
+# inactives, practice squad, cut) and everyone Out / Doubtful on the current final injury report (stage3/
+# roster_status.py). Every reader of the snap-slot table (usage eval rows, touch slot classes, availability draws)
+# uses the corrected table; its non-2026 rows are identical to stage3_roles.parquet. No model parameter changed.
+FIX = os.environ.get("NFLSIM_BLIND_FIX") == "1"
+if FIX:
+    from . import roster_status as RS  # noqa: E402
+    from . import slots as SL  # noqa: E402
+    SL.OUT = RS.SLOTS_FIX
+    U.ROLES[0] = RS.SLOTS_FIX
+    DIST_DIR = ROOT / "diagnostics" / "stage3" / "blind_v2"
+    LOCK_DIR = ROOT / "forward_test" / "2026" / "blind_v2"
 INPUT_AS_OF = dt.date(2026, 12, 8)          # data cutoff for the ratings tables (walk-forward per game anyway)
 QB_STATS = ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "rush_td"]
 SKILL_STATS = ["rush_att", "rush_yds", "rush_td", "targets", "rec", "rec_yds", "rec_td"]
@@ -165,6 +178,9 @@ def lock() -> None:
     info = {"locked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "code_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip(),
             "model": "pbp-v2.2-method (ed101b8): Stage 3 v2.1 model + shared game factor 0.047 + catch-up CU[12]",
+            "input_fix": ("v2: input-bug fix only (pregame availability join: weekly roster status != ACT and current "
+                          "Out / Doubtful removed from the 2026 player set; stage3/roster_status.py); no model change. "
+                          "Supersedes pbp-blind-2026-w01-13 for evaluation; that tag is kept unchanged.") if FIX else None,
             "game_config": str(B.CFG.relative_to(ROOT)), "inputs": __doc__.split("\n\n")[1].replace("\n", " "), "modes": {}}
     for mode in ("anchored", "unanchored"):
         meta = json.loads((DIST_DIR / mode / "meta.json").read_text())

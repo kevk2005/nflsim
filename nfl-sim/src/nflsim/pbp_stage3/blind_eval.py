@@ -20,7 +20,10 @@ from nflsim.pbp_engine import data as D
 from nflsim.pbp_engine import stage2 as S
 
 LOCK = D.ROOT / "forward_test" / "2026" / "blind"
+LOCK_V1 = LOCK
+LOCK_V2 = D.ROOT / "forward_test" / "2026" / "blind_v2"
 OUT = D.ROOT / "diagnostics"
+SUFFIX = ""
 STAT_COL = {"pass_att": "attempts", "pass_cmp": "completions", "pass_yds": "passing_yards", "pass_td": "passing_tds",
             "pass_int": "passing_interceptions", "rush_att": "carries", "rush_yds": "rushing_yards",
             "rush_td": "rushing_tds", "targets": "targets", "rec": "receptions", "rec_yds": "receiving_yards",
@@ -156,7 +159,7 @@ def real_team(gids) -> pl.DataFrame:
     return pb.group_by("game_id", pl.col("posteam").alias("team")).agg(
         dropbacks=(pl.col("qb_dropback").fill_null(0) == 1).sum(),
         designed_runs=((pl.col("play_type") == "run") & (pl.col("qb_scramble").fill_null(0) == 0)).sum(),
-        rush_att=(pl.col("play_type").is_in(["run", "qb_kneel"]) | (pl.col("qb_scramble").fill_null(0) == 1)).sum(),
+        rush_att=(pl.col("play_type") == "run").sum(),        # designed runs + scrambles, no kneels (= engine rush_att)
         pass_att=((pl.col("pass").fill_null(0) == 1) & (pl.col("sack").fill_null(0) == 0) & (pl.col("play_type") == "pass")).sum(),
         sacks=pl.col("sack").fill_null(0).sum(),
         total_yds=pl.col("yards_gained").fill_null(0).filter(pl.col("play_type").is_in(["pass", "run"])).sum(),
@@ -193,7 +196,7 @@ def games_report() -> list[str]:
                      f"| score {h}-{a} | {Uu['home_points_mean']:.1f}-{Uu['away_points_mean']:.1f} | {A['home_points_mean']:.1f}-{A['away_points_mean']:.1f} | "
                      f"spread {g['spread_line']:+.1f}, total {g['total_line']:.1f} | {hs}-{as_} |", ""]
         md_games += ["Team totals (unanchored model mean [25-75%] vs real):", "",
-                     "| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |", "|---|---|---|---|---|---|"]
+                     "| team | dropbacks | rush att (designed + scrambles, no kneels) | total yds | sacks | turnovers |", "|---|---|---|---|---|---|"]
         for side, t in (("home", h), ("away", a)):
             r = rt.filter((pl.col("game_id") == gid) & (pl.col("team") == t))
             r = r.row(0, named=True) if r.height else {}
@@ -251,7 +254,7 @@ def games_report() -> list[str]:
                 f"{int(r['targets'])} tgt, {int(r['rec_yds'] + r['rush_yds'] + r['pass_yds'])} yds)" for r in extra.iter_rows(named=True))]
         md_games.append("")
     # summary
-    md = ["# Game report: 2026 weeks 7-11, model before kickoff vs what happened (locked blind predictions)", "",
+    md = [f"# Game report: 2026 weeks 7-11, model before kickoff vs what happened (locked blind predictions{', v2: availability input fix' if SUFFIX else ''})", "",
           f"{len(gids)} games. Unanchored = the model's own picture (no shift to the betting line); anchored = shifted so "
           "the mean score matches the closing spread / total (as live runs); sportsbook = nflverse closing moneylines, "
           "no-vig. Player and team lines below are the unanchored model. Ranges = the model's 25th-75th percentile.", "",
@@ -449,14 +452,50 @@ def props_report() -> list[str]:
     return md
 
 
+def compare() -> list[str]:
+    """Averages by stat x slot (players who played, weeks 7-11, unanchored) and team totals: v1 lock vs v2 lock."""
+    global LOCK
+    res = {}
+    for lab, lk in (("v1", LOCK_V1), ("v2", LOCK_V2)):
+        LOCK = lk
+        j = joined(load_pred("unanchored"))
+        res[lab] = {(st, sl): (np.mean([d_mean(v, c) for v, c in zip(y["values"], y["counts"])]), y["actual"].mean(), y.height)
+                    for (st, sl), y in j.group_by(["stat", "slot"]) if sl in MAIN_SLOTS}
+        g = load_games("unanchored")
+        res[lab]["team"] = {k: (g[f"home_{k}_mean"].to_list() + g[f"away_{k}_mean"].to_list()) for k in ("dropbacks", "rush_att", "total_yds", "points")}
+    LOCK = LOCK_V2
+    md = ["# Blind 2026 weeks 7-11, unanchored: averages before (v1) vs after (v2) the availability input fix", "",
+          "Players who played; model mean = mean over the sims where the player is active. The player set differs between "
+          "v1 and v2 (v2 drops players ruled out before kickoff, so their slots go to the players who actually played).", "",
+          "| stat | slot | n v1 | model v1 | n v2 | model v2 | real (v2 set) | bias v1 | bias v2 |", "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for st in ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "targets", "rec", "rec_yds", "td"]:
+        for sl in MAIN_SLOTS:
+            if st.startswith("pass") and sl != "QB1" or st in ("targets", "rec", "rec_yds") and sl == "QB1":
+                continue
+            a, b = res["v1"].get((st, sl)), res["v2"].get((st, sl))
+            if not a or not b:
+                continue
+            md.append(f"| {st} | {sl} | {a[2]} | {a[0]:.2f} | {b[2]} | {b[0]:.2f} | {b[1]:.2f} | {a[0] - a[1]:+.2f} | {b[0] - b[1]:+.2f} |")
+    md += ["", "| team stat (model mean per team-game) | v1 | v2 |", "|---|---:|---:|"]
+    for k in res["v1"]["team"]:
+        md.append(f"| {k} | {np.mean(res['v1']['team'][k]):.1f} | {np.mean(res['v2']['team'][k]):.1f} |")
+    return md
+
+
 def main(argv=None) -> int:
-    cmd = (argv or sys.argv[1:] or ["check"])[0]
+    global LOCK, SUFFIX
+    a = argv or sys.argv[1:] or ["check"]
+    cmd = a[0]
+    if "--v2" in a:
+        LOCK, SUFFIX = LOCK_V2, "_v2"
     if cmd == "check":
-        md, out = check(), OUT / "pbp_blind_2026_check.md"
+        md, out = check(), OUT / f"pbp_blind_2026_check{SUFFIX}.md"
     elif cmd == "games":
-        md, out = games_report(), OUT / "pbp_blind_2026_games_w07-11.md"
+        md, out = games_report(), OUT / f"pbp_blind_2026_games_w07-11{SUFFIX}.md"
+    elif cmd == "compare":
+        md, out = compare(), OUT / "pbp_blind_2026_v1_vs_v2.md"
     else:
-        md, out = props_report(), OUT / "pbp_blind_2026_props_w01-07.md"
+        md, out = props_report(), OUT / f"pbp_blind_2026_props_w01-07{SUFFIX}.md"
     out.write_text("\n".join(md) + "\n", encoding="utf-8")
     print(f"wrote {out.relative_to(D.ROOT)}")
     return 0
