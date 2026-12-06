@@ -3,10 +3,13 @@
     early   Tuesday morning ET (08:00-12:00): props for every game of the coming week + game lines
     close   each game once, 60-90 min before its own kickoff (from the API's free event list):
             that game's props + game lines
+    final   each game once, 8-15 min before its own kickoff (closing snapshot; user 2026-12-06): that game's props
+            + game lines. Own cron line every 3 min (--final); waits for the lock instead of skipping.
 
     python -m nflsim.forward_odds --auto                 # cron, every 15 min: does whatever is due, else nothing
     python -m nflsim.forward_odds --early --week 13      # manual early pull for a week
     python -m nflsim.forward_odds --close --game-id G    # manual close pull for one game
+    python -m nflsim.forward_odds --final                # cron, every 3 min: final pulls due now, else nothing
     add --dry-run to any of them: the plan and credit estimate, no paid call
 
 Costs (v4 guide, read 2026-12-04): event odds = unique markets RETURNED x regions (props: <= 10 x 1);
@@ -54,6 +57,8 @@ HARD_CEILING = 250
 EARLY_WINDOW = (8, 12)               # Tuesday, ET hours [8, 12)
 CLOSE_WINDOW = (60, 90)              # minutes before kickoff
 CLOSE_LATE_MIN = 10                  # missed the window (server down)? still pull up to 10 min before kickoff
+FINAL_WINDOW = (8, 15)               # minutes before kickoff: closing snapshot (checked every 3 min)
+LOCK_WAIT_S = 90                     # --final waits this long for another run's lock
 # market key -> forward-test stat name (forward.py PROP_STATS); targets have no market
 MARKETS = {"player_pass_yds": "pass_yds", "player_pass_attempts": "pass_att", "player_pass_completions": "pass_cmp",
            "player_pass_tds": "pass_td", "player_pass_interceptions": "pass_int", "player_rush_yds": "rush_yds",
@@ -207,6 +212,19 @@ def close_due(events: list, sched: pd.DataFrame, now: pd.Timestamp, state: dict)
     return out
 
 
+def final_due(events: list, sched: pd.DataFrame, now: pd.Timestamp, state: dict) -> list[tuple[dict, str]]:
+    """(event, game_id) for games 8-15 min before their kickoff with no final pull yet."""
+    out = []
+    for ev in events:
+        gid, _ = OF.map_game(ev["home_team"], ev["away_team"], ev["commence_time"], sched)
+        if gid is None or gid in state.get("final", {}):
+            continue
+        mins = (pd.Timestamp(ev["commence_time"]) - now).total_seconds() / 60
+        if FINAL_WINDOW[0] <= mins <= FINAL_WINDOW[1]:
+            out.append((ev, gid))
+    return out
+
+
 # --------------------------------------------------------------------------- pulls
 class Puller:
     def __init__(self, season: int, client: OF.Client, cap: RunCap, sched: pd.DataFrame, state: dict, log):
@@ -238,7 +256,7 @@ class Puller:
         _save_raw(self.season, f"{kind}_{gid}_{_stamp(pulled)}.json", {"pulled_at": OF._iso(pulled), "data": data})
         df = prop_rows(data, gid, kind, pulled)
         _append(odir(self.season) / "market_props.parquet", df)
-        self.state.setdefault("close" if kind == "close" else "early_games", {})[gid] = OF._iso(pulled)
+        self.state.setdefault({"close": "close", "final": "final"}.get(kind, "early_games"), {})[gid] = OF._iso(pulled)
         self.log(f"  {kind} props {gid}: {len(df)} rows, {df['book'].nunique() if len(df) else 0} books, billed {billed}")
         return len(df)
 
@@ -266,7 +284,8 @@ def plan_and_run(args, now: pd.Timestamp | None = None, client: OF.Client | None
         save_state(season, state)      # keep the once-a-day mark even when nothing is pulled
     sched = schedule(season)
     client = client or OF.Client()
-    res = {"time": OF._iso(now), "mode": "auto" if args.auto else ("early" if args.early else "close"),
+    final = getattr(args, "final", False)
+    res = {"time": OF._iso(now), "mode": "auto" if args.auto else ("early" if args.early else ("final" if final else "close")),
            "pulled": [], "dry_run": bool(args.dry_run)}
     jobs: list[tuple[str, dict | None, str]] = []    # (kind, event, game_id); event None = lines call
     if client.budget.remaining() is None and not args.dry_run:
@@ -299,6 +318,15 @@ def plan_and_run(args, now: pd.Timestamp | None = None, client: OF.Client | None
                     res.setdefault("late", []).append(gid)
             if due:
                 jobs.append(("close", None, "lines"))
+    if final:
+        soon = sched[(sched["kickoff_utc"] > now) & (sched["kickoff_utc"] <= now + pd.Timedelta(minutes=30))]
+        if len(soon):                    # the free event list only when a kickoff is near
+            evs = Puller(season, client, RunCap(0), sched, state, log).events(now, 1)
+            due = final_due(evs, sched, now, state)
+            for ev, gid in due:
+                jobs.append(("final", ev, gid))
+            if due:
+                jobs.append(("final", None, "lines"))
     n_props = sum(1 for k, e, _ in jobs if e is not None)
     n_lines = sum(1 for k, e, _ in jobs if e is None)
     default_cap = PROP_EST * n_props + LINES_EST * n_lines
@@ -352,12 +380,14 @@ def main(argv=None) -> int:
     g.add_argument("--auto", action="store_true", help="cron: pull whatever is due now")
     g.add_argument("--early", action="store_true", help="early pull for --week")
     g.add_argument("--close", action="store_true", help="close pull for --game-id")
+    g.add_argument("--final", action="store_true", help="cron (every 3 min): final pulls 8-15 min before kickoff")
     ap.add_argument("--week", type=int)
     ap.add_argument("--game-id")
     ap.add_argument("--season", type=int, default=2026)
     ap.add_argument("--max-credits", type=int, help=f"per-run cap (default: worst case of the plan; never above {HARD_CEILING})")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-schedule-refresh", action="store_true")
+    ap.add_argument("--_waited", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     if a.early and a.week is None or a.close and not a.game_id:
         ap.error("--early needs --week, --close needs --game-id")
@@ -369,6 +399,13 @@ def main(argv=None) -> int:
         os.close(fd)
     except FileExistsError:
         age = datetime.now(timezone.utc).timestamp() - lock.stat().st_mtime
+        if a.final and age < 3600 and (argv is None or "--_waited" not in argv):    # wait for the other run
+            import time
+            t0 = time.time()
+            while lock.exists() and time.time() - t0 < LOCK_WAIT_S:
+                time.sleep(3)
+            if not lock.exists():
+                return main((argv if argv is not None else sys.argv[1:]) + ["--_waited"])
         if age < 3600:
             print("another run holds the lock; exiting")
             return 0

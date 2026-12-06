@@ -151,3 +151,28 @@ def test_schedule_refresh_once_a_day(env, monkeypatch):
     for k in range(3):
         FO.plan_and_run(_args(no_schedule_refresh=False), now=idle + pd.Timedelta(minutes=15 * k), client=client, log=lambda *a: None)
     assert len(calls) == 1
+
+
+def test_final_window():
+    sched = _sched()
+    ev = _event("2026_13_DET_ATL", sched)
+    for mins, due in ((20, False), (15, True), (12, True), (8, True), (7, False), (2, False)):
+        now = pd.Timestamp(ev["commence_time"]) - pd.Timedelta(minutes=mins)
+        assert bool(FO.final_due([ev], sched, now, {"early": {}, "close": {}})) == due
+    assert not FO.final_due([ev], sched, pd.Timestamp(ev["commence_time"]) - pd.Timedelta(minutes=10),
+                            {"final": {"2026_13_DET_ATL": "x"}})
+
+
+def test_final_pull_once_per_game_and_keeps_close(env):
+    sched, client, fake, tmp, _ = env
+    ko = sched.set_index("game_id").loc["2026_13_DET_ATL", "kickoff_utc"]
+    fa = lambda now: FO.plan_and_run(_args(auto=False, final=True), now=now, client=client, log=lambda *a: None)
+    assert fa(ko - pd.Timedelta(minutes=40))["pulled"] == [] and not fake.calls      # nothing near: no call at all
+    r = fa(ko - pd.Timedelta(minutes=11))
+    assert r["pulled"] == [("final", "2026_13_DET_ATL"), ("final", "lines")] and r["mode"] == "final"
+    assert fa(ko - pd.Timedelta(minutes=8.5))["pulled"] == []                          # once per game
+    st = json.loads((tmp / "fo" / "2026" / "state.json").read_text())
+    assert "2026_13_DET_ATL" in st["final"] and st["close"] == {}                       # close state untouched
+    props = pd.read_parquet(tmp / "fo" / "2026" / "market_props.parquet")
+    assert set(props["pull"]) == {"final"}
+    assert any(p.name.startswith("final_2026_13_DET_ATL_") for p in (tmp / "fo" / "2026" / "raw").iterdir())
