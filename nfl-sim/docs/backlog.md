@@ -190,3 +190,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   date) and whether it is stale. Known so far: root Docker app from /root/nflsim/nfl-sim (main d65c6a1), mounts only
   data/, reports/ and .env, root cron refresh 11:00 daily; it does not read the v2 / v2.1 forward outputs. Read-only
   check as root.
+- **slot_ranks tie order (minor, 2026-12-06):** pbp_engine/fit.slot_ranks closes up depth-chart ranks with an
+  ordinal rank after a non-stable sort, so tied ranks (26 team-game groups in 2023, 46 in 2024) take the file's row
+  order; reordering the roles file moved 69 targets / 14 rushes in 2023-24 (WR4 <-> WR5, RB2 <-> RB3). Fix later with a
+  stable tie-break (player_id); changes fitted values slightly, so only in a new fit.

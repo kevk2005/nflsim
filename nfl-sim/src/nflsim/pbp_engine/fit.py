@@ -8,6 +8,7 @@ output records its fit date, the seasons used and the sample size.
 from __future__ import annotations
 
 import argparse
+import os
 import datetime as dt
 import sys
 import warnings
@@ -27,6 +28,13 @@ from .qtable import PROBS, fit_table
 from .tomlw import dumps
 
 CONFIG = D.ROOT / "config" / "pbp_engine.toml"
+
+
+def roles_path() -> Path:
+    """Depth-chart roles the fit reads. NFLSIM_FIT_ROLES (v2.2 refit, user 2026-12-06) points it at the corrected
+    availability table (stage3/roster_status.py --build-holdout: 2025-26 players with roster status != ACT or Out /
+    Doubtful removed); unset = processed/roles.parquet as before."""
+    return Path(os.environ["NFLSIM_FIT_ROLES"]) if os.environ.get("NFLSIM_FIT_ROLES") else D.PROCESSED / "roles.parquet"
 
 # Skill slots every simulated team has (Stage 1: all league-average).
 SLOTS = ["QB1", "QB2", "RB1", "RB2", "RB3", "FB", "WR1", "WR2", "WR3", "WR4", "WR5", "TE1", "TE2", "TE3"]
@@ -201,7 +209,7 @@ def prepare(as_of: dt.date, n_seasons: int = 3) -> pl.DataFrame:
     if getattr(D.load_pbp, "__module__", None) != D.__name__ or D.load_pbp.__name__ != "load_pbp":
         return _prepare(as_of, n_seasons)  # a test or diagnostic swapped in its own loader: never use the cache
     raw = [f for sub in ("pbp", "ftn", "participation") for f in (D.RAW / sub).glob("*.parquet")]
-    raw += [D.PROCESSED / "roles.parquet", D.PROCESSED / "player_games.parquet"]
+    raw += [roles_path(), D.PROCESSED / "player_games.parquet"]
     key = cache.value_key(str(as_of), n_seasons, cache.files_key(raw),
                           cache.src_key(_prepare, slot_ranks, slot_of, sys.modules[D.__name__]))
     return cache.get_or_make("fit_prepared", key, lambda: _prepare(as_of, n_seasons), kind="parquet")
@@ -210,7 +218,7 @@ def prepare(as_of: dt.date, n_seasons: int = 3) -> pl.DataFrame:
 def prepare_season(season: int, as_of: dt.date) -> pl.DataFrame:
     """One season of labeled plays (games before ``as_of``) joined like ``prepare`` (cached on disk)."""
     raw = [D.RAW / sub / f"{season}.parquet" for sub in ("pbp", "ftn", "participation")]
-    raw = [f for f in raw if f.exists()] + [D.PROCESSED / "roles.parquet", D.PROCESSED / "player_games.parquet"]
+    raw = [f for f in raw if f.exists()] + [roles_path(), D.PROCESSED / "player_games.parquet"]
     key = cache.value_key(str(as_of), season, cache.files_key(raw),
                           cache.src_key(_prepare, slot_ranks, slot_of, sys.modules[D.__name__]))
     return cache.get_or_make("fit_prepared_season", key, lambda: _prepare(as_of, 1, seasons=[season]), kind="parquet")
@@ -223,7 +231,7 @@ def _prepare(as_of: dt.date, n_seasons: int, seasons=None) -> pl.DataFrame:
     ftn = D.load_ftn(seasons)
     part = D.load_participation(seasons)
     d = d.join(ftn, on=["game_id", "play_id"], how="left").join(part, on=["game_id", "play_id"], how="left")
-    roles = pl.read_parquet(D.PROCESSED / "roles.parquet").filter(pl.col("game_id").is_in(d["game_id"].unique().to_list()))
+    roles = pl.read_parquet(roles_path()).filter(pl.col("game_id").is_in(d["game_id"].unique().to_list()))
     rk = slot_ranks(roles)
     # players not on the pregame depth chart: last slot of their position
     pg = pl.read_parquet(D.PROCESSED / "player_games.parquet").select("player_id", "position").drop_nulls().unique("player_id")
@@ -247,7 +255,7 @@ def build(as_of: dt.date, n_seasons: int = 3, verbose: bool = True, kickoff_befo
     d = prepare(as_of, n_seasons)
     seasons = sorted(d["season"].unique().to_list())
     log(f"plays {d.height} seasons {seasons}")
-    roles = pl.read_parquet(D.PROCESSED / "roles.parquet").filter(pl.col("game_id").is_in(d["game_id"].unique().to_list()))
+    roles = pl.read_parquet(roles_path()).filter(pl.col("game_id").is_in(d["game_id"].unique().to_list()))
     rk = slot_ranks(roles)   # depth-slot ranks for the on-field fit (lost in the cache rework, 0537d60)
     meta = {"fit_date": dt.date.today().isoformat(), "as_of": as_of.isoformat(), "seasons": seasons,
             "n_plays": int(d.height), "n_games": int(d["game_id"].n_unique())}
