@@ -97,3 +97,36 @@ The baseline runs exist (step 1). Code needed:
 - per-split `[catch_rate_v23]` values (variant tokens `_cr4` for C1, `_ta_cr5` for C2);
 - variant support in the blind backtest;
 - the report module.
+
+## Result (written after the runs, 2026-12-06; `diagnostics/pbp_v23_catch_rate_eval.md`, `diagnostics/pbp_backtest_2026_v23_catch_rate.md`)
+- **Frozen props rule: C1 and C2 both FAIL.** Per this plan: report and stop; nothing adopted.
+  - The deciding row is QB1 passing yards bias on 2019-24: -2.17 to -6.87 (C1) and -6.01 (C2). The SE is 0.67, so the
+    worsening is more than 2 SE pooled.
+  - WR1 receiving yards also fail: worse by more than 1 SE in each era.
+  - C1 has a further fail on WR3 receiving-yards slope (worse by more than 1 SE in each era).
+  - Every catch-rate bias moves to within 0.011 of zero (WR1-3 and TE1).
+- **Walk-forward 2026 weeks 1-13** (values fit on 2025). The fix helps where 2019-24 says it hurts:
+  - WR catch rate +0.032 to +0.005 (both variants);
+  - QB1 passing yards bias +2.35 to -0.13 / -0.37;
+  - RB receptions closer to zero;
+  - WR1 receptions -0.22 to -0.38, and WR1 receiving yards -4.6 to -6.5 (worse);
+  - TE catch rate unchanged at +0.038: the 2025 TE fit was only -0.02.
+  - Caveat: all slot rows are used, because 2026 has no participation data.
+- **Why the two eras disagree:**
+  - In-sample 2019-24 QB1 passing yards are already under (-2.2), while every forward sample is over: 2025 +8.7,
+    2026 +2.4, backtest weeks 7-11 +9.2.
+  - A completion intercept therefore trades QB yards in one direction for both eras. The frozen rule judges on 2019-24.
+- **C2's premise was wrong.** The throwaway shift matched untargeted throws (1.45 vs 1.37; 1.60 vs 1.54), but it moved
+  catch rates by only 0.0005-0.001. A removed throwaway becomes an ordinary throw at the normal completion rate, not a
+  targeted incompletion. C2 is C1 with a slightly smaller QB-yards loss.
+- **Receiving props, 2026 weeks 1-7, against closing lines (results only):**
+
+  | market / side | n, won: v2.2 refit + V1 | C1 | C2 |
+  |---|---|---|---|
+  | receiving yards, over | 603, 45.9% | 577, 46.1% | 574, 45.8% |
+  | receiving yards, under | 712, 51.1% | 738, 51.4% | 741, 51.1% |
+  | receptions, over | 591, 46.7% | 557, 45.2% | 572, 46.7% |
+  | receptions, under | 717, 52.0% | 751, 51.0% | 736, 52.0% |
+
+  - Model - market log loss: receiving yards +0.0291 / +0.0293 / +0.0288; receptions +0.0422 / +0.0434 / +0.0422.
+  - The market stays better than every version; the variants are not distinguishable from the baseline.

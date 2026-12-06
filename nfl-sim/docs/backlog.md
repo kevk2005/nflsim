@@ -152,6 +152,8 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 5. Overtime frequency (holdout -31%, 2026 alone -40%).
 6. Then: 4th-down interaction model, third downs, long-play (b) / (c), teammate over-credit, drive-clock fix if needed.
 - **V1 target counting fix (2026-12-06):** fails the props rule on WR2 catch rate only. The user exempted it as a bug fix: every bettable stat is bit-identical, and only the target tally changes. See `docs/props_rule_exemptions.md` (E1). The rule itself stays frozen. The props-rule baseline is now v2.2 + V1. Not deployed.
+- **v2.3 step 2 catch-rate fix (2026-12-06, report only):** C1 (refit slot-group intercepts) and C2 (throwaway shift + intercepts) both FAIL the frozen rule. The failing row is QB1 passing yards on 2019-24, where the baseline is already -2.2 and the variants take it to -6.9 / -6.0 (> 2 SE). WR1 receiving yards also fail in both eras. Walk-forward 2026 improves the WR catch rate (+0.032 -> +0.005) and QB1 passing yards (+2.4 -> -0.1). The eras disagree on the QB-yards sign (2019-24 under, 2025 / 2026 / backtest over). Not adopted; `docs/v23_catch_rate_plan.md` Result.
+- Minor (reporting): `diagnostics/pbp_v23_untargeted_eval.md`'s slot-bias table is labelled "holdout 2025-26", but 2026 rows have no participation data (played = none), so it is 2025 only (n = 564). Catch-rate and team tables are unaffected. Step 2's report uses all slot rows for 2026 and labels it.
 
 
 ## Blind 2026 test (2026-12-06, report only)

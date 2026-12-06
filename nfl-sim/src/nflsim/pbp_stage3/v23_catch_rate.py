@@ -43,7 +43,10 @@ def fit_data(split: str, v: str) -> pl.DataFrame:
 
 
 def played(d, st):
-    return d.filter((pl.col("stat") == st) & pl.col("actual").is_not_null() & (pl.col("played") != "none") & pl.col("mean").is_not_nan())
+    # 2026 has no participation data (every row played == "none"): there, all slot rows with an actual are used
+    # (corrected availability already drops reserve / inactive players); labelled in the report
+    x = d.filter((pl.col("stat") == st) & pl.col("actual").is_not_null() & pl.col("mean").is_not_nan())
+    return x if (x["played"] != "none").sum() == 0 else x.filter(pl.col("played") != "none")
 
 
 def catch(d, slots):
@@ -158,7 +161,7 @@ def main(argv=None) -> int:
           "2019-24: values fit on 2019-24 (in sample, as every v2.2 change). 2026 weeks 1-13: values fit on the 2025 "
           "holdout run (nothing from 2026), 2026 simulated with the 2023-25 holdout config (`_avfix` prep). "
           "Cells: sim / real, or bias = sim mean - actual over player-games played.", ""]
-    md = section(md, "2026 weeks 1-13 (walk-forward test)", H26)
+    md = section(md, "2026 weeks 1-13 (walk-forward test; no participation data: all slot rows, not only players who played)", H26)
     md = section(md, "2019-24 (in sample)", P)
     md = section(md, "2025 (fit season of the 2026 values: in sample)", H25)
     md = rule(md, P["v2.2 + V1"], {k: v for k, v in P.items() if k != "v2.2 + V1"})
