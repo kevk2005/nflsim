@@ -152,3 +152,10 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 5. Overtime frequency (holdout -31%, 2026 alone -40%).
 6. Then: 4th-down interaction model, third downs, long-play (b) / (c), teammate over-credit, drive-clock fix if needed.
 
+
+## Blind 2026 test (2026-12-06, report only)
+- Minor (found after the lock, predictions not re-run): blind.py's team summary read the engine's `designed_runs`
+  column, which the engine leaves at 0, so the locked games files' "plays" / "designed_runs" are wrong. The game
+  report uses rush attempts (scrambles and kneels included) instead. Fix in blind.py before any later blind run.
+- Props report: 1,218 closing player-markets had no locked prediction (player in a shared overflow slot or not in
+  the depth chart) and 553 had no player id match; these are excluded, not priced.

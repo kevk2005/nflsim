@@ -26,6 +26,12 @@ STAT_COL = {"pass_att": "attempts", "pass_cmp": "completions", "pass_yds": "pass
             "rush_td": "rushing_tds", "targets": "targets", "rec": "receptions", "rec_yds": "receiving_yards",
             "rec_td": "receiving_tds"}
 MAIN_SLOTS = ("QB1", "RB1", "RB2", "WR1", "WR2", "WR3", "TE1")
+# team totals in the locked games files: the blind worker read the engine's designed_runs column, which the engine
+# does not fill (always 0), so its "plays" (= dropbacks + designed runs) and "designed_runs" are wrong and not shown;
+# rushing is compared as rush attempts incl. scrambles and kneels (engine rush_att) instead. Found 2026-12-06, after
+# the lock; the predictions are not re-run.
+TEAM_K = ("dropbacks", "rush_att", "total_yds", "sacks", "turnovers")
+RANGE_SLOTS = {"rush": ("QB1", "RB1", "RB2"), "rec": ("RB1", "RB2", "WR1", "WR2", "WR3", "TE1")}
 
 
 # --------------------------------------------------------------------------- predictions
@@ -150,6 +156,7 @@ def real_team(gids) -> pl.DataFrame:
     return pb.group_by("game_id", pl.col("posteam").alias("team")).agg(
         dropbacks=(pl.col("qb_dropback").fill_null(0) == 1).sum(),
         designed_runs=((pl.col("play_type") == "run") & (pl.col("qb_scramble").fill_null(0) == 0)).sum(),
+        rush_att=(pl.col("play_type").is_in(["run", "qb_kneel"]) | (pl.col("qb_scramble").fill_null(0) == 1)).sum(),
         pass_att=((pl.col("pass").fill_null(0) == 1) & (pl.col("sack").fill_null(0) == 0) & (pl.col("play_type") == "pass")).sum(),
         sacks=pl.col("sack").fill_null(0).sum(),
         total_yds=pl.col("yards_gained").fill_null(0).filter(pl.col("play_type").is_in(["pass", "run"])).sum(),
@@ -186,12 +193,12 @@ def games_report() -> list[str]:
                      f"| score {h}-{a} | {Uu['home_points_mean']:.1f}-{Uu['away_points_mean']:.1f} | {A['home_points_mean']:.1f}-{A['away_points_mean']:.1f} | "
                      f"spread {g['spread_line']:+.1f}, total {g['total_line']:.1f} | {hs}-{as_} |", ""]
         md_games += ["Team totals (unanchored model mean [25-75%] vs real):", "",
-                     "| team | plays | dropbacks | designed runs | total yds | sacks | turnovers |", "|---|---|---|---|---|---|---|"]
+                     "| team | dropbacks | rush att (incl. scrambles, kneels) | total yds | sacks | turnovers |", "|---|---|---|---|---|---|"]
         for side, t in (("home", h), ("away", a)):
             r = rt.filter((pl.col("game_id") == gid) & (pl.col("team") == t))
             r = r.row(0, named=True) if r.height else {}
             cells = []
-            for k in ("plays", "dropbacks", "designed_runs", "total_yds", "sacks", "turnovers"):
+            for k in TEAM_K:
                 mean, p25, p75 = Uu[f"{side}_{k}_mean"], Uu[f"{side}_{k}_p25"], Uu[f"{side}_{k}_p75"]
                 rv = r.get(k)
                 cells.append(f"{mean:.0f} [{p25:.0f}-{p75:.0f}] / **{rv}**" if k not in ("sacks", "turnovers")
@@ -259,19 +266,22 @@ def games_report() -> list[str]:
                 m, y = np.mean([r[2] for r in z]), np.mean([r[3] for r in z])
                 md.append(f"| {st} | {sl} | {len(z)} | {m:.2f} | {y:.2f} | {m - y:+.2f} |")
     md += ["", "| team stat | n | model mean | real mean | bias |", "|---|---:|---:|---:|---:|"]
-    for k in ("plays", "dropbacks", "designed_runs", "total_yds", "sacks", "turnovers"):
+    for k in TEAM_K:
         z = [r for r in T if r[1] == k]
         m, y = np.mean([r[2] for r in z]), np.mean([r[3] for r in z])
         md.append(f"| {k} | {len(z)} | {m:.1f} | {y:.1f} | {m - y:+.1f} |")
     md += ["", "### Are the ranges right? Share of real values inside the model's range", "",
-           "Should be about 50% for 25-75 and 80% for 10-90. Players: mid-PIT (discrete stats); teams: within the quantiles.", "",
+           "Should be about 50% for 25-75 and 80% for 10-90. Players: mid-PIT (discrete stats). Teams: real value within the "
+           "stored quantiles, inclusive, so small-count stats (sacks, turnovers) read high. TDs (mostly 0 / 1) read high by "
+           "construction; their calibration is in the props report.", "",
            "| stat | n | inside 25-75 | inside 10-90 |", "|---|---:|---:|---:|"]
     for st in ["pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "targets", "rec", "rec_yds", "td"]:
-        z = [r[8] for r in P if r[1] == st and r[9] in MAIN_SLOTS]
+        sls = RANGE_SLOTS["rush"] if st.startswith("rush") else (RANGE_SLOTS["rec"] if st in ("targets", "rec", "rec_yds") else MAIN_SLOTS)
+        z = [r[8] for r in P if r[1] == st and r[9] in sls]
         if z:
             u = np.array(z)
-            md.append(f"| {st} (main slots) | {len(u)} | {((u >= .25) & (u <= .75)).mean():.0%} | {((u >= .1) & (u <= .9)).mean():.0%} |")
-    for k in ("plays", "dropbacks", "designed_runs", "total_yds", "sacks", "turnovers"):
+            md.append(f"| {st} ({'/'.join(sls) if len(sls) < 7 else 'main slots'}) | {len(u)} | {((u >= .25) & (u <= .75)).mean():.0%} | {((u >= .1) & (u <= .9)).mean():.0%} |")
+    for k in TEAM_K:
         z = [r for r in T if r[1] == k]
         i50 = np.mean([r[5] <= r[3] <= r[6] for r in z])
         i80 = np.mean([r[4] <= r[3] <= r[7] for r in z])
@@ -350,7 +360,8 @@ def props_report() -> list[str]:
             pm_over = d_over(v, c, 0.5)[0]
             rows.append({"game_id": gid, "player_id": pid, "market": mkt, "week": int(gid[5:7]), "slot": pv["slot"],
                          "line": 0.5, "p_model": pm_over, "p_market": p_m, "y": float(y >= 1),
-                         "price_over": float(np.median(x["price"])), "price_under": np.nan, "n_books": x["book"].nunique()})
+                         "pay_over": float(np.median(american_payout(x["price"].to_numpy()))), "pay_under": np.nan,
+                         "n_books": x["book"].nunique()})
             continue
         line = x["point"].mode().iloc[0]
         z = x[x["point"] == line]
@@ -364,14 +375,16 @@ def props_report() -> list[str]:
             continue                                  # push: no outcome
         rows.append({"game_id": gid, "player_id": pid, "market": mkt, "week": int(gid[5:7]), "slot": pv["slot"], "line": line,
                      "p_model": o / max(o + u, 1e-9), "p_market": p_mk, "y": float(y > line),
-                     "price_over": float(np.median(pw["over"])), "price_under": float(np.median(pw["under"])), "n_books": len(pw)})
+                     "pay_over": float(np.median(american_payout(pw["over"].to_numpy()))),
+                     "pay_under": float(np.median(american_payout(pw["under"].to_numpy()))), "n_books": len(pw)})
     R = pd.DataFrame(rows)
     md = ["# Blind props test, weeks 1-7: model vs closing prop lines (report only; locked predictions, anchored)", "",
           "Lines: the backfill's closing snapshots (4-9 min before kickoff, 10 books). Per player x market: the most common "
           "line across books; market probability = median over books of the no-vig over probability at that line. Model "
           "probability = P(over) from the locked distribution, pushes excluded (P(over) / (P(over) + P(under))). Players who "
           "played only (books void inactive players). Blend = 50/50 average of model and market probabilities (fixed, not fit). "
-          "Hypothetical flat-bet ROI: 1 unit on the side the model favours, at the median closing price over books; "
+          "Hypothetical flat-bet ROI: 1 unit on the side the model favours, paid at the median over books of each book's "
+          "closing payout (decimal odds - 1) for that side; "
           "results only, not a recommendation.", "",
           f"Matched {len(R)} player-markets; skipped: {unmatched}.", ""]
     eps = 1e-4
@@ -410,8 +423,8 @@ def props_report() -> list[str]:
                 side_over = (z.p_model - z.p_market) > 0
                 won = np.where(side_over, z.y, 1 - z.y)
                 said = np.where(side_over, z.p_market, 1 - z.p_market)
-                price = np.where(side_over, z.price_over, z.price_under)
-                roi = np.where(won == 1, american_payout(price), -1.0)
+                pay = np.where(side_over, z.pay_over, z.pay_under)
+                roi = np.where(won == 1, pay, -1.0)
                 md.append(f"| {mkt}{' (QB: low sample)' if mkt in QB_MARKETS else ''} | {lo:.0%}-{hi:.0%} | {m.sum()} | "
                           f"{won.mean():.1%} | {said.mean():.1%} | {roi.mean():+.1%} |")
         x = R[(R.market == "anytime_td") & R.week.between(a, b)]
@@ -425,7 +438,7 @@ def props_report() -> list[str]:
                 if not m.any():
                     continue
                 z = x[m]
-                roi = np.where(z.y == 1, american_payout(z.price_over), -1.0).mean() if lo >= 0 else np.nan
+                roi = np.where(z.y == 1, z.pay_over, -1.0).mean() if lo >= 0 else np.nan
                 md.append(f"| {lo:+.0%} to {hi:+.0%} | {m.sum()} | {z.y.mean():.1%} | {z.p_market.mean():.1%} | {z.p_model.mean():.1%} | "
                           f"{'' if np.isnan(roi) else f'{roi:+.1%}'} |")
         md += ["", "## Coverage: unique player-markets compared per week", "", "| week | " + " | ".join(MARKET_STAT) + " | total |",
