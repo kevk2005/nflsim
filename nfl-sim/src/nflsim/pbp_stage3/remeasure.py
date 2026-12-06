@@ -101,6 +101,8 @@ def _build_usage(items, sims):
             usage["qb_yds"] = extra["qb_yds"]
         if extra.get("run_k") is not None:
             usage["run_k"] = extra["run_k"]
+        if extra.get("lp"):
+            usage["lp"] = extra["lp"]
         if extra.get("scr"):
             usage["scr"] = np.concatenate([np.repeat(np.array([[it[3][0].get("scr", 0.0), it[3][1].get("scr", 0.0)]]),
                                                      sims, axis=0) for it in items])
@@ -137,7 +139,16 @@ def _build_usage(items, sims):
 # Shared game-level factor (v2.2 work, user 2026-12-05): per sim, one draw z ~ N(0, gs) added to BOTH offenses'
 # anchor shift (pass and run, as backtest.apply_shift with W = 0.5), own random stream 17, fixed per game. gs on
 # the anchor-shift scale (about 75-90 points per unit for a team's own points).
-GS = {0: 0.0, 1: 0.025, 2: 0.04, 3: 0.055}
+GS = {0: 0.0, 1: 0.025, 2: 0.04, 3: 0.055, 4: 0.047, 5: 0.053}      # 4 / 5: v2.2 backtest / live ([shared_game_factor])
+# v2.2 long-play fit grid (engine3 _LongQ; user 2026-12-05): air-yards stretch 21-40 / 41-60 yards out, run-yards
+# compression above run_t yards for runs 21-40 yards out. Variant suffix _lp<k>.
+LP = {0: None, 1: {"air20": 3.0, "air40": 2.0, "air60": 1.0, "run_t": 10.0, "run_c": 0.85},
+      2: {"air20": 6.0, "air40": 4.0, "air60": 2.0, "run_t": 10.0, "run_c": 0.70},
+      # fitted 2026-12-05 (longplay_fit.py): 3 = backtest (2019-22 targets), 4 = live (pooled 2019-25; run targets
+      # 2025-26, giving no compression); ezc40 = completion logit on end-zone throws 21-40 out, set from the logit gap
+      # left at the fitted air shift (sim 0.208 vs real 0.256 on 2019-22; 0.261 pooled 2019-25)
+      3: {"air20": 2.15, "air40": 1.86, "air60": 0.76, "run_t": 10.0, "run_c": 0.85, "ezc40": 0.27},
+      4: {"air20": 2.34, "air40": 1.89, "air60": 0.83, "run_t": 10.0, "run_c": 1.0, "ezc40": 0.29}}
 
 
 def _ratings(items, sims):
@@ -167,6 +178,7 @@ def _rz_zone(yl):
 
 
 _RE_RUN = re.compile(r"(?:run|scrambles) for (-?\d+)")
+_RE_SACK = re.compile(r"sacked for (-?\d+)")
 _RE_AIR = re.compile(r"(-?\d+) air")
 _RE_CMP = re.compile(r"\((-?\d+) air \+ (-?\d+) YAC\)")
 
@@ -186,6 +198,32 @@ def lp_tally(x, add):
         add(s, f"lp:{b}_drop_n")
         if td:
             add(s, f"lp:{b}_drop_td")
+    if k in ("run", "complete", "incomplete", "sack", "scramble", "pass"):   # field position (2026-12-05)
+        gy = None
+        if k in ("run", "scramble"):
+            m_ = _RE_RUN.search(d)
+            gy = int(m_.group(1)) if m_ else 0
+        elif k == "complete":
+            m_ = _RE_CMP.search(d)
+            gy = int(m_.group(1)) + int(m_.group(2)) if m_ else 0
+        elif k == "incomplete":
+            gy = 0
+        elif k == "sack":
+            m_ = _RE_SACK.search(d)
+            gy = int(m_.group(1)) if m_ else 0
+        if gy is not None:
+            gy = min(gy, yl)
+            if x["down"] in (1, 2):
+                add(s, f"fp:{b}_e_n")
+                add(s, f"fp:{b}_e_yds", gy)
+            if x["down"] == 3:
+                add(s, f"fp:{b}_3_n")
+                if gy >= x["togo"]:
+                    add(s, f"fp:{b}_3_c")
+            if (k == "run" and gy >= 10) or (k == "complete" and gy >= 20):
+                add(s, f"fp:{b}_{'xrun' if k == 'run' else 'xpass'}")
+        elif x["down"] == 3:                 # interception on 3rd down: an attempt, not converted
+            add(s, f"fp:{b}_3_n")
     if k in ("complete", "incomplete", "pass") and "Hail Mary" not in d:      # throws: depth and end-zone shots
         m = _RE_AIR.search(d)
         if m:
@@ -220,12 +258,20 @@ def rz_counts(rows) -> list[dict]:
     (offensive), 4th-down calls (fg / punt / go) and red-zone trips with their result (TD, FG, other). Rows are the
     engine's play log (state before the play; yl = yards to the opponent's goal)."""
     c = [{}, {}]
-    add = lambda s, k: c[s].__setitem__(k, c[s].get(k, 0) + 1)
+    add = lambda s, k, v=1: c[s].__setitem__(k, c[s].get(k, 0) + v)
     cur, trip, res = None, False, None
+    deep, dfg = 999, False
 
     def close():
         if cur is not None and trip:
             add(cur, f"trip_{res or 'other'}")
+        if cur is not None and deep < 999:   # drives by deepest point reached (field position, 2026-12-05)
+            add(cur, "dr:n")
+            for lim in (60, 40, 20):
+                if deep <= lim:
+                    add(cur, f"dr:reach{lim}")
+            if dfg:
+                add(cur, f"dr:fg_{lp_band(deep)}")
     for x in rows:
         k = x["kind"]
         if k not in RZ_OFF:
@@ -234,6 +280,10 @@ def rz_counts(rows) -> list[dict]:
         if s != cur:
             close()
             cur, trip, res = s, False, None
+            deep, dfg = 999, False
+        deep = min(deep, x["yl"])
+        if k == "fg" and "GOOD" in x["desc"]:
+            dfg = True
         lp_tally(x, add)
         if x["yl"] > 20:
             continue
@@ -336,7 +386,7 @@ def code_key() -> str:
     from . import qb_scramble as QS, walk_c as WC, goal_line as GL_
     return "".join(inspect.getsource(f) for f in (crps, _summ, _w, _build_usage, _ratings, rz_counts, lp_tally)) + PC.sim_code() + inspect.getsource(E3) + \
         inspect.getsource(U) + U.S3_CFG.read_text() + E3.ONFIELD_CFG.read_text() + inspect.getsource(QS) + inspect.getsource(GL_) + \
-        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
+        inspect.getsource(WC) + str(MODELS) + str(ANYTD) + str(LP) + str(GS) + inspect.getsource(AV) + inspect.getsource(SN) + inspect.getsource(PM)
 
 
 def run_variant(group: str, variant: str, mode: str, ex, log=print) -> pl.DataFrame:
@@ -357,6 +407,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     if "_gs" in base:            # <model>_gs<n>: shared game factor GS[n], anchors = Part C's screen re-solve (plain_rs)
         base, gsn = base.split("_gs")
         gs = GS[int(gsn.split("_")[0])]
+    mlp = re.search(r"_lp(\d+)", variant)
+    lp = LP[int(mlp.group(1))] if mlp else None
     job = LADDER_JOB.get(base, PC.GROUPS[group]) if group == "chg" else PC.GROUPS[group]
     resolve = (mode == "final" and MODELS[base] is not None) or variant.endswith("_rs")
     if gs is not None and mode == "screen" and not variant.endswith("_rs"):
@@ -402,6 +454,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             U.K1_OVERRIDE.clear()
         cut = U.cutoffs()
         extra = {} if gs is None else {"gs": gs}
+        if lp:
+            extra["lp"] = lp
         if variant.endswith("_rz"):
             extra["rzlog"] = True
         if fixes:

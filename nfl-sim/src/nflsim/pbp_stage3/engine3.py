@@ -85,6 +85,34 @@ class _ShiftQ:
         return getattr(self.base, k)
 
 
+class _LongQ:
+    """v2.2 long-play fix (2026-12-05): a quantile table whose draws depend on the distance to the goal of the
+    current plays (game._lp_yl, set just before the draw). kind "air": + shift (yards) for throws 1-20 / 21-40 /
+    41-60 yards out (air20 / air40 / air60; the engine's later cap at the goal + 9 still applies); kind "run":
+    draws above run_t compressed to run_t + (v - run_t) x run_c for runs 21-40 yards out."""
+
+    def __init__(self, base, game, kind, prm):
+        self.base, self.g, self.kind, self.prm = base, game, kind, prm
+
+    def draw(self, u, *keys, shift=0.0, stretch=1.0, integer=True):
+        v = self.base.draw(u, *keys, shift=shift, stretch=stretch, integer=False)
+        yl = getattr(self.g, "_lp_yl", None)
+        if yl is not None and len(yl) == len(v):
+            b20, b40, b60 = yl <= 20, (yl > 20) & (yl <= 40), (yl > 40) & (yl <= 60)
+            if self.kind == "air":
+                v = v + np.where(b20, self.prm.get("air20", 0.0), np.where(
+                    b40, self.prm.get("air40", 0.0), np.where(b60, self.prm.get("air60", 0.0), 0.0)))
+                # end-zone throws from 21-40 yards out: completion logit term ezc40 (read by _TT, "throw")
+                self.g._lp_ez = b40 & (np.rint(v) >= yl)
+            else:
+                t, c = self.prm.get("run_t", 10.0), self.prm.get("run_c", 1.0)
+                v = np.where(b40 & (v > t), t + (v - t) * c, v)
+        return np.rint(v) if integer else v
+
+    def __getattr__(self, k):
+        return getattr(self.base, k)
+
+
 class _TT:
     """Team terms wrapper: adds the per-sim scramble shift to the dropback logits (column 2 = scramble)."""
 
@@ -103,6 +131,9 @@ class _TT:
                 z[:, 1] += g.U_pm[i, g.pos[i].astype(int)]
             return z
         z = self.base.logit_add(name, F, n_classes)
+        if name == "throw" and getattr(g, "lp", None) and g.lp.get("ezc40") and getattr(g, "_lp_ez", None) is not None                 and len(g._lp_ez) == len(F):
+            z = np.array(z, float, copy=True)          # v2.2: completion (column 0) on end-zone throws 21-40 out
+            z[:, 0] += g.lp["ezc40"] * g._lp_ez
         if name == "dropback" and getattr(self.g, "U_scr", None) is not None and self.g._cur_i is not None                 and len(self.g._cur_i) == len(F):
             i = self.g._cur_i
             p = self.g.pos[i].astype(int)
@@ -152,6 +183,7 @@ class Game3(E.Game):
             if usage.get("gl_q") is not None:
                 self.gl_q = np.ascontiguousarray(np.broadcast_to(usage["gl_q"], (n, 2)), dtype=float)
                 self.gl_car, self.gl_tgt = np.asarray(usage["gl_car"], float), np.asarray(usage["gl_tgt"], float)
+            self.lp = usage.get("lp")          # v2.2 long-play fix (dict: air40, air60, run_t, run_c) or None
             pm = self.pm_k != 1.0 or self.U_pm is not None
             if usage.get("yac_shift") is not None or usage.get("scr") is not None or usage.get("qb_yds") is not None                     or self.run_k != 1.0 or pm:
                 self.P = copy.copy(self.P)
@@ -165,8 +197,15 @@ class Game3(E.Game):
                 self.P.q["yac"] = _ShiftQ(self.P.q["yac"], usage["yac_shift"])
             if usage.get("scr") is not None:
                 self.U_scr = np.ascontiguousarray(np.broadcast_to(usage["scr"], (n, 2)), dtype=float)
-            if usage.get("scr") is not None or self.run_k != 1.0 or pm:
-                self.P.tt = _TT(self.P.tt, self)
+            if usage.get("scr") is not None or self.run_k != 1.0 or pm or (self.lp and self.lp.get("ezc40")):
+                if not isinstance(self.P.tt, _TT):
+                    self.P = copy.copy(self.P)
+                    self.P.tt = _TT(self.P.tt, self)
+            if self.lp:
+                self.P = copy.copy(self.P)
+                self.P.q = dict(self.P.q)
+                self.P.q["air"] = _LongQ(self.P.q["air"], self, "air", self.lp)
+                self.P.q["run"] = _LongQ(self.P.q["run"], self, "run", self.lp)
 
     def play_kneel(self, i):
         if self.usage is not None:
@@ -313,7 +352,9 @@ class Game3(E.Game):
         zone = E.zone7(yl)
         short = (self.togo[i] <= 2).astype(int)
         u_run = P.tt.apply("run_yards", u[:, 2], self.team_F(i, "run")) if self.has_r else u[:, 2]
+        self._lp_yl = yl
         gain = P.q["run"].draw(u_run, rt, zone, short).astype(int)
+        self._lp_yl = None
         self.trace_on and self.tr(i, "run_yards", None, u[:, 2], gain, extra=[f"table run[{E.RUN_TYPES[a]},z{b},s{c}]" for a, b, c in zip(rt, zone, short)])
         fam = np.where(rt == 0, "rb_run", np.where(rt == 3, "wr_te_run", "qb_run"))
         pf = np.array([P.fum[f]["fumble_rate"] for f in fam])
@@ -336,7 +377,12 @@ class Game3(E.Game):
         if self.usage is not None:
             on = np.zeros_like(on)
             on[np.arange(len(i)), self.touch[i]] = True
-        return super().throw(i, X, on, pt, pres, blitz, man, sh, qb, u, Fp)
+        self._lp_yl = self.yl[i].astype(int)
+        self._lp_ez = None
+        try:
+            return super().throw(i, X, on, pt, pres, blitz, man, sh, qb, u, Fp)
+        finally:
+            self._lp_yl = self._lp_ez = None
 
 
 def simulate(n: int = 10000, seed: int = 0, params=None, seeds=None, playoff=False, log_sample: int = 20,
