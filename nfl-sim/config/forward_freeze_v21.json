@@ -1,5 +1,5 @@
 {
- "tag": "pbp-v2.1-avail",
+ "tag": "pbp-v2.1-avail2",
  "frozen_at": "2026-12-06",
  "files": {
   "src/nflsim/pbp_engine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -33,9 +33,9 @@
   "src/nflsim/pbp_stage3/fit_qb.py": "d96071797489312390a02c1b49b2167d801ed9c34bac8d8a4be78062b36e27f5",
   "src/nflsim/pbp_stage3/forward_v2.py": "a9bf5eb59d31981146bcfeb5577a6174bf4ae96be47a166bd1677efbd1f41eb5",
   "src/nflsim/pbp_stage3/forward_v21.py": "6f418b54f751a79a735c40a6698a76c61028c01d4fa4e39a8c92899906d142bc",
-  "src/nflsim/pbp_stage3/forward_v21_job.py": "2d4328bd0a2539c8b67b3bb608469ddab6f0c7f2139d3127b1c011f4323eb448",
+  "src/nflsim/pbp_stage3/forward_v21_job.py": "427acd1aa91700a396c57965852a541d17121169d11a07e2f4e33fe34f357110",
   "src/nflsim/pbp_stage3/forward_v2_grade.py": "39fafba3c74b2e7541f686024ea460d97c20e2acdb976db7cdee74aed24069b6",
-  "src/nflsim/pbp_stage3/forward_v2_job.py": "3635a5d6363e960dd263cb43d9ddf8374f42516313315bc1431529ed5c2fa601",
+  "src/nflsim/pbp_stage3/forward_v2_job.py": "26a1b98b4ea0ff3e462ec4f7f8c9c0317634084415fa7cc2e9d8b364f2acc0bc",
   "src/nflsim/pbp_stage3/goal_line.py": "e9648010ee35b3a1f621ad1d2c80e3f0ae273fa2dda257c8e8244c3f56012118",
   "src/nflsim/pbp_stage3/known_out.py": "c963d4f0c5b7e3b6f100354461abcef92c25cbf75d717308fc524ce2d4c55c57",
   "src/nflsim/pbp_stage3/participation_diag.py": "2855a38f0771f72ff0f2f7a56f0e02d987377cdbaf631b67e37f716651785576",
@@ -54,7 +54,7 @@
   "src/nflsim/pbp_stage3/usage.py": "55334b783fd235ffc836b899ab1d7ea4f3d4437a0b978dc3f65d699e3ceeed92",
   "src/nflsim/pbp_stage3/walk_c.py": "31832d1ec3b57b34b8178bc41dcc26e9adb46e29fd0716a6175c0093ca895b8b",
   "src/nflsim/pbp_stage3/ypt_fit.py": "b2d3997ae4ca29a0616de47216a4d978e15bdd0c8d2304a812a706baef9aa797",
-  "src/nflsim/players.py": "dc9e81d419565bff0c496bbd7a08507b0fca7152158405eda8a6d7dbd3257b34",
+  "src/nflsim/players.py": "27d1d60708bb3b52c083fd972da1fa598edd109d1f32dcf403952f3674bb2b18",
   "config/pbp_engine.toml": "2c5727c79c1e0c7f3579022b7a2ec5076625f480f058943b565ddc73f6159f9c",
   "config/pbp_stage3.toml": "5e3c0ad8813f28d8583ea274dde8f813fa4d6c146cf5f74707c5ea44c6374f57",
   "config/pbp_stage3_onfield.toml": "9172aa5144e490abe49bedd1916d53c3048a9f01be9d5626f3b183ab2382fceb"
