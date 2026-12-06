@@ -26,6 +26,18 @@ today. It is written by Claude and decides nothing. The frozen props rule is unc
   - The manifest check accepts exactly this one exclusion and nothing else.
   - Everything else in v2 is unchanged.
 
+## Correction (2026-12-06, found while building Phase A)
+Part 1 and Part 2 below say the 2019-24 screen runs use "the live engine config, fit on 2023-25". **That is wrong.**
+`stage3/backtest.py` runs them on `config/holdout/pbp_engine_2025.toml`:
+- the play-level engine is fit on **2022-24**;
+- Stage 2 is tuned on 2019-24;
+- the kickoff tables use 2025 kickoffs (the 2026-12-03 exception).
+
+So the rule-v1 seasons inside the engine's fit window are **2022-24**, and 2019-21 are outside it. The measured
+numbers stand, but the labels "2019-22 = outside" and "2023-24 = inside" should read: 2019-22 = mostly outside
+(2022 inside), 2023-24 = inside. The decision's reason (in-sample seasons mixed with a different passing era) is
+unaffected.
+
 ## Part 1: the question
 Which seasons should engine fixes be fit on, and which should they be judged on?
 - **Today:**

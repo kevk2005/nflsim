@@ -159,3 +159,9 @@ SE of "all picks won": about 1.4 points.
 The under-side "wins" of 51-52% come entirely from the base rate (unders hit 52.5%), not from the model.
 Results only, no recommendation.
 
+## Correction (2026-12-06)
+"Fit data" above says the 2019-24 runs use "the live engine config, which has 2025 play-by-play and 2026 kickoff
+data". In fact they use `config/holdout/pbp_engine_2025.toml`: engine fit on 2022-24, Stage 2 tuned on 2019-24,
+kickoff tables from 2025. The conclusion that they cannot be the fit for a clean 2025 test stands, because of the 2025
+kickoff data and the 2019-24 tuning.
+
