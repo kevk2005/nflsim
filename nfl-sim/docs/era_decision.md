@@ -1,0 +1,93 @@
+# Era decision (open; for the user to decide)
+
+Created 2026-12-06 by Claude. The user asked for Part 2 to be added to "the era decision doc", but no such doc existed
+in the repo, its branches or the notes. Part 1 is therefore a summary of the era question as the evidence stands
+today. It is written by Claude and decides nothing. The frozen props rule is unchanged.
+
+## Part 1: the question
+Which seasons should engine fixes be fit on, and which should they be judged on?
+- **Today:**
+  - The frozen props rule judges on pooled 2019-24 screen runs, plus the two eras 2019-22 and 2023-24.
+  - Stage 3 calibrations are fit on 2019-22 (backtest) or 2019-24 (live).
+  - The holdout checks are 2025 (engine fit 2022-24) and 2026 (engine fit 2023-25).
+- **Where the eras have disagreed:**
+  - v2.3 step 2: catch-rate fixes C1 / C2 improved 2026 walk-forward but failed on 2019-24 QB1 passing yards
+    (`docs/v23_catch_rate_plan.md`).
+  - QB1 passing-yards bias is under on 2019-24 (v2.2 + V1 -2.2), but over in every forward sample: 2025 +8.7,
+    2026 +2.4 anchored, backtest weeks 7-11 +9.2 unanchored.
+- **A confound to keep in mind:** the 2019-24 screen runs use the live engine config, which is fit on 2023-25.
+  - 2023-24 are therefore **inside** the engine's fit window.
+  - 2019-22 are an earlier era **outside** it.
+  - 2025 and 2026 holdout runs are true forward tests, each with its own earlier fit.
+  - So "era" and "in sample vs out of sample" are mixed together in the rule's two eras.
+
+## Part 2: completions and the slot YAC shift (2026-12-06; `diagnostics/pbp_qb_yards_ladder.md`)
+
+### What each one is
+- **Slot YAC shift** (Stage 3, added in v2). Yards added to the YAC of every completion, by target slot
+  [WR1, WR2, WR3+, TE1, TE2+, RB/QB]. Completion rates are unchanged.
+  - Backtest values `[ypt_calibration]`: fit on **2019-22**, [0.51, 0.73, 0.02, 0.46, 0, 0.21].
+  - Live v2 / v2.1 / v2.2 values `[ypt_calibration_live]`: fit on **2019-24**, [0.76, 0.75, 0.35, 0.50, 0, 0.24].
+    These are larger, mostly for WR1 and WR3+.
+  - In the v1 -> v2.1 ladder it is the main source of the QB1 passing-yards increase: +6.5 yds (2025), +6.6 (2026
+    weeks 7-11).
+- **Completion excess.** Not a fitted Stage 3 term: it comes from the engine's completion model (fit with the engine
+  window) and the target mix.
+
+### By era: QB1 per game, sim - real (v2.1 path; 2019-24 anchored screen runs, 2025 / 2026 unanchored ladder runs)
+
+| era | real completion % | completion % bias | yards per completion bias without YAC shift (plain0) | with 2019-22 YAC shift (lad3) | attempts bias (v2.1) | passing yards bias (v2.1) |
+|---|---:|---:|---:|---:|---:|---:|
+| 2019-22 (outside the engine fit window) | 64.6% | +0.9 pts | -0.31 | +0.03 | -0.97 | -2.7 |
+| 2023-24 (inside the engine fit window) | 64.9% | -0.1 pts | -0.28 | +0.06 | +0.45 | +4.3 |
+| 2025 (forward, fit 2022-24) | 64.2% | +1.6 pts | -0.19 | +0.16 | +0.56 | +12.9 |
+| 2026 weeks 7-11 (forward, fit 2023-25) | 64.1% | +1.9 pts | -0.66 | -0.31 | +1.10 | +8.1 |
+
+WR catch rate (receptions / targets, correct target counting, v2.2 + V1), sim vs real:
+
+| era | sim | real |
+|---|---|---|
+| 2019-22 | 0.658 | 0.636 |
+| 2023-24 | 0.649 | 0.632 |
+| 2025 | 0.658 | 0.620 |
+| 2026 | 0.652 | 0.621 |
+
+### What this says
+1. **The WR per-target excess exists in every era** (+1.7 to +3.7 points).
+   - **Per attempt, the completion excess does not.** It is +0.9 points outside the fit window (2019-22), about 0
+     inside it (2023-24), and +1.6 / +1.9 points forward.
+   - Inside the window, the engine's completion model matches real completions per attempt. The WR excess there is
+     offset by TE / RB and by the untargeted share.
+   - Forward, real completion rates are lower (64.1-64.2% vs 64.6-64.9%) and the sim does not follow.
+2. **Yards per completion are short without the YAC shift in every era** (-0.19 to -0.66). The shift fixes a real
+   per-completion shortfall: with the 2019-22 values, every era but 2026 lands within +0.16.
+   - The live 2019-24 values are larger, so they would overshoot more where the shortfall is small (2025), and help
+     where it is large (2026).
+3. **The 2019-24 "QB yards under" is about pass volume in 2019-22, not completions or YAC.** v2.1's 2019-22 attempts
+   are -1.0 per QB1 game: the engine's 2023-25 tendencies pass less than teams did in 2019-22. In 2023-24 and in
+   both forward seasons, passing yards are over.
+
+### How the era choice affects each
+- **YAC shift.** It is the gap between real and sim yards per reception, measured on the fit seasons.
+  - Fit seasons with a bigger shortfall give bigger values: 2019-24 gave larger values than 2019-22.
+  - The shortfall depends on how many short completions the sim produces. If the completion excess is cut first,
+    the remaining completions may be longer, and a refit YAC shift will be smaller.
+  - So the YAC shift has to be refit **after** (or jointly with) any completion change, on the chosen seasons.
+- **Completion fix.**
+  - Fit on 2019-24 pooled, it finds almost nothing to fix per attempt (+0.4 points): 2023-24 is in the fit window
+    and 2019-22's excess is diluted.
+  - Fit on forward-style data (each season predicted by an engine fit on earlier seasons, as the 2025 / 2026
+    holdouts are), it finds +1.6-1.9 points.
+  - Judged on 2019-24, any completion cut lowers QB yards where they are already under because of 2019-22 volume
+    (the v2.3 step 2 failure). Judged on forward seasons, it moves QB yards toward zero.
+- **Both together.** With the same fit seasons for both, a completion cut lowers yards and a YAC refit restores
+  yards per completion. The net QB-yards effect depends on the chosen era, through how far completions and yards per
+  completion are each off in it.
+- **The volume issue** (2019-22 attempts) is separate from both. It affects any rule judged on 2019-22.
+
+### Next (per the user, 2026-12-06)
+After the user decides the era question:
+- Plan only, no runs: one joint fix, a completion reduction plus a YAC-shift refit on the chosen seasons, designed
+  together, with at most 2 variants.
+- It will be judged under the rule as decided and scored on the props scoreboard.
+- Nothing is fixed before then.
