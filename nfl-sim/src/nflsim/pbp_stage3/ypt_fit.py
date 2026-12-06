@@ -40,6 +40,25 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", action="store_true")
     a = ap.parse_args(argv)
+    from . import walkforward as _W
+    if _W.SEASON:        # walk-forward split: [ypt_calibration] on F from the split's plain0 fit screens (wf/<s>/fit)
+        F_ = _W.prior(_W.SEASON)
+        f = fit(F_)
+        raw, NL = S3_CFG.read_text(), chr(10)
+        if NL + "[ypt_calibration]" in raw:
+            pre, post = raw.split(NL + "[ypt_calibration]", 1)
+            nxt = post.find(NL + "[")
+            raw = pre.rstrip(NL) + NL + (post[nxt:] if nxt >= 0 else "")
+        raw = raw.rstrip(NL) + NL + NL.join([
+            "", "[ypt_calibration]",
+            f"# Slot YAC shift, walk-forward split {_W.SEASON} (stage3/ypt_fit.py): same fit as the 2019-22 backtest section,",
+            "# on the split's plain0 fit screens (control + QB-change games of F). TE2+ not calibrated.",
+            f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(F_)}",
+            "yac_shift = [" + ", ".join(f"{v:.2f}" for v in f) + "]"]) + NL
+        tomllib.loads(raw)
+        S3_CFG.write_text(raw)
+        print(f"split {_W.SEASON}: wrote [ypt_calibration] {np.round(f, 2)} (fit {list(F_)})")
+        return 0
     f22, f24 = fit(range(2019, 2023)), fit(range(2019, 2025))
     print("2019-22:", np.round(f22, 2), " config:", tomllib.loads(S3_CFG.read_text())["ypt_calibration"]["yac_shift"])
     print("2019-24:", np.round(f24, 2), " 2023-24 alone:", np.round(fit(range(2023, 2025)), 2))

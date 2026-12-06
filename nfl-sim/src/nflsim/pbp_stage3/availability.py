@@ -241,8 +241,9 @@ def redistribution(x: pl.DataFrame, log=print, keys=R_KEYS) -> dict:
                 mid = (lo + hi) / 2
                 lo, hi = (mid, hi) if gap(tr, mid) < 0 else (lo, mid)
             r = (lo + hi) / 2
-        m = lambda dd, r_: float(np.average(_pred_depth(dd, r_), weights=dd["n"].to_numpy()))
-        a = lambda dd: float(np.average(dd["act_depth"].to_numpy(), weights=dd["n"].to_numpy()))
+        # empty sets (a walk-forward split's one check season can have none for a group): nan, diagnostics only
+        m = lambda dd, r_: float(np.average(_pred_depth(dd, r_), weights=dd["n"].to_numpy())) if dd["n"].sum() > 0 else float("nan")
+        a = lambda dd: float(np.average(dd["act_depth"].to_numpy(), weights=dd["n"].to_numpy())) if dd["n"].sum() > 0 else float("nan")
         res[g] = {"r": r, "n_fit": tr.height // 1, "n_check": ck.height,
                   "fit": (m(tr, 0.0), m(tr, r), a(tr)), "check": (m(ck, 0.0), m(ck, r), a(ck)),
                   "by_kind": {k: (m(dd, 0.0), m(dd, r), a(dd)) for k in (0, 1)

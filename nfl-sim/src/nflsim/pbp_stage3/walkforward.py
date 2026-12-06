@@ -50,3 +50,120 @@ def stage3_cfg():
 
 def onfield_cfg():
     return CFG_DIR / f"pbp_stage3_onfield_{SEASON}.toml"
+
+
+# --------------------------------------------------------------------------- config merge
+# Stage 3 writers rebuild the file from their own section on and drop what follows (the config was built in order).
+# For a split, every fitter's output is merged over the last complete file instead: sections it wrote replace the
+# old ones, keys it does not write (hand-set choices such as usage_shares.chosen_model) are kept, nothing is dropped.
+import re as _re
+
+_HDR = _re.compile(r"^\[([^\]]+)\]\s*$")
+_KEY = _re.compile(r"^([A-Za-z0-9_.\-\"]+)\s*=")
+
+
+def _sections(text: str) -> tuple[str, dict]:
+    head, secs, cur = [], {}, None
+    for line in text.splitlines():
+        m = _HDR.match(line)
+        if m:
+            cur = m.group(1)
+            secs[cur] = [line]
+        elif cur is None:
+            head.append(line)
+        else:
+            secs[cur].append(line)
+    return "\n".join(head), {k: "\n".join(v).rstrip("\n") for k, v in secs.items()}
+
+
+def _keys(body: str) -> dict:
+    out = {}
+    for line in body.splitlines()[1:]:
+        m = _KEY.match(line)
+        if m:
+            out[m.group(1)] = line
+    return out
+
+
+def merge(base_text: str, new_text: str) -> str:
+    """base: the last complete split config; new: the file a fitter just wrote."""
+    import tomllib
+    head, base = _sections(base_text)
+    _, new = _sections(new_text)
+    out = dict(base)
+    for name, body in new.items():
+        if name in base and body != base[name]:
+            have = _keys(body)
+            keep = [ln for k, ln in _keys(base[name]).items() if k not in have]
+            body = body + ("\n" + "\n".join(["# kept from before the refit (not written by the fitter):"] + keep) if keep else "")
+        out[name] = body
+    text = head.rstrip("\n") + "\n\n" + "\n\n".join(out.values()) + "\n"
+    tomllib.loads(text)
+    return text
+
+
+def _merge_cli(argv=None) -> int:
+    """python -m nflsim.pbp_stage3.walkforward --merge <base copy>: merge the split's Stage 3 file over <base copy>."""
+    import sys
+    a = argv or sys.argv[1:]
+    from pathlib import Path
+    base = Path(a[a.index("--merge") + 1]).read_text(encoding="utf-8")
+    f = stage3_cfg()
+    f.write_text(merge(base, f.read_text(encoding="utf-8")), encoding="utf-8")
+    print(f"merged {f.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_merge_cli())
+
+
+# --------------------------------------------------------------------------- manifest (props rule v2.2)
+# Stage 3 sections the test path (v2.2 + V1: plain_av_dir_pm_gs4_cu12_tf) reads; each must be fit on F
+TEST_SECTIONS = ["qb_ratings", "qb_c_walk", "snap_slots", "usage_buckets", "usage_shares", "usage_calibration",
+                 "usage_calibration_av", "ypt_calibration", "qb_scramble", "run_ypc_shrink", "goal_line_usage", "q_active",
+                 "share_noise", "pass_mix", "shared_game_factor", "catch_up"]
+KICKOFF_EXCEPTION = {2025: [2025]}      # props rule v2.2
+
+
+def manifest_problems(s: int) -> tuple[dict, list[str]]:
+    import tomllib
+    F = list(prior(s))
+    av = [x for x in F if x not in AVAILABILITY_EXCLUDE]
+    eng = tomllib.loads((CFG_DIR / f"pbp_engine_{s}.toml").read_text(encoding="utf-8"))
+    s3 = tomllib.loads((CFG_DIR / f"pbp_stage3_{s}.toml").read_text(encoding="utf-8"))
+    bad = []
+    want = lambda name, got, exp: bad.append(f"{name}: {got} != {exp}") if got != exp else None
+    want("engine meta.seasons", eng["meta"]["seasons"], F)
+    for k in ("team_ratings", "team_tendencies"):
+        want(f"engine {k}.tune_seasons", eng[k]["tune_seasons"], [F[0], F[-1]])
+    want("engine team_terms.fit_window", eng["team_terms"]["fit_window"], [F[0], F[-1]])
+    want("engine team_terms.league_pace.tune_seasons", eng["team_terms"]["league_pace"]["tune_seasons"], [F[0], F[-1]])
+    for k, v in eng["team_terms"]["seasons_used"].items():
+        if not set(v) <= set(F):
+            bad.append(f"engine team_terms.seasons_used.{k}: {v} outside {F}")
+    ko = KICKOFF_EXCEPTION.get(s, F)
+    want("engine kickoff.seasons", eng["kickoff"]["seasons"], ko)
+    for name in TEST_SECTIONS:
+        if name not in s3:
+            bad.append(f"stage3 [{name}] missing")
+            continue
+        want(f"stage3 [{name}].fit_seasons", s3[name].get("fit_seasons"), F)
+    onf = tomllib.loads((CFG_DIR / f"pbp_stage3_onfield_{s}.toml").read_text(encoding="utf-8"))
+    want("on-field meta.seasons", onf["meta"]["seasons"], F)
+    want("stage3 [availability].fit_seasons", s3.get("availability", {}).get("fit_seasons"), av)
+    m = {"season": s, "engine_fit_seasons": F, "stage3_fit_seasons": F, "availability_fit_seasons": av,
+         "kickoff_fit_seasons": ko, "engine_config": f"config/walkforward/pbp_engine_{s}.toml",
+         "stage3_config": f"config/walkforward/pbp_stage3_{s}.toml"}
+    return m, bad
+
+
+def write_manifest(s: int) -> dict:
+    import json
+    m, bad = manifest_problems(s)
+    if bad:
+        raise SystemExit(f"split {s} is not walk-forward:\n  " + "\n  ".join(bad))
+    f = OUT_DIR / str(s) / "manifest.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(m, indent=1))
+    return m

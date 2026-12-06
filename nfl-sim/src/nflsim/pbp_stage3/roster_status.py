@@ -67,6 +67,10 @@ def build(log=print) -> None:
 HO_SEASONS = (2025, 2026)
 ROLES_FIX_HO = D.PROCESSED / "roles_status_ho.parquet"
 SLOTS_FIX_HO = D.PROCESSED / "stage3_roles_status_ho.parquet"
+from . import walkforward as _WF
+if _WF.SEASON:   # walk-forward split: snap slots built with the split's [snap_slots]; shared files left alone
+    ROLES_FIX_HO = D.PROCESSED / "wf" / f"roles_status_ho_{_WF.SEASON}.parquet"
+    SLOTS_FIX_HO = D.PROCESSED / "wf" / f"stage3_roles_status_ho_{_WF.SEASON}.parquet"
 
 
 def build_holdout(log=print) -> None:

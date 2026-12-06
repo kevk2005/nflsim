@@ -36,6 +36,8 @@ from .backtest import S3_CFG
 # NFLSIM_S3_ROLES: read another snap-slot table everywhere (e.g. the corrected-availability holdout table,
 # stage3/roster_status.py); default unchanged. Set before import (spawned workers inherit it).
 OUT = Path(os.environ["NFLSIM_S3_ROLES"]) if os.environ.get("NFLSIM_S3_ROLES") else D.PROCESSED / "stage3_roles.parquet"
+if not os.environ.get("NFLSIM_S3_ROLES") and os.environ.get("NFLSIM_WF_SEASON"):   # walk-forward split: its own table
+    OUT = D.PROCESSED / "wf" / f"stage3_roles_{int(os.environ['NFLSIM_WF_SEASON'])}.parquet"
 POSITIONS = ("RB", "FB", "WR", "TE")
 SEASONS = list(range(2016, 2027))
 from . import walkforward as _WF2

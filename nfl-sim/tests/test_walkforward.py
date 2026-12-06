@@ -48,3 +48,39 @@ def test_availability_drops_only_2021(monkeypatch):
     assert W.fit_availability(()) == (2020, 2022)
     monkeypatch.setattr(W, "SEASON", None)
     assert W.fit_availability((2019, 2020, 2021, 2022)) == (2019, 2020, 2021, 2022)
+
+
+def test_merge_keeps_sections_and_hand_keys():
+    import tomllib
+    from nflsim.pbp_stage3 import walkforward as W
+    base = '# head\n\n[a]\nx = 1\nchosen = "plain"\n\n[b]\ny = 2\n\n[c]\nz = 3\n'
+    new = '[a]\nx = 5\nfit_seasons = [2022, 2023, 2024]\n'            # a fitter that truncated b and c
+    t = tomllib.loads(W.merge(base, new))
+    assert t == {"a": {"x": 5, "fit_seasons": [2022, 2023, 2024], "chosen": "plain"}, "b": {"y": 2}, "c": {"z": 3}}
+    t2 = tomllib.loads(W.merge(W.merge(base, new), '[d]\nw = 1\n'))
+    assert set(t2) == {"a", "b", "c", "d"}
+
+
+def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
+    import pytest
+    from nflsim.pbp_stage3 import walkforward as W
+    F = [2021, 2022, 2023]
+    eng = (f'[meta]\nseasons = {F}\n[team_ratings]\ntune_seasons = [2021, 2023]\n[team_tendencies]\ntune_seasons = [2021, 2023]\n'
+           f'[team_terms]\nfit_window = [2021, 2023]\n[team_terms.league_pace]\ntune_seasons = [2021, 2023]\n'
+           f'[team_terms.seasons_used]\nyac = [2022, 2023]\n[kickoff]\nseasons = {F}\n')
+    s3 = "".join(f"[{n}]\nfit_seasons = {F}\n" for n in W.TEST_SECTIONS) + "[availability]\nfit_seasons = [2022, 2023]\n"
+    (tmp_path / "pbp_engine_2024.toml").write_text(eng)
+    (tmp_path / "pbp_stage3_2024.toml").write_text(s3)
+    (tmp_path / "pbp_stage3_onfield_2024.toml").write_text(f"[meta]\nseasons = {F}\n")
+    monkeypatch.setattr(W, "CFG_DIR", tmp_path)
+    monkeypatch.setattr(W, "OUT_DIR", tmp_path / "out")
+    m = W.write_manifest(2024)
+    assert m["availability_fit_seasons"] == [2022, 2023] and m["kickoff_fit_seasons"] == F
+    (tmp_path / "pbp_stage3_2024.toml").write_text(s3.replace("[catch_up]\nfit_seasons = [2021, 2022, 2023]",
+                                                              "[catch_up]\nfit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]"))
+    with pytest.raises(SystemExit):
+        W.write_manifest(2024)
+    (tmp_path / "pbp_stage3_2024.toml").write_text(s3)
+    (tmp_path / "pbp_engine_2024.toml").write_text(eng.replace("yac = [2022, 2023]", "yac = [2019, 2023]"))
+    with pytest.raises(SystemExit):
+        W.write_manifest(2024)

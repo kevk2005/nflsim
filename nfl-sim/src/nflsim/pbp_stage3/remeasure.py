@@ -205,7 +205,15 @@ CU = {0: None, 1: {"s_per": 60.0, "lead_run": 0.5}, 2: {"s_per": 120.0, "lead_ru
       11: {"s_per": 20.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.25},
       12: {"s_per": 20.0, "lead_run": 0.5, "go_t9": 0.7, "tr_cmp": 0.10}}
 # adopted v2.2 setting (user 2026-12-05): config [catch_up]; CU[12] is the grid point it came from
-CU[12] = {k: float(v) for k, v in __import__("tomllib").loads(U.S3_CFG.read_text())["catch_up"].items() if k != "fit_date"}
+CU[12] = {k: float(v) for k, v in __import__("tomllib").loads(U.S3_CFG.read_text())["catch_up"].items()
+          if k not in ("fit_date", "fit_seasons", "method")}
+# walk-forward split (walkforward.py): GS[4] = the split's [shared_game_factor] sd_backtest; CU[99] = the catch-up
+# values under trial by wf_fits.catch_up ([catch_up_try] in the split's Stage 3 file)
+if B.WF.SEASON:
+    _wfc = __import__("tomllib").loads(U.S3_CFG.read_text())
+    GS[4] = float(_wfc["shared_game_factor"]["sd_backtest"])
+    if "catch_up_try" in _wfc:
+        CU[99] = {k: float(v) for k, v in _wfc["catch_up_try"].items() if k in ("s_per", "lead_run", "go_t9", "tr_cmp")}
 # v2.2 long-play fit grid (engine3 _LongQ; user 2026-12-05): air-yards stretch 21-40 / 41-60 yards out, run-yards
 # compression above run_t yards for runs 21-40 yards out. Variant suffix _lp<k>.
 LP = {0: None, 1: {"air20": 3.0, "air40": 2.0, "air60": 1.0, "run_t": 10.0, "run_c": 0.85},
@@ -555,6 +563,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     ua = "_ua" in base
     noyac = "_noyac" in base            # ladder split: slot YAC shift off (share calibration + goal line kept)
     base = base.replace("_ua", "").replace("_noyac", "")
+    rk0 = "_rk0" in base                # walk-forward run-shrink fit (wf_fits.run_shrink): run matchup term off (k = 0)
+    base = base.replace("_rk0", "")
     if base.endswith("_rs") and "_gs" not in base and base[:-3] in MODELS:   # <model>_rs: anchors re-solved
         base = base[:-3]
     if "_gs" in base:            # <model>_gs<n>: shared game factor GS[n], anchors = Part C's screen re-solve (plain_rs)
@@ -646,6 +656,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             sc = QS.game_shift(games)
             if base in ("lad3", "lad4"):                     # diagnosis: no run-yards shrink
                 extra["run_k"] = 1.0
+            if rk0:
+                extra["run_k"] = 0.0
             if base in ("plain_noscr", "plain_scrraw", "lad3"):     # scramble A/B (2026-12-05): same usage, scramble model off / no offset
                 extra["qb_yds"] = np.zeros(2)
                 off = tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("engine_offset", 0.0)
@@ -689,6 +701,8 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             d, info = solve_anchor(games, R, po, pair, ex, log=lambda m: log(f"{group}/{variant}: {m}"), mode=mode)
             af.parent.mkdir(parents=True, exist_ok=True)
             np.savez(af, d=d, **info)
+    if B.WF.SEASON and variant == "plain_rs":     # split: the anchors the _gs variants read (Part C's re-solve)
+        np.savez(B.OUT / "cache" / f"anchor3_plain_rs_{group}_{mode}.npz", d=d)
     Ra = B.apply_shift(R, d, W)
     seeds = np.concatenate([S.sim_seeds(B.SEED + a, (min(G, a + B.CHUNK) - a) * sims) for a in range(0, G, B.CHUNK)])
     futs = []
