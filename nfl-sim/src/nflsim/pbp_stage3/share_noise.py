@@ -92,6 +92,7 @@ def _sel(x: pl.DataFrame, kind: int, grp: str, seasons) -> tuple:
 
 
 def fit(x: pl.DataFrame, seasons=FIT) -> dict:
+    _WF.record("share_noise", x.filter(pl.col("full") & pl.col("season").is_in(list(seasons)))["season"].to_numpy())   # coverage
     res = {}
     for kind, grp in KEYS:
         s, y, N, n = _sel(x, kind, grp, seasons)

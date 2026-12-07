@@ -78,6 +78,7 @@ def fit_qb(g: pl.DataFrame, log=print) -> tuple:
     grid = list(itertools.product(K_GRID, H_GRID, C_GRID))
     ll = {gr: QS.loglik(np.clip(rates(ev, hist, lg, *gr), 1e-4, 1 - 1e-4), x, n) for gr in grid}
     fit = np.isin(se, FIT)
+    _WF.record("goal_line_usage", se[fit])   # data coverage (split only)
     best = max(grid, key=lambda gr: ll[gr][fit].sum())
     cands = [gr for gr in grid if (ll[best][fit] - ll[gr][fit]).sum()
              <= (ll[best][fit] - ll[gr][fit]).std(ddof=1) * np.sqrt(fit.sum())]
@@ -113,6 +114,7 @@ def _rows(data: U.Data, seasons) -> tuple:
 
 def fit_multipliers(data: U.Data, log=print) -> tuple[np.ndarray, np.ndarray]:
     ev, T10 = _rows(data, FIT)
+    _WF.record("goal_line_usage", ev["season"].to_numpy())   # data coverage (split only)
     cls = ev["cls"].to_numpy()
     names = np.array(U.CLS)[cls]
     # carries: per team-game, non-QB inside-10 carries split by (plain share x multiplier) over RB1 / RB2 / rest

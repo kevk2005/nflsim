@@ -117,6 +117,7 @@ CUT_GRID = {"long": [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 20], "two_min": 
 
 def fit_cutoffs(log=print) -> dict:
     t = touches([s for s in HIST_SEASONS if s in FIT])
+    _WF.record("usage_buckets", t["season"].to_numpy())   # data coverage (split only)
     cls = slot_class(t)
     kind = t["kind"].to_numpy()
     base = bucket_loglik(np.zeros(t.height, int), kind, cls, 1)
@@ -382,6 +383,7 @@ def tune(prep: Prep, kind: int, bucketed: bool, prior: str, seasons) -> tuple[di
 def select(prep: Prep, log=print) -> dict:
     """Leave one fit season out for every candidate and kind; returns per kind the CV table and settings refit
     on all of 2019-22 for each candidate."""
+    _WF.record("usage_shares", prep.tg_season[np.isin(prep.tg_season, list(FIT))])   # data coverage (split only)
     out = {}
     for kind in (0, 1):
         cv, full = {}, {}
@@ -460,6 +462,8 @@ def fit_calibration(log=print, available: bool = False, write: bool = True, live
         prior, h, c, K1, K2 = st[name]
         S[kind] = _shares(prep, h, c, K1, K2, VARIANTS[model], prior)[:, kind, :]
     F = fit_factors(prep, S, other, seasons=fit_seasons, tg_mask=tg_mask)
+    _m = np.isin(prep.tg_season, list(fit_seasons)) & (tg_mask if tg_mask is not None else True)
+    _WF.record(section, prep.tg_season[_m])   # data coverage (split only)
     zero = {s_: np.zeros(2) for s_ in other}
     for lab, ss in (("2019-22", FIT), ("2023-24", (2023, 2024))) + ((("2019-24", LIVE_FIT),) if live else ()):
         b0 = class_bias(prep, S, zero, None, ss, tg_mask)

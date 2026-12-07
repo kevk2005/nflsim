@@ -56,6 +56,8 @@ def main(argv=None):
     g, y, n, se = ch["gap"].to_numpy(), ch["y"].to_numpy(), ch["n"].to_numpy(), ch["season"].to_numpy()
     r = y - lam * g
     fit = (se >= 2019) & (se <= 2022)
+    from . import walkforward as _WR
+    _WR.record("qb_c_walk", se[fit])   # data coverage (split only)
     chk = se >= 2023
     res = {}
     for h in H_GRID:

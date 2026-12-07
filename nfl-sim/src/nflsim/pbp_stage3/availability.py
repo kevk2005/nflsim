@@ -230,6 +230,7 @@ def redistribution(x: pl.DataFrame, log=print, keys=R_KEYS) -> dict:
     for g in keys:
         d = rows.filter(pl.col("grp" if tuple(keys) == GROUPS else "key") == g)
         tr, ck = d.filter(pl.col("season").is_in(list(FIT))), d.filter(pl.col("season").is_in(list(CHECK)))
+        _WF.record("availability", tr["season"].to_numpy())   # data coverage (split only)
         gap = lambda dd, r: float((dd["n"].to_numpy() * (_pred_depth(dd, r) - dd["act_depth"].to_numpy())).sum())
         lo, hi = 0.0, 1.0
         if gap(tr, 1.0) < 0:
@@ -368,6 +369,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     x = slot_games(FIT + CHECK)
     tr, ck = x.filter(pl.col("season").is_in(list(FIT))), x.filter(pl.col("season").is_in(list(CHECK)))
+    _WF.record("availability", tr["season"].to_numpy())   # data coverage (split only)
     r, c = fit(tr), fit(ck)
     r0 = fit(tr, drop_covid=False)
     lv = fit(x.filter(pl.col("season").is_in(list(LIVE))))
@@ -419,6 +421,7 @@ def _both(dfs, v):
 def _rates_table() -> list[str]:
     x = slot_games(FIT + CHECK)
     tr, ck = x.filter(pl.col("season").is_in(list(FIT))), x.filter(pl.col("season").is_in(list(CHECK)))
+    _WF.record("availability", tr["season"].to_numpy())   # data coverage (split only)
     r0, r1, c = fit(tr, drop_covid=False), fit(tr), fit(ck)
     lv = fit(x.filter(pl.col("season").is_in(list(LIVE))))
     md = [f"COVID-list player-games (weekly rosters {COVID_ABBR}, that week or the next) left out of the fits: "

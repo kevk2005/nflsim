@@ -16,7 +16,26 @@ from nflsim.pbp_engine.data import ROOT
 
 SEASON = int(os.environ.get("NFLSIM_WF_SEASON") or 0) or None
 NESTED = int(os.environ.get("NFLSIM_WF_NESTED") or 0) or None   # nested fit season (backtest.py; wf_fits.run_shrink)
-AVAILABILITY_EXCLUDE = {2021}   # props rule v2.1: the one documented exclusion
+AVAILABILITY_EXCLUDE = {2021}
+_RECORDED: set = set()      # sections recorded by this process (first record of a section in a run replaces it)
+
+
+def record(section: str, seasons) -> None:
+    """Data coverage (user 2026-12-07): in a split, union the seasons actually present in a fitter's fit rows into
+    diagnostics/stage3/wf/<s>/fit/data_seasons.json; the manifest refuses a section whose seasons differ from its
+    label. No-op outside a split (default and live paths unchanged)."""
+    if not SEASON:
+        return
+    import json
+    import numpy as np
+    f = OUT_DIR / str(SEASON) / "fit" / "data_seasons.json"
+    d = json.loads(f.read_text()) if f.exists() else {}
+    cur = set(d.get(section, [])) if section in _RECORDED else set()
+    cur |= {int(x) for x in np.unique(np.asarray(seasons))}
+    _RECORDED.add(section)
+    d[section] = sorted(cur)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(d, indent=1, sort_keys=True))   # props rule v2.1: the one documented exclusion
 CFG_DIR = ROOT / "config" / "walkforward"
 OUT_DIR = ROOT / "diagnostics" / "stage3" / "wf"
 
@@ -188,10 +207,32 @@ def manifest_problems(s: int) -> tuple[dict, list[str]]:
         want(f"stage3 [{name}] (shared fixed constant, rule v2.4)",
              ({k: sec.get(k) for k in vals}, sec.get("fit_seasons")), (vals, FIXED_SECTIONS[name]))
     want("stage3 [availability].fit_seasons", s3.get("availability", {}).get("fit_seasons"), av)
+    cov = coverage(s)
+    for name in COVERAGE_SECTIONS:
+        exp = av if name == "availability" else F
+        want(f"data coverage [{name}] (seasons in the fit rows)", cov.get(name), exp)
     m = {"season": s, "engine_fit_seasons": F, "stage3_fit_seasons": F, "availability_fit_seasons": av,
-         "kickoff_fit_seasons": ko, "fixed_sections": FIXED_SECTIONS, "engine_config": f"config/walkforward/pbp_engine_{s}.toml",
+         "kickoff_fit_seasons": ko, "fixed_sections": FIXED_SECTIONS, "data_seasons": cov, "engine_config": f"config/walkforward/pbp_engine_{s}.toml",
          "stage3_config": f"config/walkforward/pbp_stage3_{s}.toml"}
     return m, bad
+
+
+COVERAGE_SECTIONS = [x for x in TEST_SECTIONS if x != "qb_c_walk"] + ["qb_c_walk", "availability"]
+
+
+def coverage(s: int) -> dict:
+    """{section: seasons actually present in its fit data}: the fitters' records (record()), plus the screen-based
+    fits read from their input files: [ypt_calibration] = the plain0 F screens, [catch_up] = the catch-up F screens."""
+    import json
+    import polars as pl
+    fit = OUT_DIR / str(s) / "fit"
+    f = fit / "data_seasons.json"
+    cov = json.loads(f.read_text()) if f.exists() else {}
+    for name, var in (("ypt_calibration", "plain0"), ("catch_up", "plain_av_dir_pm_gs4_cu99_rz")):
+        fs = [fit / "screen" / f"usage_{g}_{var}.parquet" for g in ("ctl", "chg")]
+        if all(x.exists() for x in fs):
+            cov[name] = sorted({int(v) for x in fs for v in pl.read_parquet(x, columns=["season"])["season"].unique()})
+    return cov
 
 
 def write_manifest(s: int) -> dict:

@@ -104,6 +104,7 @@ def main(argv=None):
     for (K, h, c) in grid:
         cache[(K, h, c)] = loglik(rates(ev, hist, lg, K, h, c), x, n)
     fit = np.isin(se, FIT)
+    _WF.record("qb_scramble", se[fit])   # data coverage (split only)
     # leave one season out over 2019-22: pick by the other three, score on the held-out one
     cv = np.zeros(len(x))
     for hold in FIT:

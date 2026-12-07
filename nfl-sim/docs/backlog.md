@@ -19,14 +19,56 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - Item F: game-day inactives probe (stops 2026-12-08 01:36 UTC), then the analysis in the 2026-12-06 daily report.
 
 **Next 5, in order:**
-1. Resolve the v2.4 gaps (user), tag `props-rule-v2.4` (locked from then on), and finish the 2024 and 2025 splits
-   (then the 2026 final-look split), Phase A step 0.
+1. Done 2026-12-07: v2.4 tagged and locked; 2024 and 2025 splits built (manifests pass). **2026 final-look split
+   deferred** (user 2026-12-07) on the 2024 data-cap bug below. Next: Phase A step 0.
 2. Joint fix Phase B: J1, J2 (J2 = J1 with recency-weighted fit seasons), judged under v2.4, plus the props scoreboard.
 3. Questionable model Q1 / Q2 and the usage-when-playing measurement (`docs/questionable_model_plan.md`).
 4. Teammate over-credit when a slot player is out (moved here 2026-12-06; entry under "Found during Stage 3" below).
 5. Player-specific receiving skill P1 / P2 (`docs/player_specific_plan.md`, approved 2026-12-06).
 
 Entries marked **[Resolved]** or **[Superseded]** below are kept as history.
+
+**Stage 3 fitters cap their data at 2024 (found 2026-12-07 building the 2026 split; deferred by the user).**
+- In a walk-forward split whose fit seasons include 2025 (the 2026 split, F = 2023-25), several fitters still use
+  hard-coded 2024 limits:
+  - `usage.other_rates(last=2024)` (the crash: `KeyError: 2025` in `goal_line --write`);
+  - `usage` calibrate: games 2019-24, availability exits 2017-24;
+  - `usage` snap-share history `season <= 2024`;
+  - `share_noise`: games 2019-24, exits 2019-24;
+  - `goal_line`: rows 2019-24;
+  - `walk_c`: QB-change rows 2016-24;
+  - `slots`: on-field fit 2019-24 (to check).
+- Most would not crash: they would leave 2025 out while their sections claim F = 2023-25, and the manifest only checks
+  labels. The 2024 / 2025 splits are unaffected (F ends at 2023 / 2024, inside every cap).
+- **Proposed fix:** in a split, every fitter's data limit = the split's last fit season (default 2024 unchanged, so
+  live / backtest paths stay bit-identical); tests that the 2026 split's fitters see 2025 rows and that the defaults
+  are unchanged; then rebuild the 2026 split from scratch (the 2026 engine config is fine). About 1 h code + 45 min
+  compute.
+- The manifest's data-coverage check (added 2026-12-07) is meant to catch this class of bug.
+
+**Data-coverage check result, 2024 / 2025 splits (2026-12-07): both REFUSED on `[qb_c_walk]` only; Phase A step 0 /
+Phase B not started (user: stop if either fails).**
+- `walk_c.main` selects its fit rows with a hard-coded `(se >= 2019) & (se <= 2022)`, so in every split the section
+  labelled F was computed on 2019-22 rows. All 11 other recorded sections (plus YAC and catch-up from their F screens)
+  contain exactly F (availability F minus 2021).
+- Its fitted value is not actually chosen on those rows (half-life 1 is fixed a priori, `PICK = 1`), but **`walk_c
+  --write` writes `enabled = true`**, while the default config has `enabled = false` (the walk-forward c was rejected
+  2026-12-04). So in both splits the test path (baseline and candidates alike) uses the walk-forward backup-QB c on
+  QB-change games, unlike v2.2 + V1. And `walk_c.rows()` stops at 2024, so it applies to 2024 test-season QB-change
+  games only; 2025 falls back to the constant c.
+- Options for the user: keep `enabled = false` in the splits (as the default) and label / skip the section; or fix
+  the window and decide whether the walk-forward c belongs in the test path.
+
+**Live forward v2 / v2.1 / v2.2: touch-share history caps 2025+ active games (found 2026-12-07, read-only, nothing
+changed).** `usage.Data` takes snap rows `season <= 2024` (added 2026-12-04 when every run was 2019-24). Touches from
+2025-26 are in, but a 2025-26 player-game counts as active only if the player touched the ball; about 24-26% of
+RB / WR / TE active games (the zero-touch ones) are missing from the history. On 2026 weeks 10-12 (43 games, live
+calibration) the uncapped history gives RB1 carry share 0.526 vs 0.495 capped (actual 0.602), WR1 target share
+0.199 vs 0.187 (actual 0.203), TE1 0.139 vs 0.132 (actual 0.132); squared error equal or slightly lower uncapped. Also
+affects the 2025-26 holdout / blind runs and the 2025 split's test season (baseline and candidates alike). Fix = a
+new forward tag (never in place). Other capped fitters do not reach the live path: share calibration / share noise
+live sections are labelled 2019-24 and use 2019-24; the goal-line and slot caps are in fit / report functions only;
+`[qb_c_live]` uses 2023-25 rows (118 / 122 / 121 team-games).
 
 ## Requested
 

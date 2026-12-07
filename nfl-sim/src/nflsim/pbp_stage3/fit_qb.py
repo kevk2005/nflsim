@@ -61,6 +61,7 @@ def fit_one(prep, ctx, seasons, over, fixed, lam_mode, intercept, gw_team, log):
         return start, np.zeros(1), 0.0, 0.0, None
     p, theta = Q.tune(prep, seasons, start, fixed=fixed, log=log)
     ch = Q.change_rows(prep, ctx, p, theta, seasons)
+    _WF.record("qb_ratings", ch["season"].to_numpy())   # data coverage (split only)
     if lam_mode == "one":
         lam, c = 1.0, 0.0
     else:

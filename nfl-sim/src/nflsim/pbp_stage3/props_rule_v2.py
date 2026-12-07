@@ -95,9 +95,20 @@ def check_manifest(s: int, root=None) -> None:
     if (m.get("season") != s or m.get("engine_fit_seasons") != prior(s) or m.get("stage3_fit_seasons") != prior(s)
             or m.get("availability_fit_seasons") != av
             or m.get("kickoff_fit_seasons") != KICKOFF_EXCEPTION.get(s, prior(s))
-            or m.get("fixed_sections") != FIXED_SECTIONS):
+            or m.get("fixed_sections") != FIXED_SECTIONS
+            or not _coverage_ok(m, s, av)):
         raise SystemExit(f"props rule v{VERSION}: {s} is not walk-forward on {prior(s)} (availability {av}, kickoffs "
                          f"{KICKOFF_EXCEPTION.get(s, prior(s))}): {m}")
+
+
+def _coverage_ok(m: dict, s: int, av: list) -> bool:
+    """Data-coverage check (user 2026-12-07; not a rule change, it does not alter what is judged): every recorded
+    section's fit data must contain exactly its labelled seasons (availability: minus 2021). A manifest without
+    the record is refused."""
+    cov = m.get("data_seasons")
+    if not cov:
+        return False
+    return all(v == (av if k == "availability" else prior(s)) for k, v in cov.items())
 
 
 def load(variant: str, seasons=None, root=None) -> pl.DataFrame:

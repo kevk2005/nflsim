@@ -26,7 +26,8 @@ def _write_manifest(root, s, eng, s3, av, ko=None):
     ko = ko if ko is not None else [2025]
     (root / str(s) / "manifest.json").write_text(json.dumps({"season": s, "engine_fit_seasons": eng, "stage3_fit_seasons": s3,
                                                             "availability_fit_seasons": av, "kickoff_fit_seasons": ko,
-                                                            "fixed_sections": dict(R2.FIXED_SECTIONS)}))
+                                                            "fixed_sections": dict(R2.FIXED_SECTIONS),
+                                                            "data_seasons": {"usage_shares": s3, "availability": av}}))
 
 
 def test_manifest_must_be_three_prior_seasons(tmp_path):
@@ -84,3 +85,14 @@ def test_fixed_sections_agree_with_walkforward():
     from nflsim.pbp_stage3 import walkforward as W
     assert W.FIXED_SECTIONS == R2.FIXED_SECTIONS and set(W.FIXED_VALUES) == set(R2.FIXED_SECTIONS)
     assert "not walk-forward-clean" in R2.CAVEAT
+
+
+def test_data_coverage_must_match_the_label(tmp_path):
+    _write_manifest(tmp_path, 2025, [2022, 2023, 2024], [2022, 2023, 2024], [2022, 2023, 2024])
+    R2.check_manifest(2025, tmp_path)
+    m = json.loads((tmp_path / "2025" / "manifest.json").read_text())
+    for bad in ({"usage_shares": [2022, 2023]}, {}):      # a season missing from the fit rows; no record at all
+        m["data_seasons"] = bad
+        (tmp_path / "2025" / "manifest.json").write_text(json.dumps(m))
+        with pytest.raises(SystemExit):
+            R2.check_manifest(2025, tmp_path)

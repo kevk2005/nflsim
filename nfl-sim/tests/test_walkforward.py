@@ -80,7 +80,20 @@ def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
     W.fix_sections(2024)
     s3 = (tmp_path / "pbp_stage3_2024.toml").read_text()
     assert "k = 0.93" not in s3 and s3.count("[pass_mix]") == 1
+    with pytest.raises(SystemExit):                       # no data-coverage record yet
+        W.write_manifest(2024)
+    monkeypatch.setattr(W, "SEASON", 2024)
+    monkeypatch.setattr(W, "_RECORDED", set())
+    for n in W.COVERAGE_SECTIONS:
+        W.record(n, [2022, 2023] if n == "availability" else F + F)
+    W.record("availability", [2022])                      # same process: union, not replace
     m = W.write_manifest(2024)
+    assert m["data_seasons"]["availability"] == [2022, 2023] and m["data_seasons"]["usage_shares"] == F
+    W._RECORDED.clear()
+    W.record("share_noise", [2021, 2022])                 # a capped fit: 2023 missing from the rows
+    with pytest.raises(SystemExit):
+        W.write_manifest(2024)
+    W.record("share_noise", F)
     assert m["availability_fit_seasons"] == [2022, 2023] and m["kickoff_fit_seasons"] == [2025]
     assert m["fixed_sections"] == W.FIXED_SECTIONS
     (tmp_path / "pbp_stage3_2024.toml").write_text(s3.replace("[catch_up]\nfit_seasons = [2021, 2022, 2023]",

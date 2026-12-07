@@ -145,6 +145,7 @@ def fit(log=print) -> dict:
     imp = impute_table(roles, sc)
     ev = roles.join(sc.select("game_id", "player_id", "pct", "gameday", "season"), on=["game_id", "player_id"], how="inner")
     ev = ev.filter(pl.col("season").is_in(list(FIT)))
+    _WF2.record("snap_slots", ev["season"].to_numpy())   # data coverage (split only)
     rows = [(p, g.toordinal(), s, imp.get((s, pos, min(max(rk, 1), 5)), 0.2), y)
             for p, g, s, pos, rk, y in zip(ev["player_id"], ev["gameday"], ev["season"], ev["position"], ev["rank"], ev["pct"])]
     y = np.array([r[4] for r in rows])

@@ -67,6 +67,7 @@ def main(argv=None):
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args(argv)
     tr, ck = table(FIT), table(_WF.check((2023, 2024)))
+    _WF.record("q_active", tr["season"].to_numpy())   # data coverage (split only)
     r = fit(tr)
     one = float(tr["y"].mean())
     y = ck["y"].to_numpy()
