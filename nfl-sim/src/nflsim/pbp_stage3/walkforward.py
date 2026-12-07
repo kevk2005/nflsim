@@ -116,20 +116,48 @@ def _merge_cli(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    if _sys.argv[1:2] == ["--fix"]:
+        fix_sections(int(_sys.argv[2]))
+        print("fixed sections written:", list(FIXED_VALUES))
+        raise SystemExit(0)
     raise SystemExit(_merge_cli())
 
 
 # --------------------------------------------------------------------------- manifest (props rule v2.2)
 # Stage 3 sections the test path (v2.2 + V1: plain_av_dir_pm_gs4_cu12_tf) reads; each must be fit on F
-# props rule v2.4 (user 2026-12-06): Stage 3 calibrations that correct the engine's out-of-sample error, for which no
-# nested walk-forward fit can be built, keep their original pre-test-season fit as a documented constant, the same in
-# every split: the split's section must equal config/pbp_stage3.toml's. {section: the constant's fit seasons}.
-# List and reasons: docs/era_decision.md (rule v2.4).
-FIXED_SECTIONS = {"run_ypc_shrink": [2019, 2020, 2021, 2022], "shared_game_factor": [2019, 2020, 2021, 2022]}
-SEED_CFG = ROOT / "config" / "pbp_stage3.toml"
+# props rule v2.4 (user 2026-12-06): shared fixed constants. pass_mix, run shrink, shared game factor and TD calibration
+# use the LIVE v2.2 values (config/pbp_stage3.toml at tag pbp-forward-v2.2.1), identical in the baseline and every
+# candidate, in every split, never refit. They are NOT walk-forward-clean (docs/era_decision.md): acceptable because the
+# rule judges baseline-vs-candidate differences, both sides use the same values, and the joint fix does not change them.
+# {section: {key: value}} as the split's screen runs read them; FIXED_SECTIONS = {section: the source fit's seasons}.
+FIXED_VALUES = {
+    "run_ypc_shrink": {"k": 0.21},                                  # [run_ypc_shrink] k (fit 2019-22)
+    "shared_game_factor": {"sd_backtest": 0.053},                   # live sd_live (fit 2019-25); remeasure reads sd_backtest
+    "pass_mix": {"k": 1.0, "sigma": 0.2007},                        # [pass_mix_live] (fit 2019-24, live engine)
+    "td_calibration": {"RB2": [-0.3472, 0.9349]},                   # [td_calibration] (fit 2019-22)
+}
+FIXED_SECTIONS = {"run_ypc_shrink": [2019, 2020, 2021, 2022], "shared_game_factor": [2019, 2020, 2021, 2022, 2023, 2024, 2025],
+                  "pass_mix": [2019, 2020, 2021, 2022, 2023, 2024], "td_calibration": [2019, 2020, 2021, 2022]}
+FIXED_SOURCE = "live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1)"
+
+
+def fix_sections(s: int) -> None:
+    """Replace the fixed sections of split s's Stage 3 config with the v2.4 shared constants (whole sections)."""
+    import re
+    f = CFG_DIR / f"pbp_stage3_{s}.toml"
+    t = f.read_text(encoding="utf-8")
+    for name, vals in FIXED_VALUES.items():
+        t = re.sub(rf"(?ms)^\[{name}\]\n.*?(?=^\[|\Z)", "", t)
+        body = [f"[{name}]", f"# SHARED FIXED CONSTANT (props rule v2.4, user 2026-12-06): {FIXED_SOURCE}; not refit, not",
+                "# walk-forward-clean (docs/era_decision.md); identical in baseline and candidates.",
+                f'fixed = "{FIXED_SOURCE}"', f"fit_seasons = {FIXED_SECTIONS[name]}"]
+        body += [f"{k} = {v}" for k, v in vals.items()]
+        t = t.rstrip("\n") + "\n\n" + "\n".join(body) + "\n"
+    f.write_text(t, encoding="utf-8")
 TEST_SECTIONS = ["qb_ratings", "qb_c_walk", "snap_slots", "usage_buckets", "usage_shares", "usage_calibration",
                  "usage_calibration_av", "ypt_calibration", "qb_scramble", "goal_line_usage", "q_active",
-                 "share_noise", "pass_mix", "catch_up"]
+                 "share_noise", "catch_up"]
 KICKOFF_EXCEPTION = {2023: [2025], 2024: [2025], 2025: [2025]}   # props rule v2.2 (2025) / v2.3 (2023, 2024)
 
 
@@ -162,9 +190,10 @@ def manifest_problems(s: int) -> tuple[dict, list[str]]:
         want(f"stage3 [{name}].fit_seasons", s3[name].get("fit_seasons"), F)
     onf = tomllib.loads((CFG_DIR / f"pbp_stage3_onfield_{s}.toml").read_text(encoding="utf-8"))
     want("on-field meta.seasons", onf["meta"]["seasons"], F)
-    seed = tomllib.loads(SEED_CFG.read_text(encoding="utf-8"))
-    for name in FIXED_SECTIONS:
-        want(f"stage3 [{name}] (fixed constant, rule v2.4)", s3.get(name), seed.get(name))
+    for name, vals in FIXED_VALUES.items():
+        sec = s3.get(name, {})
+        want(f"stage3 [{name}] (shared fixed constant, rule v2.4)",
+             ({k: sec.get(k) for k in vals}, sec.get("fit_seasons")), (vals, FIXED_SECTIONS[name]))
     want("stage3 [availability].fit_seasons", s3.get("availability", {}).get("fit_seasons"), av)
     m = {"season": s, "engine_fit_seasons": F, "stage3_fit_seasons": F, "availability_fit_seasons": av,
          "kickoff_fit_seasons": ko, "fixed_sections": FIXED_SECTIONS, "engine_config": f"config/walkforward/pbp_engine_{s}.toml",

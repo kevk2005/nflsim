@@ -2,9 +2,10 @@
 v2.4 change (user 2026-12-06, before anything was judged; the rule is LOCKED after v2.4: no changes before the joint
 fix is judged): (1) the engine's pressure / dropback models need was_pressure (2023+), so no engine can be fit on
 2020-22: the 2023 split is dropped; the rule judges pooled 2024-25 and each of 2024 and 2025 ("> 1 SE in each" = in
-each of 2024 and 2025). (2) Stage 3 calibrations that correct the engine's out-of-sample error and cannot be fit by
-nested walk-forward (no engine fits on 2020-22) keep their original pre-test-season fit as a documented constant, the
-same in every split (FIXED_SECTIONS; list in docs/era_decision.md); the manifest lists them with their fit seasons.
+each of 2024 and 2025). (2) Stage 3 calibrations that correct the engine's out-of-sample error cannot be fit by nested
+walk-forward (no engine fits on 2020-22). pass_mix, run shrink, shared game factor and TD calibration are shared fixed
+constants: the live v2.2 values, identical in baseline and candidates, in every split, not refit; NOT walk-forward-clean
+(CAVEAT, stated in every report; docs/era_decision.md). The manifest lists them with their source fit seasons.
 (3) Game-level section in every report (team points, margin SD, one-score / blowout rates): report only.
 v2.3 change (user 2026-12-06, before anything was judged): the engine only models the 2025 kickoff rules, so the 2023
 and 2024 splits also use the 2025 kickoff tables (kickoff_fit_seasons = [2025]), as every 2019-24 screen run did.
@@ -55,7 +56,14 @@ from . import v22_eval as VE
 FROZEN = "2026-12-06"
 VERSION = "2.4"
 # v2.4: {section: fit seasons} of the fixed constants (walkforward.FIXED_SECTIONS must match)
-FIXED_SECTIONS = {"run_ypc_shrink": [2019, 2020, 2021, 2022], "shared_game_factor": [2019, 2020, 2021, 2022]}
+FIXED_SECTIONS = {"run_ypc_shrink": [2019, 2020, 2021, 2022], "shared_game_factor": [2019, 2020, 2021, 2022, 2023, 2024, 2025],
+                  "pass_mix": [2019, 2020, 2021, 2022, 2023, 2024], "td_calibration": [2019, 2020, 2021, 2022]}
+CAVEAT = ("**Caveat (rule v2.4, user 2026-12-06):** pass_mix, the run-yards shrink, the shared game factor and the TD "
+          "calibration are shared fixed constants (the live v2.2 values), identical in the baseline and the candidate in "
+          "every split and never refit. They are not walk-forward-clean: pass_mix was fit on 2019-24 plays with the live "
+          "engine, the shared factor's live value on 2019-25, and the 2019-22 constants' simulations used an engine fit on "
+          "2022-24. This is accepted because the rule judges baseline-vs-candidate differences, both sides use the same "
+          "values, and the change judged must not alter these sections (docs/era_decision.md).")
 # the second documented exception (user 2026-12-06): {split season: allowed kickoff-table seasons}
 KICKOFF_EXCEPTION = {2023: [2025], 2024: [2025], 2025: [2025]}   # v2.2: 2025; v2.3: 2023, 2024 (2023 unused since v2.4)
 # the one documented, pre-existing exclusion (user 2026-12-06): availability is never fit on 2021 (COVID lists)
@@ -193,6 +201,7 @@ def report(base: str, cand: str, label: str) -> list[str]:
     md = [f"# Props rule v{VERSION} (walk-forward, frozen {FROZEN}): {label}: {'FAIL' if fails else 'pass'}", "",
           f"Baseline `{base}`, candidate `{cand}`. Seasons {SEASONS}, each fit on its 3 prior seasons (manifests "
           "checked). Rows: every screen hit, plus catch rates, receptions, receiving yards and QB1 passing yards.", "",
+          CAVEAT, "",
           "| prop | bias before | after | slope before | after | pooled worsening (bias, slope) | SE | verdict |",
           "|---|---:|---:|---:|---:|---|---|---|"]
     for st, f0, f1, d, se, hit, why in rows:

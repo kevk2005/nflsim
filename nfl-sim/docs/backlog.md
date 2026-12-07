@@ -14,8 +14,8 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 
 **In progress:**
 - Phase A walk-forward splits (`docs/joint_completion_yac_plan.md`) under props rule v2.4 (`docs/era_decision.md`).
-  **Stopped 2026-12-06 on two data gaps** in the v2.4 constant policy (`[pass_mix]`'s original fit; the 2019-22 screen
-  constants for the 2024 split). Awaiting the user. v2.4 is committed but not tagged.
+  v2.4 tagged and locked 2026-12-06 (gaps resolved: shared fixed constants = live v2.2 values). Building the 2025, 2024
+  and 2026 splits; stop before Phase B for the user's OK.
 - Item F: game-day inactives probe (stops 2026-12-08 01:36 UTC), then the analysis in the 2026-12-06 daily report.
 
 **Next 5, in order:**

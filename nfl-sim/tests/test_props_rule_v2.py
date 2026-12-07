@@ -78,3 +78,9 @@ def test_judge_identical_passes_and_shift_fails():
     qb = [r for r in worse if r[0] == "QB1_pass_yds"][0]
     assert qb[5] and qb[6]
     assert VE.ERAS == {"2019-22": (2019, 2022), "2023-24": (2023, 2024)}      # v1's eras restored
+
+
+def test_fixed_sections_agree_with_walkforward():
+    from nflsim.pbp_stage3 import walkforward as W
+    assert W.FIXED_SECTIONS == R2.FIXED_SECTIONS and set(W.FIXED_VALUES) == set(R2.FIXED_SECTIONS)
+    assert "not walk-forward-clean" in R2.CAVEAT

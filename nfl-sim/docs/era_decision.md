@@ -39,17 +39,23 @@ today. It is written by Claude and decides nothing. The frozen props rule is unc
   - Same day (user): the hand-set v2.2 values (run-yards shrink, shared game factor, catch-up) are refit
     mechanically on each split's 3 prior seasons with their stated rules, not kept.
   - Superseded by rule v2.4 below: the nested fit cannot be built.
-- **Rule v2.4** (user, 2026-12-06, before anything was judged; one tag `props-rule-v2.4`, **not yet tagged**: see
-  "Open" below). After v2.4 the rule is **locked**: no changes before the joint fix is judged. If another data gap
+- **Rule v2.4** (user, 2026-12-06, before anything was judged; tag `props-rule-v2.4`, **locked**). After v2.4 the rule is **locked**: no changes before the joint fix is judged. If another data gap
   appears: report it and stop, no new exception.
   1. **2023 split dropped.** The engine's pressure / dropback models need `was_pressure`, which exists from 2023 only
      (2022 lacks it on sacks). An engine fit on 2020-22 has no pressure samples and the fit fails. The rule judges
      pooled 2024-25 and each of 2024 and 2025 ("> 1 SE in each" = each of 2024 and 2025). 2026 stays a final look.
-  2. **Fixed constants.** A Stage 3 calibration that corrects the engine's out-of-sample error, and that cannot be fit
-     by nested walk-forward for a split, keeps its original pre-test-season fit as a documented constant, the same in
-     every split. Nested fits cannot be built for any split: each needs engines fit on 2019-21 / 2020-22 windows
-     (same pressure-data limit). The split's section must equal `config/pbp_stage3.toml`'s
-     (`walkforward.FIXED_SECTIONS`, checked by the manifest and the rule).
+  2. **Shared fixed constants** (user, 2026-12-06, resolving the two gaps below the same way). `[pass_mix]`,
+     `[run_ypc_shrink]`, `[shared_game_factor]` and `[td_calibration]` use the **live v2.2 values**
+     (`config/pbp_stage3.toml` at tag `pbp-forward-v2.2.1`), identical in the baseline and every candidate, in both
+     splits, never refit: pass_mix k 1.0 / sigma 0.2007 (`[pass_mix_live]`), run shrink k 0.21, shared factor sd
+     0.053 (`sd_live`), TD calibration RB2 [-0.3472, 0.9349]. Written by `walkforward.fix_sections`; the manifest and
+     the rule check the values and source fit seasons (`FIXED_VALUES` / `FIXED_SECTIONS`).
+     - **They are not walk-forward-clean.** pass_mix was fit on 2019-24 plays with the live engine (fit 2023-25). The
+       shared factor's live value was fit on 2019-25. The 2019-22 constants (run shrink, TD calibration) were measured
+       on simulations from an engine fit on 2022-24 with Stage 2 tuned on 2019-24.
+     - **Why that is acceptable:** the rule judges baseline-vs-candidate differences; both sides use the same values;
+       and the joint fix does not change these sections. Every rule report states this caveat
+       (`props_rule_v2.CAVEAT`).
   3. **Game-level section** in every rule report (team points, margin SD, one-score and blowout rates, baseline vs
      candidate vs real). Report only.
 
@@ -59,16 +65,16 @@ engine fit on the same seasons makes the fit in-sample.
 
 | calibration | in scope? | under v2.4 |
 |---|---|---|
-| `[run_ypc_shrink]` (run-yards shrink) | yes | **fixed k = 0.21** (fit 2019-22) |
-| `[shared_game_factor]` (game-total spread) | yes | **fixed sd = 0.047** (fit 2019-22) |
-| `[td_calibration]` (anytime TD) | yes | 2019-22 values; applied to forward outputs only, the test path does not read it |
-| `[pass_mix]` (k = scale on the engine's team pass-tendency term; sigma = per-game residual around the engine's pass call) | yes: refit in sample on 2022-24, k comes out exactly 1.0000 | **open: data gap 1** |
+| `[run_ypc_shrink]` (run-yards shrink) | yes | **shared fixed constant**, live v2.2 k = 0.21 |
+| `[shared_game_factor]` (game-total spread) | yes | **shared fixed constant**, live v2.2 sd = 0.053 |
+| `[td_calibration]` (anytime TD) | yes | **shared fixed constant**, live v2.2 values (forward outputs only; the test path does not read it) |
+| `[pass_mix]` (k = scale on the engine's team pass-tendency term; sigma = per-game residual around the engine's pass call) | yes: refit in sample on 2022-24, k comes out exactly 1.0000 | **shared fixed constant**, live v2.2 k 1.0 / sigma 0.2007 |
 | `[ypt_calibration]` (slot YAC shift) | no: the per-completion shortfall exists inside the engine's fit window too (-0.28 yds per completion in 2023-24), so it corrects a structural shortfall; the joint fix refits it on F by design | refit on F |
 | `[catch_up]` | no: it adds behaviour the engine lacks (kneels, lead run calls, go rates, trailing completions). Its original fit is pooled 2019-24, so it has no pre-test-season fit anyway | refit on F (mechanical, as decided) |
-| `[usage_calibration]`, `[usage_calibration_av]` (share calibration) | no: they calibrate the Stage 3 share predictor, which is walk-forward per game, against real touches; no engine sims | refit on F |
+| `[usage_calibration]`, `[usage_calibration_av]` (share calibration; classification confirmed by the user) | no: they calibrate the Stage 3 share predictor, which is walk-forward per game, against real touches; no engine sims | refit on F |
 | shares / buckets / snap slots, `[share_noise]`, `[goal_line_usage]`, `[qb_scramble]`, `[q_active]`, `[availability]`, `[qb_ratings]`, `[qb_c_walk]` | no: data-only fits of walk-forward predictors | refit on F |
 
-### Open: two data gaps found while applying v2.4 (reported 2026-12-06; Phase A stopped, nothing tagged)
+### Two data gaps found while applying v2.4 (reported 2026-12-06; resolved by the user the same day: shared fixed constants, above)
 1. **`[pass_mix]` has no clean pre-test-season fit.** Its original fit (`pass_mix.calls()`, default path) used the
    live engine config (fit 2023-25) and 2019-24 plays. That includes both test seasons.
 2. **The original 2019-22 screen fits are not clean for the 2024 split.** The run-shrink 0.21, the shared factor
