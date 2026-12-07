@@ -7,6 +7,7 @@ services:
       - ../data:/app/data          # nflverse data, model inputs, odds history, saved bets
       - ../reports:/app/reports    # game reports
       - ../.env:/app/.env:ro       # ODDS_API_KEY (never in the image or in git)
+      - ../forward_results:/app/forward_results:ro   # stored v2.2 forward predictions (Mode play_by_play_v2.2), read-only
     expose:
       - "8501"                     # only Caddy can reach it; not open to the internet
 

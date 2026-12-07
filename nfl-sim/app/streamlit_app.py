@@ -25,6 +25,7 @@ import streamlit as st
 
 from nflsim import app_support as A
 from nflsim import odds as O
+from nflsim import site_v22 as V22
 from nflsim.ingest import PROCESSED
 from nflsim.markets import PUSH, VOID, WIN
 
@@ -541,6 +542,35 @@ def all_props_priced(game_id, n_sims, mode, qb_exits, seed, settlement):
     return pd.DataFrame(rows)
 
 
+@st.cache_data(show_spinner="Reading stored v2.2 predictions…", max_entries=16, ttl=300)
+def v22_priced(game_id, tag):
+    """Mode play_by_play_v2.2: model chances for the saved book markets from the stored v2.2 run `tag`.
+    Returns (priced rows like all_props_priced, markets v2.2 has no number for)."""
+    g = V22.game(game_id)
+    props_, pctl = V22.player_rows(game_id, tag)
+    ln, pr = snapshots()
+    board = A.market_board_all(game_id, ln, pr, g["home_team"], g["away_team"])
+    rows, none = [], []
+    for _, row in board.iterrows():
+        r = V22.leg_prob(row["leg"], g, props_, pctl) if row["priceable"] else None
+        if r is None:
+            none.append({"Bet": row["label"], "Market": row["market"], "Book odds": row["price"]})
+            continue
+        p_win, p_push = r
+        dec = float(O.american_to_decimal(row["price"]))
+        mkt_p = 1.0 / dec if dec > 1 else 0.5
+        pwin_d = p_win / (1 - p_push) if p_push < 1 else p_win
+        rows.append({
+            "label": row["label"], "group": row["group"], "market": row["market"],
+            "side": row["side"], "point": row["point"], "player_id": row["player_id"],
+            "book_odds": row["price"], "market_p": mkt_p,
+            "p_win": p_win, "p_push": p_push,
+            "edge": p_win - mkt_p, "fair_american": O.fair_odds(pwin_d)["american"] if 0 < pwin_d < 1 else np.nan,
+            "alternate": row["alternate"], "rid": A.row_id(row["leg"], row["group"], row["label"]),
+        })
+    return pd.DataFrame(rows), pd.DataFrame(none)
+
+
 @st.cache_data(show_spinner="Bootstrap refits…", max_entries=4)
 def model_uncertainty(game_id, legs_key, legs, B, n_sims, mode, qb_exits, seed):
     from nflsim.parlay import bootstrap_model_uncertainty
@@ -576,7 +606,7 @@ def _sync_with_refresh():
     if "finished_at" not in held:
         held["finished_at"] = stamp            # first run: the models load from current files
     elif stamp != held["finished_at"]:
-        for f_ in (context, names, simulated, all_props_priced, model_uncertainty, snapshots):
+        for f_ in (context, names, simulated, all_props_priced, v22_priced, model_uncertainty, snapshots):
             f_.clear()
         held["finished_at"] = stamp
 
@@ -644,7 +674,7 @@ with st.sidebar:
             pr_ = subprocess.run([sys.executable, "-m", "nflsim.refresh"], capture_output=True,
                                  text=True, env=env, timeout=1800)
         if pr_.returncode == 0:
-            for f_ in (context, names, simulated, all_props_priced, model_uncertainty, snapshots):
+            for f_ in (context, names, simulated, all_props_priced, v22_priced, model_uncertainty, snapshots):
                 f_.clear()
             st.session_state["refresh_msg"] = (pr_.stdout.strip().splitlines() or ["done"])[-1]
             st.rerun()
@@ -660,16 +690,32 @@ with st.sidebar:
 
     st.markdown("**Model**")
     with st.expander("⚙  Simulation settings"):
-        modes  = ["independent", "market_anchored"]
+        modes  = ["independent", "market_anchored", V22.MODE]
         mode   = st.selectbox("Mode", modes, index=modes.index(best.get("mode", "independent")),
                               help="independent: the model's own numbers. market_anchored: shifted so the "
-                                   "average margin and total match the book's spread and total.")
-        qbx    = st.toggle("QB early exits", value=best.get("qb_exits", "on") == "on")
-        n_sims = st.select_slider("Simulations", [2000, 5000, 10000, 20000, 50000], value=10000)
-        seed   = st.number_input("Seed", 0, 10**6, 0, label_visibility="visible")
-        settlement = st.selectbox("Push settlement", ["reduce", "void_parlay", "push_loses"])
-        B = st.slider("Bootstrap refits", 0, 20, 10)
-    st.caption("Pass shock: **off** (failed keep test).")
+                                   "average margin and total match the book's spread and total. "
+                                   f"{V22.MODE}: the stored forward-track predictions of the play-by-play "
+                                   "model (market-anchored, frozen before kickoff; not re-run here).")
+        if mode != V22.MODE:
+            qbx    = st.toggle("QB early exits", value=best.get("qb_exits", "on") == "on")
+            n_sims = st.select_slider("Simulations", [2000, 5000, 10000, 20000, 50000], value=10000)
+            seed   = st.number_input("Seed", 0, 10**6, 0, label_visibility="visible")
+            settlement = st.selectbox("Push settlement", ["reduce", "void_parlay", "push_loses"])
+            B = st.slider("Bootstrap refits", 0, 20, 10)
+    IS_V22 = mode == V22.MODE
+    if IS_V22:
+        v22g = V22.game(st.session_state["game_id"])
+        qbx, seed, settlement, B = best.get("qb_exits", "on") == "on", 0, "reduce", 0
+        n_sims = int(v22g["sims"]) if v22g else 0
+        if v22g:
+            s_ = V22.stamp(v22g)
+            st.caption(f"**{s_['version']}** · {s_['tag']} ({s_['commit']}) · "
+                       f"{'frozen' if str(s_['frozen']).lower() == 'true' else 'NOT frozen'}  \n"
+                       f"Run: {s_['run']} {s_['run_date']} · {int(s_['sims']):,} sims  \n"
+                       f"Information as of: {s_['information_as_of']}")
+        st.caption(V22.NOTE)
+    else:
+        st.caption("Pass shock: **off** (failed keep test).")
 
 
 # ── brand bar + slate ─────────────────────────────────────────────────────────
@@ -726,11 +772,20 @@ st.markdown("<style>" + "\n".join(_card_css) + "</style>", unsafe_allow_html=Tru
 
 
 # ── run simulation once per game/settings combo ───────────────────────────────
-game_obj = simulated(game_id, n_sims, mode, qbx, int(seed))
-sim       = game_obj.sim
+if IS_V22:
+    if v22g is None:
+        st.warning(f"No stored v2.2 prediction for {grow['away_team']} @ {grow['home_team']}. The v2.2 forward "
+                   "job runs Tuesday / Wednesday and Saturday (first run: week 13 Saturday), so earlier games "
+                   "have none and new games appear after its next run. Pick another game, or another Mode.")
+        st.stop()
+    game_obj, sim = None, None
+    v22_props, v22_pctl = V22.player_rows(game_id, v22g["_tag"])
+else:
+    game_obj = simulated(game_id, n_sims, mode, qbx, int(seed))
+    sim       = game_obj.sim
 away_team = grow["away_team"]
 home_team = grow["home_team"]
-home_wp   = sim.home_win_prob()
+home_wp   = float(v22g["anc_wp"]) if IS_V22 else sim.home_win_prob()
 away_wp   = 1.0 - home_wp
 wx        = _weather_row(game_id)
 AC, HC    = A.matchup_colors(away_team, home_team)      # team accent colours
@@ -758,7 +813,10 @@ if wx:
 played = bool(grow.get("played"))
 a_rec = A.team_record(ctx.games, away_team, int(grow["season"]), grow["gameday"])
 h_rec = A.team_record(ctx.games, home_team, int(grow["season"]), grow["gameday"])
-a_pts, h_pts = float(sim.away_score.mean()), float(sim.home_score.mean())
+if IS_V22:
+    h_pts = float(v22g["anc_home_pts"]); a_pts = float(v22g["anc_total"]) - h_pts
+else:
+    a_pts, h_pts = float(sim.away_score.mean()), float(sim.home_score.mean())
 if played:
     mid = (f'<div class="hero-tag final">Final</div><div class="hero-proj">{int(grow["label_away_score"])}'
            f'<span>–</span>{int(grow["label_home_score"])}</div>'
@@ -766,7 +824,7 @@ if played:
     status_chip = ""
 else:
     mid = (f'<div class="hero-tag">Projected</div><div class="hero-proj">{a_pts:.1f}<span>–</span>{h_pts:.1f}</div>'
-           f'<div class="hero-sub">{n_sims:,} simulated games</div>')
+           f'<div class="hero-sub">{n_sims:,} {"stored v2.2 sims" if IS_V22 else "simulated games"}</div>')
     cd = A.countdown(_kick)
     status_chip = f'<span class="chip live">{cd}</span>' if cd else ""
 ap = int(round(away_wp * 100)); hp = 100 - ap
@@ -812,9 +870,13 @@ if not played:
 
 
 # ── tabs ──────────────────────────────────────────────────────────────────────
-TAB_GAME, TAB_PROPS, TAB_PARLAY, TAB_BETS, TAB_RES = st.tabs(
-    ["🏟️  Matchup", "📋  Props", "🎯  Parlay Builder", "💰  My Bets", "🔬  Research"]
-)
+if IS_V22:     # no per-sim results stored for v2.2, so no joint parlay pricing: the tab is hidden, not faked
+    TAB_GAME, TAB_PROPS, TAB_BETS, TAB_RES = st.tabs(["🏟️  Matchup", "📋  Props", "💰  My Bets", "🔬  Research"])
+    TAB_PARLAY = st.empty()
+else:
+    TAB_GAME, TAB_PROPS, TAB_PARLAY, TAB_BETS, TAB_RES = st.tabs(
+        ["🏟️  Matchup", "📋  Props", "🎯  Parlay Builder", "💰  My Bets", "🔬  Research"]
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -828,8 +890,8 @@ with TAB_GAME:
     # lives on the parsed leg, so key spread/moneyline lookups on that.
     gl["side"] = [l.side if l is not None else s for l, s in zip(gl["leg"], gl["side"])]
 
-    sim_margin = float(sim.margin.mean())
-    sim_total  = float(sim.total.mean())
+    sim_margin = float(v22g["anc_margin"]) if IS_V22 else float(sim.margin.mean())
+    sim_total  = float(v22g["anc_total"]) if IS_V22 else float(sim.total.mean())
     # Book spreads are quoted as a handicap (home favored by 6.5 → -6.5), so the model's
     # equivalent home spread is -margin.
     sim_spread = -sim_margin
@@ -885,6 +947,8 @@ with TAB_GAME:
     st.caption("Lean = the model differs from the book by 1+ point (spread, total) or 3+ points of win "
                "probability; strong = 2.5+ points or 7+. In backtests the book's closing line has been more "
                "accurate than this model, so a lean is a second opinion, not a sure thing.")
+    if IS_V22:
+        st.caption("v2.2 is anchored to the book's spread and total before it simulates, so its game-line numbers sit close to the book by design; where it disagrees with the book is mostly in Props.")
 
     with st.expander("Book prices behind these numbers"):
         rows_ = []
@@ -900,31 +964,34 @@ with TAB_GAME:
                               "Book": f"{_mlp[t_]:+.0f}  (EV {ev_:+.1%})"})
         st.dataframe(pd.DataFrame(rows_), hide_index=True, width="stretch")
 
-    # ── how the games played out ──
-    st.markdown(f"<div class='sec'>How {n_sims:,} games played out</div>", unsafe_allow_html=True)
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown("**Final margin**")
-        st.altair_chart(margin_chart(sim.margin, away_team, home_team, HC, AC), width="stretch")
-    with c2:
-        st.markdown("**Points scored**")
-        st.altair_chart(scores_chart(sim.home_score, sim.away_score, home_team, away_team, HC, AC),
-                        width="stretch")
+    if not IS_V22:      # per-sim charts and shares: v2.2 stores no per-sim results
+        # ── how the games played out ──
+        st.markdown(f"<div class='sec'>How {n_sims:,} games played out</div>", unsafe_allow_html=True)
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("**Final margin**")
+            st.altair_chart(margin_chart(sim.margin, away_team, home_team, HC, AC), width="stretch")
+        with c2:
+            st.markdown("**Points scored**")
+            st.altair_chart(scores_chart(sim.home_score, sim.away_score, home_team, away_team, HC, AC),
+                            width="stretch")
 
-    st.markdown("<div class='sec'>By the numbers</div>", unsafe_allow_html=True)
-    s1, s2, s3, s4, s5 = st.columns(5)
-    s1.metric("One-score game", f"{(np.abs(sim.margin) <= 8).mean():.0%}", help="Final margin of 8 points or fewer")
-    s2.metric("Blowout (17+)", f"{(np.abs(sim.margin) >= 17).mean():.0%}")
-    s3.metric("Overtime", f"{sim.overtime.mean():.1%}")
-    if mkt_total is not None:
-        s4.metric(f"Over {mkt_total:g}", f"{(sim.total > mkt_total).mean():.0%}")
-    else:
-        s4.metric("Total points", f"{sim_total:.1f}")
-    s5.metric("Drives per game", f"{sim.n_drives.mean():.1f}")
+        st.markdown("<div class='sec'>By the numbers</div>", unsafe_allow_html=True)
+        s1, s2, s3, s4, s5 = st.columns(5)
+        s1.metric("One-score game", f"{(np.abs(sim.margin) <= 8).mean():.0%}", help="Final margin of 8 points or fewer")
+        s2.metric("Blowout (17+)", f"{(np.abs(sim.margin) >= 17).mean():.0%}")
+        s3.metric("Overtime", f"{sim.overtime.mean():.1%}")
+        if mkt_total is not None:
+            s4.metric(f"Over {mkt_total:g}", f"{(sim.total > mkt_total).mean():.0%}")
+        else:
+            s4.metric("Total points", f"{sim_total:.1f}")
+        s5.metric("Drives per game", f"{sim.n_drives.mean():.1f}")
 
     # ── QB and weather context ──
     with st.expander("QB & game context"):
-        gf_row = game_obj.feature_row
+        gf_row = ({"home_qb_id": v22g.get("qb1_home"), "away_qb_id": v22g.get("qb1_away"),
+                   "home_qb_source": v22g.get("qb_rule_home"), "away_qb_source": v22g.get("qb_rule_away")}
+                  if IS_V22 else game_obj.feature_row)
         nm = names()
         c1, c2 = st.columns(2)
         with c1:
@@ -949,7 +1016,11 @@ with TAB_GAME:
 # TAB 2 — PROPS
 # ═══════════════════════════════════════════════════════════════════════════════
 with TAB_PROPS:
-    df_all = all_props_priced(game_id, n_sims, mode, qbx, int(seed), settlement)
+    if IS_V22:
+        df_all, v22_nomodel = v22_priced(game_id, v22g["_tag"])
+        st.caption(V22.NOTE + " Chances come from the stored v2.2 percentiles of this run.")
+    else:
+        df_all = all_props_priced(game_id, n_sims, mode, qbx, int(seed), settlement)
 
     if df_all.empty:
         st.info("No priceable markets saved for this game yet.")
@@ -979,7 +1050,8 @@ with TAB_PROPS:
         else:
             # Filter player props by team. Labels start with the player's name, not the
             # team, so map player_id → team from the simulated rosters.
-            pteam = {pid: tp.team for tp in game_obj.players.teams.values() for pid in tp.ids}
+            pteam = (V22.player_team(v22_props) if IS_V22 else
+                     {pid: tp.team for tp in game_obj.players.teams.values() for pid in tp.ids})
             is_game_line = d["group"] == "Game lines"
             is_team_prop = d["player_id"].map(pteam).isin(teams_f)
             d = d[is_game_line | is_team_prop]
@@ -1036,6 +1108,13 @@ with TAB_PROPS:
                 st.altair_chart(props_chart(d.head(60)), width="stretch")
                 st.caption("Bar = model win prob · Gold tick = market implied · "
                            "Green = model above market (+edge) · Red = below market · Grey = within 1%")
+
+    if IS_V22 and len(v22_nomodel):
+        with st.expander(f"No v2.2 model: {len(v22_nomodel)} markets"):
+            st.caption("Markets the stored v2.2 run has no number for (spreads and totals: only averages are "
+                       "stored; players outside QB1 / RB1-2 / WR1-3 / TE1; stats v2.2 doesn't simulate). "
+                       "Left blank on purpose; switch Mode to see the v1 model's number.")
+            st.dataframe(v22_nomodel, hide_index=True, width="stretch")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1209,9 +1288,12 @@ def _by_player(x: pd.DataFrame, model_p: dict, view: str, priceable_only: bool):
 
 
 with TAB_PARLAY:
-    board_raw = A.market_board_all(game_id, lines, props, home_team, away_team, show_book=False)
+    board_raw = (pd.DataFrame() if IS_V22 else
+                 A.market_board_all(game_id, lines, props, home_team, away_team, show_book=False))
 
-    if board_raw.empty:
+    if IS_V22:
+        pass                # Parlay Builder is hidden in the v2.2 Mode (needs per-sim joint results)
+    elif board_raw.empty:
         st.warning("No pre-kickoff snapshot for this game.")
     else:
         pteam = {pid: tp.team for tp in game_obj.players.teams.values() for pid in tp.ids}

@@ -15,3 +15,6 @@ nfl-sim/reports/
 # server deployment: real Caddyfile (password hash) and backups
 nfl-sim/deploy/Caddyfile
 nfl-sim/backups/
+
+# stored forward-track outputs (private results repo; on the server a read-only mount, never committed here)
+nfl-sim/forward_results
