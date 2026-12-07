@@ -1,0 +1,121 @@
+{
+ "season": 2026,
+ "engine_fit_seasons": [
+  2023,
+  2024,
+  2025
+ ],
+ "stage3_fit_seasons": [
+  2023,
+  2024,
+  2025
+ ],
+ "availability_fit_seasons": [
+  2023,
+  2024,
+  2025
+ ],
+ "kickoff_fit_seasons": [
+  2025
+ ],
+ "fixed_sections": {
+  "run_ypc_shrink": [
+   2019,
+   2020,
+   2021,
+   2022
+  ],
+  "shared_game_factor": [
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "pass_mix": [
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024
+  ],
+  "td_calibration": [
+   2019,
+   2020,
+   2021,
+   2022
+  ]
+ },
+ "data_seasons": {
+  "availability": [
+   2023,
+   2024,
+   2025
+  ],
+  "goal_line_usage": [
+   2023,
+   2024,
+   2025
+  ],
+  "q_active": [
+   2023,
+   2024,
+   2025
+  ],
+  "qb_ratings": [
+   2023,
+   2024,
+   2025
+  ],
+  "qb_scramble": [
+   2023,
+   2024,
+   2025
+  ],
+  "share_noise": [
+   2023,
+   2024,
+   2025
+  ],
+  "snap_slots": [
+   2023,
+   2024,
+   2025
+  ],
+  "usage_buckets": [
+   2023,
+   2024,
+   2025
+  ],
+  "usage_calibration": [
+   2023,
+   2024,
+   2025
+  ],
+  "usage_calibration_av": [
+   2023,
+   2024,
+   2025
+  ],
+  "usage_shares": [
+   2023,
+   2024,
+   2025
+  ],
+  "ypt_calibration": [
+   2023,
+   2024,
+   2025
+  ],
+  "catch_up": [
+   2023,
+   2024,
+   2025
+  ]
+ },
+ "engine_config": "config/walkforward/pbp_engine_2026.toml",
+ "stage3_config": "config/walkforward/pbp_stage3_2026.toml"
+}

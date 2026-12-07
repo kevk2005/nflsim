@@ -70,13 +70,21 @@ if FIX:
 # check) on its own game config (config/holdout/pbp_engine_2026.toml). Both with the corrected 2026 player set.
 BACKTEST = os.environ.get("NFLSIM_BACKTEST") or None
 if BACKTEST:
-    assert FIX and BACKTEST in ("v22refit", "v21", "v22refit_c1", "v22refit_c2", "v1"),         "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21 / v22refit_c1 / v22refit_c2 / v1"
+    assert FIX and BACKTEST in ("v22refit", "v21", "v22refit_c1", "v22refit_c2", "v1", "wf26", "wf26_j2"),         "backtest needs NFLSIM_BLIND_FIX=1 and v22refit / v21 / v22refit_c1 / v22refit_c2 / v1"
     if BACKTEST.startswith("v22refit"):
         B.CFG = S.HOLDOUT_CFG[2026] = ROOT / "config" / "holdout" / "pbp_engine_2026_v22.toml"
     if BACKTEST in ("v22refit_c1", "v22refit_c2"):
         # v2.3 step 2 (docs/v23_catch_rate_plan.md): v2.2 refit + V1 target counting fix + C1 / C2, holdout split
         # values from config [catch_rate_v23].ho (fit on the 2025 holdout run; nothing from 2026)
         _tok = {"v22refit_c1": "_tf_cr4", "v22refit_c2": "_tf_ta_cr5"}[BACKTEST]
+        VARIANT = {m: v.replace("_cu12_", "_cu12" + _tok + "_") for m, v in VARIANT.items()}
+    elif BACKTEST in ("wf26", "wf26_j2"):
+        # Phase B props scoreboard (user 2026-12-07; report only): the 2026 walk-forward split (NFLSIM_WF_SEASON=2026:
+        # engine and Stage 3 configs fit on 2023-25, rule v2.4 shared fixed constants). wf26 = baseline v2.2 + V1;
+        # wf26_j2 = + J2 (completion intercepts and refit YAC shift from the split's [joint_v24], fit on 2023-25).
+        assert os.environ.get("NFLSIM_WF_SEASON") == "2026", "wf26 backtests need NFLSIM_WF_SEASON=2026"
+        S.HOLDOUT_CFG[2026] = B.CFG          # the split engine config wherever the 2026 holdout config is read
+        _tok = {"wf26": "_tf", "wf26_j2": "_tf_cr7_yj2"}[BACKTEST]
         VARIANT = {m: v.replace("_cu12_", "_cu12" + _tok + "_") for m, v in VARIANT.items()}
     elif BACKTEST == "v21":
         VARIANT = {"anchored": "plain_av_dir_pm_rs", "unanchored": "plain_av_dir_pm_rs"}
@@ -207,7 +215,9 @@ def lock() -> None:
                       "v1": "BACKTEST (report only): frozen v1 engine (usage None) on v2.1's game config, same "
                             "walk-forward ratings, anchors and corrected player set as the v2.1 / v2.2 backtests",
                       "v22refit_c1": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C1 (catch-rate intercepts)",
-                      "v22refit_c2": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C2 (throwaway shift + intercepts)"}[BACKTEST],
+                      "v22refit_c2": "BACKTEST (report only): v2.2 refit + V1 + v2.3 step 2 C2 (throwaway shift + intercepts)",
+                      "wf26": "BACKTEST (report only): 2026 walk-forward split (fit 2023-25, rule v2.4 fixed constants), v2.2 + V1 baseline",
+                      "wf26_j2": "BACKTEST (report only): 2026 walk-forward split, v2.2 + V1 + J2 (Phase B, fit 2023-25)"}[BACKTEST],
             "input_fix": ("v2: input-bug fix only (pregame availability join: weekly roster status != ACT and current "
                           "Out / Doubtful removed from the 2026 player set; stage3/roster_status.py); no model change. "
                           "Supersedes pbp-blind-2026-w01-13 for evaluation; that tag is kept unchanged.") if FIX else None,
