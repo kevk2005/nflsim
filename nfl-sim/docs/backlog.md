@@ -3,6 +3,31 @@
 Problems written down during Stage 1 and not fixed. Each says where it was seen and what a fix would need.
 Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fixes 2-4.
 
+## Current state and priorities (updated 2026-12-06)
+**Live (server, nothing changed since 2026-12-06 16:01 UTC):**
+- Forward v2 (tag `pbp-v2-avail2`) and v2.1 (`pbp-v2.1-avail2`), with the reserve-list / inactive roster fix.
+- Forward v2.2 (`pbp-forward-v2.2.1`).
+- Cron times: v2 Tue/Wed 11:35, Sat 14:00; v2.1 Tue/Wed 12:00, Sat 15:00; v2.2 Tue/Wed 12:30, Sat 15:30 UTC.
+  Saturday runs condition a Questionable player's own props on his playing (checked 2026-12-06).
+- Odds pull every 15 min. Results go to the private results repo.
+- The website (root Docker, main d65c6a1) is untouched and does not read the forward outputs.
+
+**In progress:**
+- Phase A walk-forward splits (`docs/joint_completion_yac_plan.md`) under props rule v2.4 (`docs/era_decision.md`).
+  **Stopped 2026-12-06 on two data gaps** in the v2.4 constant policy (`[pass_mix]`'s original fit; the 2019-22 screen
+  constants for the 2024 split). Awaiting the user. v2.4 is committed but not tagged.
+- Item F: game-day inactives probe (stops 2026-12-08 01:36 UTC), then the analysis in the 2026-12-06 daily report.
+
+**Next 5, in order:**
+1. Resolve the v2.4 gaps (user), tag `props-rule-v2.4` (locked from then on), and finish the 2024 and 2025 splits
+   (then the 2026 final-look split), Phase A step 0.
+2. Joint fix Phase B: J1, J2 (J2 = J1 with recency-weighted fit seasons), judged under v2.4, plus the props scoreboard.
+3. Questionable model Q1 / Q2 and the usage-when-playing measurement (`docs/questionable_model_plan.md`).
+4. Teammate over-credit when a slot player is out (moved here 2026-12-06; entry under "Found during Stage 3" below).
+5. Player-specific receiving skill P1 / P2 (`docs/player_specific_plan.md`, approved 2026-12-06).
+
+Entries marked **[Resolved]** or **[Superseded]** below are kept as history.
+
 ## Requested
 
 1. **Trace display: yards gained.** The trace prints the raw yardage draw, not the yards actually gained. For example, a 30-yard draw from the opponent's 12 should print 12 and TD. Print the gain capped at the goal line and keep the raw draw as a detail.
@@ -99,7 +124,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 
 - (2026-12-05) WR1 targets calibration slope 0.80 (2019-22) under plain_av: target K1 retest (diagnostics/pbp_stage3_k1_retest.md) keeps K1 = 80 (higher K1 fixes the WR1 slope but hurts CRPS for the other target stats). A WR1-specific prior or shrink could be tried later.
 - (2026-12-05) Touch-share history (usage.Data) still counts injury-exit games; item 1c only took them out of the snap history.
-- (2026-12-05) Proportional redistribution over-credits the main teammate when a slot player is out (RB2 0.56 vs 0.51 actual when RB1 is out; replacement was worse): RB2 rush_att bias +0.45 / +0.50, TE1 targets +0.36, WR2 rec_yds +1.1 / +3.5 in the screen. A partial chain rule could be tested on known-out games.
+- **[Priority 4 since 2026-12-06]** (2026-12-05) Proportional redistribution over-credits the main teammate when a slot player is out (RB2 0.56 vs 0.51 actual when RB1 is out; replacement was worse): RB2 rush_att bias +0.45 / +0.50, TE1 targets +0.36, WR2 rec_yds +1.1 / +3.5 in the screen. A partial chain rule could be tested on known-out games.
 - (2026-12-05) After items 1 + 2 some share VRs are slightly below 1 (0.81-0.93, RB2 carry share 2023-24 0.81): mildly wide.
 - (2026-12-05) One-score games about 9% under real (47.7% vs 52.5%) on the screen samples in every Stage 3 variant including plain (Stage 2 tolerance 8%); OT rate -22% (tolerance 35%). Pre-existing; check on the full Stage 2 pools.
 - **Game spread with engine3 anchors (final mode, 2026-12-05, `diagnostics/pbp_stage3_final_v21.md`):** with anchors re-solved under engine3 + usage (as v2 and v2.1 run live), margin SD is +7.5% over real on 2019-22 (tolerance 6%; 2019-24 +5.7%), blowouts +17% (2019-22, tolerance 15%) and one-score games -11% (2019-24). Plain and v2.1 are the same (items 1-3 don't cause it); the screen runs, on v1-engine anchors, had margin SD +5% and one-score -9%. Check whether the engine3 anchor shifts are more spread than v1's (the shift per team adds to both pass and run) and whether this ties to the one-score miss above.
@@ -115,21 +140,21 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
 - **v2.2 catch-up refit (2026-12-05, `diagnostics/pbp_stage3_cu_eval.md`, `diagnostics/stage3/cu_grid/`):** CU[8] overshot 2023-24 (completion boost fit on 2019-22 only). Grid weighted to 2023-24 (logged, shared factor 0.047): candidate CU[12] = 20 s per score, completion +0.10, go +0.7, leader run residual 0.5 (it does set leaders' pass share up 9+: 0.18 -> 0.12, real 0.11-0.14; it never applied to 1-8 leads by design). 200 sims: margin SD +7.8% -> +3.7% (2019-22), +2.5% -> -1.4% (2023-24); blowouts +18% -> +7%, +0% -> -9% (real 2023-24 blowout rate SE is about 9% relative). New props rule (bias > 1 yard, slope > 0.03): no yardage prop fails; WR1 / WR2 / TE1 catch-rate slopes move 0.03-0.05 on 2023-24 (bootstrap SE 0.05-0.06).
 - **Leading 1-8 in the last 5:00 (open):** 1.47-1.54 points per drive vs real 0.89-1.28; sim leaders go for it on 4th down at 0.15-0.16 vs 0.09 real and run 3.0 plays per drive vs 2.4. Pass share is right (0.25 vs 0.23-0.25).
 - **Red zone after the TD-count fix (2026-12-05):** no TD gap (TD per drive 0.226 vs 0.219 and 0.206 vs 0.208; TD per red-zone trip 0.555 vs 0.566 and 0.538 vs 0.555). The FG excess (0.159 vs 0.146-0.151 per drive) is not in the red zone (FG per trip 0.276 vs 0.296); it comes from drives stalling at 21-40. Red-zone trips ending in neither score are 1.26-1.36x real.
-- **Queue (user 2026-12-05):** drives per team-game ~0.4 short (10.57 vs 10.97, 10.70 vs 11.06), ahead of the teammate over-credit.
+- **[Superseded 2026-12-06 by the priorities at the top]** **Queue (user 2026-12-05):** drives per team-game ~0.4 short (10.57 vs 10.97, 10.70 vs 11.06), ahead of the teammate over-credit.
 - **Adopted (user 2026-12-05):** catch-up CU[12] -> config [catch_up]; props rule = bias further from zero by > 1 yard (receptions 0.1, catch rate 0.01) or slope worse by > 0.03 and > 1 bootstrap SE (CU[12] passes all). 2a (red-zone end-zone throws) dropped. Order: drive shortfall, one 4th-down decision audit (go / FG / punt by field position, score, time: the lead 1-8 cell, the 21-40 FG excess and the trailing-team term together), then long-play (b) tail-only air shift and (c) no live run compression, then teammate over-credit.
 - **Drives vs 2025+ (2026-12-05):** real 2025+ 10.68 per team-game (2025 10.52, 2026 10.91; 2019-24 10.92, season SD 0.17); v2.2 sim 10.59 / 10.72. Within tolerance, no drive fix (the 0.4 gap was against 2019-24, older kickoff rules).
 - **4th-down audit (2026-12-05, `diagnostics/pbp_stage3_fourth_audit.md`):** 160 cells (zone x to go x score x time), 92 with real n >= 40, 27 flagged > 2 SE. Sim goes for it more (1.46 vs 1.33 per team-game), mostly 4th-and-3+ at 41-60 when ahead or in Q3 (real ~0) and long 4th downs inside the 20 when ahead; less on 4th-and-short at midfield trailing in H1 (0.53 vs 0.77). The 21-40 FG excess is not a decision gap: FG share of 4th-and-3+ at 21-40 is equal (0.73 vs 0.73); the sim reaches more 4th-and-3+ at 21-60 (2.78 vs 2.49 per team-game) and fewer 4th-and-short in its own half (0.30 vs 0.43): a 3rd-down / drive progression issue.
 - **4th-down model needs a score x time x distance interaction (user 2026-12-05)** so the patch table (config [fourth_down_patch], 27 cells) can be removed; refit the fourth_down coefficients with those interactions, then drop the table.
-- **Plan (user 2026-12-05):** v2.2 = shared factor + CU[12] + 4th-down table (if it passes pre-holdout) + catch-rate fix; then one 2025-26 holdout check (report only; long-run TD targets used 2025-26 at half weight, so long-play / yardage results there are not fully out of sample), then freeze v2.2. After the freeze, everything (third-down / drive progression, long-play (b) and (c), teammate over-credit, drive-clock fix if still needed) goes to v2.3, judged on 2026 games played after the v2.2 freeze, not on 2025-26 again.
+- **[Resolved: v2.2 shipped as `pbp-forward-v2.2` / `-v2.2.1`]** **Plan (user 2026-12-05):** v2.2 = shared factor + CU[12] + 4th-down table (if it passes pre-holdout) + catch-rate fix; then one 2025-26 holdout check (report only; long-run TD targets used 2025-26 at half weight, so long-play / yardage results there are not fully out of sample), then freeze v2.2. After the freeze, everything (third-down / drive progression, long-play (b) and (c), teammate over-credit, drive-clock fix if still needed) goes to v2.3, judged on 2026 games played after the v2.2 freeze, not on 2025-26 again.
 - **4th-down patch result (2026-12-05, `diagnostics/pbp_stage3_f4p_eval.md`):** 27 cells / 33 shifts (26 go, 7 FG), 4 at the +-1.5 cap; flagged cells 27 -> 5, go 1.46 -> 1.41 per team-game (real 1.33). Margins and key numbers unchanged (|margin| = 3: 0.103 vs real 0.147 / 0.105 vs 0.123, so late go-for-its are not the 3-point shortfall). One prop fails the rule: WR3 catch-rate slope 2019-22 0.79 -> 0.65 (SE 0.09). Held out of v2.2 until re-judged with the catch-rate fix.
 - **Catch rate (2026-12-05):** the engine has no player-level completion term (completion = slot group, air yards, pressure, coverage, team / QB terms; engine3 only picks the target). Slopes 2019-24 (v2.2 run, 200 sims): WR1 1.04, WR2 0.70, WR3 0.61, TE1 0.26, RB1 0.38, RB2 -0.29 (SE ~0.2); the sim spreads every slot's mean catch rate equally (SD 0.027-0.032) through the team / QB completion term, real catch rates respond to it strongly for WR1 and little for TE / RB. Within-slot volume splits show no significant volume effect (SE 0.25-0.3). RB catch rate biased low (0.734 vs 0.770-0.780).
 - **v2.2 decisions (user 2026-12-05):** 4th-down patch table dropped from v2.2 (fixed decisions 27 -> 5 off cells, but not margins / key numbers / props; 4 cells at the cap point to the base model); CU[12]'s +0.7 trailing go term stays. Props rule amended for multiple checks: a screen hit (bias > 1 yard / 0.1 rec / 0.01 catch rate, slope > 0.03) fails only if worse by > 2 SE, or in both eras, or with a plausible mechanism. Re-judged: the patch's WR3 catch-rate slope (2019-22, 1.6 SE, one era) no longer fails; its WR2 catch-rate slope is minor in both eras (0.64 -> 0.61, 0.85 -> 0.77) and would fail.
 
 - **Catch-rate fix (2026-12-05, `diagnostics/pbp_stage3_cr{1,2,3}_eval.md`):** v2.2 takes cr2 = slot-group completion intercepts (config [catch_rate]). RB catch-rate bias -0.03 to -0.06 -> -0.02 to +0.01; RB receptions bias 2019-22 -0.07 / -0.05 -> +0.03 / +0.02, 2023-24 -0.02 / +0.05 -> +0.09 / +0.10 (within 0.1). Scaling (cr1 / cr3) fails: QB1 passing-yards slope 1.11 -> 1.19 / 1.17 on 2019-22 (> 2 SE, mechanism: smaller QB spread on TE / RB targets). Catch-rate slopes (TE1 / RB / WR2-3 below 1) are not fixed by intercepts: v2.3 player catch-skill term. Same-game QB1 vs slot correlations unchanged by any variant (sim below real residual correlations for every slot, e.g. WR1 receptions 0.28 vs 0.36, RB2 0.07 vs 0.15).
 
-- **Props rule, final (user 2026-12-05; no further changes for v2.2 / v2.3; `src/nflsim/pbp_stage3/props_rule.py`, `diagnostics/pbp_stage3_props_rule.md`):** screen = bias further from zero by > 1 yard (0.1 receptions, 0.01 catch rate) or slope further from 1 by > 0.03 on pooled 2019-24; a screen hit fails if worse by > 2 SE pooled, or > 1 SE in each era, or with a plausible mechanism. Re-judged: CU[12] pass (no screen hits), 4th-down table pass (was: WR2 catch-rate fail; stays dropped by decision), cr1 / cr3 fail (QB1 passing-yards slope, > 2 SE + mechanism), cr2 pass (was: TE1 catch-rate fail under the both-eras reading).
+- **[Superseded 2026-12-06 by walk-forward props rule v2.x, `props_rule_v2.py`; v1 kept as history]** **Props rule, final (user 2026-12-05; no further changes for v2.2 / v2.3; `src/nflsim/pbp_stage3/props_rule.py`, `diagnostics/pbp_stage3_props_rule.md`):** screen = bias further from zero by > 1 yard (0.1 receptions, 0.01 catch rate) or slope further from 1 by > 0.03 on pooled 2019-24; a screen hit fails if worse by > 2 SE pooled, or > 1 SE in each era, or with a plausible mechanism. Re-judged: CU[12] pass (no screen hits), 4th-down table pass (was: WR2 catch-rate fail; stays dropped by decision), cr1 / cr3 fail (QB1 passing-yards slope, > 2 SE + mechanism), cr2 pass (was: TE1 catch-rate fail under the both-eras reading).
 
-## v2.3 (after the v2.2 freeze; judged on 2026 games played after the freeze; order set by the user 2026-12-05)
+## [Superseded by "v2.3 order" below] v2.3 (after the v2.2 freeze; judged on 2026 games played after the freeze; order set by the user 2026-12-05)
 1. **Same-game correlation, measurement first:** real QB-vs-slot correlations from residuals against a pregame expectation that does not share the sim's errors (e.g. market-implied team totals), then compare with the sim's within-game correlations by slot (v2.2: sim below real for every slot, e.g. WR1 receptions 0.28 vs 0.36, RB2 0.07 vs 0.15, measured on sim residuals). If the sim is still too weak, propose a fix.
 2. **Joint refit: slot-group scaling of the team / QB completion term with the overall QB term strength** (cr1 failed because WR targets did not pick up the QB effect the scaling removed), together with the player catch-skill term.
 3. **3-point shortfall:** |final margin| = 3 in 0.103 vs 0.147 (2019-22), 0.105 vs 0.123 (2023-24); late go-for-its ruled out; too many 7-point finals (2019-22, 0.083 vs 0.067) and 10-point finals (2023-24, 0.055 vs 0.036): late scoring around 7-point leads, then OT outcomes and last-possession FGs.
@@ -170,7 +195,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   20 PUP, 15 Out / Doubtful in week 13 because roles.parquet predates the week-13 final reports). Fix:
   stage3/roster_status.py (2026 only, data join only). **Still affected:** the 2025-26 holdout check (2025 has no
   weekly roster file on disk), and any live forward run that reads processed/roles.parquet for 2025+ games (forward
-  v2 / v2.1 on the server; not inspected). Game-day inactives were never used in 2019-24 either (absorbed by the
+  v2 / v2.1 on the server; not inspected). **[Live part resolved 2026-12-06: avail2 tags.]** Game-day inactives were never used in 2019-24 either (absorbed by the
   fitted surprise-inactive rate), so using them in 2026 is slightly more information than the backtests had.
 - Run/pass mix, weeks 7-11: like-for-like pass rate (dropbacks / (dropbacks + designed runs)) sim 0.614 vs real 0.593;
   2026 weeks 1-13 0.613 vs 0.599; 2026 season v2.1 +0.012, 2025 +0.008 (the earlier "within 0.01" rounded 2026 down).
@@ -178,7 +203,7 @@ Items 1-4 were requested on 2026-12-03; items 5 onward were found while doing fi
   (2,487 role rows dropped: 1,539 reserve, 834 inactive). Option 3 (v2.2 = gs4 + CU[12]) still has no failure; cr2
   still fails (QB1 pass yds +6.10 -> +7.32 vs v2.1). The RB2 receptions flag disappears (+0.157 -> +0.006); RB1 rush
   yds -11.3 -> -7.4; WR1 rec yds -4.5 -> +0.4. diagnostics/pbp_stage3_holdout*_avfix.md.
-- **Live forward v2 / v2.1 (server, inspected 2026-12-06, nothing changed):** both read processed/roles.parquet via
+- **[Resolved 2026-12-06 16:01 UTC: avail2 tags live]** **Live forward v2 / v2.1 (server, inspected 2026-12-06, nothing changed):** both read processed/roles.parquet via
   players.build_roles, so they carry the same ghosts: 96 for week 13's unplayed games (11 in RB1-2 / WR1-3 / TE1),
   99 for week 14. No v2 / v2.1 prediction has been written yet; first runs today (v2 14:00, v2.1 15:00 UTC).
 - Receiving, weeks 7-11 v2: targets per attempt still too high (model 0.43 untargeted attempts per team-game vs real

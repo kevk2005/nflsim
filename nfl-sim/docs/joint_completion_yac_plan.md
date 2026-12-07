@@ -1,7 +1,8 @@
 # Joint fix: completion reduction + slot YAC-shift refit: plan (written 2026-12-06; no runs yet)
 
-Judged under **props rule v2** (`props_rule_v2.py`, tag `props-rule-v2`): walk-forward 2023-25, each season fit only on
-its 3 prior seasons; 2026 is a final look only. Baseline = v2.2 + V1 (target counting fix, exemption E1), rebuilt
+Judged under **props rule v2.4** (`props_rule_v2.py`; v2 as first written judged walk-forward 2023-25): walk-forward
+**2024-25** (the 2023 split cannot be built, see `docs/era_decision.md` rule v2.4), each season fit only on its 3 prior
+seasons; 2026 is a final look only. Baseline = v2.2 + V1 (target counting fix, exemption E1), rebuilt
 walk-forward. Background: `docs/era_decision.md` Part 2, `diagnostics/pbp_qb_yards_ladder.md`. Nothing is tagged or
 deployed.
 
@@ -56,18 +57,33 @@ should mean a smaller YAC shift.
   - Completion-logit intercepts b_WR, b_TE, b_RB (engine3 `usage["cr"]["b"]`, the C1 form), fit to per-target catch
     rates on F.
   - Targets the WR excess that exists in every era, while RB (under) can move up.
-- **J2: one completion intercept for all throws + YAC refit.**
+- **J2 (replaced 2026-12-06, see below): J1 with recency-weighted fit seasons.**
+  - Same terms, steps and YAC refit as J1. Each fit season's plays are weighted 1 / 2 / 4, oldest to newest
+    (s-3 / s-2 / s-1), in the completion-intercept fit and in the YAC refit.
+- *Original J2 (dropped before any Phase B run): one completion intercept for all throws + YAC refit.*
   - A single completion-logit shift fit to QB completions per attempt on F.
   - Simpler. It targets the per-attempt excess, which is the error that directly adds passing yards, and leaves the
     slot mix alone.
 - Neither variant touches the scramble model or pass volume. QB rushes and 2019-22 volume are separate backlog items.
 - Adoption: the simplest variant that passes rule v2, with a mechanism listed by hand before the runs (MECHANISM):
   - J1: catch-rate intercepts move RB receptions up (a mechanism for RB receptions / yards).
-  - J2: one intercept moves RB catch rate down, where it is already under (a mechanism for RB catch rate).
+  - J2 (new): the same mechanism as J1.
+  - Entered in `props_rule_v2.MECHANISM` (labels `J1`, `J2`; stats RB1 / RB2 receptions and receiving yards) on
+    2026-12-06, before any Phase B run. Those RB receiving stats are not among the rule's judged stats, so the entry
+    has no effect on a verdict today; it is recorded as planned.
   - If both fail: report and stop.
 
+### Change to J2 (user, 2026-12-06, before any Phase B result)
+- **What:** J2 = J1 with the fit seasons recency-weighted 1 / 2 / 4 (oldest to newest), replacing "one completion
+  intercept for all throws".
+- **Reason (user):** the in-sample per-attempt completion excess is about 0 (`docs/era_decision.md` Part 2), so a single
+  intercept fit on F would find little. The forward excess comes from completion rates falling after the fit seasons.
+  Weighting the newest fit season most lets the fit follow that trend.
+- Recorded before step 0 and before any Phase B run; nothing was seen that bears on the choice.
+
 ## Report
-- **Rule v2 verdict** for J1 and J2 vs the walk-forward baseline (2023-25 pooled and per season), plus the 2026 final
+- **Rule v2.4 verdict** for J1 and J2 vs the walk-forward baseline (2024-25 pooled and per season), with the
+  report-only game-level section, plus the 2026 final
   look (reported only).
 - **QB1 per game:** passing yards, attempts, completions, completion %, yards per completion.
 - **Catch rate and YAC:** catch rate by slot group, and the refit YAC values per split next to today's 2019-22 /

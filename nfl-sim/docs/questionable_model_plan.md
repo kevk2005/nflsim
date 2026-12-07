@@ -99,6 +99,39 @@ Both predict P(plays) for each Questionable WR / RB / TE player-week from that w
   availability path, vs the same with "Questionable = plays". Reported as prop biases for the players who were
   Questionable. Judged under rule v2.1 only if it is later proposed as an engine change.
 
+## Usage when a Questionable player plays (report only; added 2026-12-06 at the user's request)
+Do Questionable players who play get their usual workload? Today the sim gives them their full share.
+- **Who:** Questionable WR / RB / TE player-weeks where the player played (2022-25, plus 2026 to date reported
+  separately).
+- **Measured:** offensive snap share, targets and carries in that game, each as a ratio to his **prior active
+  average** = the mean over his last 6 active games before that week (same or previous season; at least 3 games, or
+  the row is left out).
+- **Control:** the same ratio for the same slots' players who were not on the report that week, so regression to the
+  mean and game script are netted out. Reported: Questionable ratio, control ratio, difference with SE (bootstrap
+  over team-weeks).
+- **Split by:** final practice status (DNP / limited / full), position group, and hamstring vs other.
+- Decides nothing. A clear shortfall (for example DNP-then-played at about 80% of usual snaps) would become a
+  separate plan for a usage multiplier, judged under the rule.
+- Runtime: data only, a few minutes. Same module as the fit (`q_model.py`), no extra sims.
+
+## Proposal (not built): weekly injury-report snapshots on the server
+Gives the day-by-day practice pattern that the history lacks (see "Data facts").
+- **What:** a small script `~/injury_snapshots/snap.py`, run by kevin's crontab **Wed, Thu and Fri at 23:30 UTC**
+  (after the day's report, about 20:00-21:00 UTC during the season), plus Sat 23:30 UTC for the final statuses of
+  Saturday games.
+- **How:** download the current season's injuries file from the same data release the existing data refresh already
+  uses for `data/raw/injuries/<season>.parquet`, and save it unchanged with a `snapshot_utc` column as
+  `~/injury_snapshots/<season>_<date>_<Day>.parquet` (the 2026-12-03 file has this form). About 0.5 MB per file,
+  under 10 seconds.
+- **Check before building:** whether that release really updates each day during the week. The 2026-12-03 Thursday
+  file has practice statuses, but one file cannot show it. If it updates only once a week, the job saves nothing new
+  and another source would have to be proposed separately.
+- **Does not touch the odds job:** its own script, directory and crontab line. It shares no files, locks or
+  credentials with the odds pull, uses no API key, and does not read `.env`. Its times avoid the odds job's fixed
+  runs and the 10:45-11:30 UTC window. It writes nothing as root and does not change the website or Docker.
+- **Copying back:** with the weekly results pull, read-only (scp as kevin). Snapshots stay out of git, like odds.
+- Building it needs the user's OK (server change).
+
 ## Risks
 - **Selection in the label:** a Questionable player can be ruled out on game day, and some played only special
   teams. "Played" is any snap, so a player who played 3 snaps counts as played, while props treat him as active

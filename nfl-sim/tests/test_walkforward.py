@@ -70,12 +70,20 @@ def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
            f'[team_terms.seasons_used]\nyac = [2022, 2023]\n[kickoff]\nseasons = [2025]\n')
     s3 = "".join(f"[{n}]\nfit_seasons = {F}\n" for n in W.TEST_SECTIONS) + "[availability]\nfit_seasons = [2022, 2023]\n"
     (tmp_path / "pbp_engine_2024.toml").write_text(eng)
+    fixed = "".join(f"[{n}]\nk = 0.5\nfit_seasons = {v}\n" for n, v in W.FIXED_SECTIONS.items())
+    s3 = s3 + fixed
     (tmp_path / "pbp_stage3_2024.toml").write_text(s3)
+    (tmp_path / "seed.toml").write_text(fixed)
     (tmp_path / "pbp_stage3_onfield_2024.toml").write_text(f"[meta]\nseasons = {F}\n")
+    monkeypatch.setattr(W, "SEED_CFG", tmp_path / "seed.toml")
     monkeypatch.setattr(W, "CFG_DIR", tmp_path)
     monkeypatch.setattr(W, "OUT_DIR", tmp_path / "out")
     m = W.write_manifest(2024)
     assert m["availability_fit_seasons"] == [2022, 2023] and m["kickoff_fit_seasons"] == [2025]
+    assert m["fixed_sections"] == W.FIXED_SECTIONS
+    (tmp_path / "pbp_stage3_2024.toml").write_text(s3.replace("[run_ypc_shrink]\nk = 0.5", "[run_ypc_shrink]\nk = 0.93"))
+    with pytest.raises(SystemExit):                       # rule v2.4: a fixed section must equal the original
+        W.write_manifest(2024)
     (tmp_path / "pbp_stage3_2024.toml").write_text(s3.replace("[catch_up]\nfit_seasons = [2021, 2022, 2023]",
                                                               "[catch_up]\nfit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]"))
     with pytest.raises(SystemExit):

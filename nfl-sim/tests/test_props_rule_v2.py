@@ -10,11 +10,23 @@ from nflsim.pbp_stage3 import props_rule_v2 as R2
 from nflsim.pbp_stage3 import v22_eval as VE
 
 
+def test_fixed_sections_must_be_the_original_constants(tmp_path):
+    _write_manifest(tmp_path, 2025, [2022, 2023, 2024], [2022, 2023, 2024], [2022, 2023, 2024])
+    R2.check_manifest(2025, tmp_path)
+    m = json.loads((tmp_path / "2025" / "manifest.json").read_text())
+    m["fixed_sections"]["run_ypc_shrink"] = [2022, 2023, 2024]
+    (tmp_path / "2025" / "manifest.json").write_text(json.dumps(m))
+    with pytest.raises(SystemExit):
+        R2.check_manifest(2025, tmp_path)
+    assert R2.SEASONS == [2024, 2025] and R2.POOLED == "pooled 2024-25"
+
+
 def _write_manifest(root, s, eng, s3, av, ko=None):
     (root / str(s)).mkdir(parents=True, exist_ok=True)
     ko = ko if ko is not None else [2025]
     (root / str(s) / "manifest.json").write_text(json.dumps({"season": s, "engine_fit_seasons": eng, "stage3_fit_seasons": s3,
-                                                            "availability_fit_seasons": av, "kickoff_fit_seasons": ko}))
+                                                            "availability_fit_seasons": av, "kickoff_fit_seasons": ko,
+                                                            "fixed_sections": dict(R2.FIXED_SECTIONS)}))
 
 
 def test_manifest_must_be_three_prior_seasons(tmp_path):
