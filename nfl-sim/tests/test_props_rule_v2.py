@@ -12,7 +12,7 @@ from nflsim.pbp_stage3 import v22_eval as VE
 
 def _write_manifest(root, s, eng, s3, av, ko=None):
     (root / str(s)).mkdir(parents=True, exist_ok=True)
-    ko = ko if ko is not None else ([2025] if s == 2025 else eng)
+    ko = ko if ko is not None else [2025]
     (root / str(s) / "manifest.json").write_text(json.dumps({"season": s, "engine_fit_seasons": eng, "stage3_fit_seasons": s3,
                                                             "availability_fit_seasons": av, "kickoff_fit_seasons": ko}))
 
@@ -36,8 +36,8 @@ def test_manifest_must_be_three_prior_seasons(tmp_path):
     _write_manifest(tmp_path, 2025, [2022, 2023, 2024], [2022, 2023, 2024], [2022, 2023, 2024], [2022, 2023, 2024])
     with pytest.raises(SystemExit):                                                  # 2025 kickoffs: exception only
         R2.check_manifest(2025, tmp_path)
-    _write_manifest(tmp_path, 2024, [2021, 2022, 2023], [2021, 2022, 2023], [2022, 2023], [2025])
-    with pytest.raises(SystemExit):                                                  # no exception for 2024
+    _write_manifest(tmp_path, 2024, [2021, 2022, 2023], [2021, 2022, 2023], [2022, 2023], [2021, 2022, 2023])
+    with pytest.raises(SystemExit):                                                  # v2.3: 2024 uses the 2025 tables
         R2.check_manifest(2024, tmp_path)
 
 

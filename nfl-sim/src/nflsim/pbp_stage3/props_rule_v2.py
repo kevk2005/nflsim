@@ -1,4 +1,6 @@
-"""Props rule v2.2: walk-forward judging (user 2026-12-06; tags props-rule-v2, props-rule-v2.1, props-rule-v2.2).
+"""Props rule v2.3: walk-forward judging (user 2026-12-06; tags props-rule-v2, -v2.1, -v2.2, -v2.3).
+v2.3 change (user 2026-12-06, before anything was judged): the engine only models the 2025 kickoff rules, so the 2023
+and 2024 splits also use the 2025 kickoff tables (kickoff_fit_seasons = [2025]), as every 2019-24 screen run did.
 v2.2 change (user 2026-12-06, before anything was judged): the 2025 split's engine kickoff tables may use 2025 kickoffs
 (the documented 2026-12-03 exception: the 2025 kickoff rules have no earlier data); its manifest lists
 kickoff_fit_seasons = [2025]. Every other split's kickoff tables use its 3 prior seasons. Nothing else changes.
@@ -44,9 +46,9 @@ from nflsim.pbp_engine import data as D
 from . import v22_eval as VE
 
 FROZEN = "2026-12-06"
-VERSION = "2.2"
+VERSION = "2.3"
 # the second documented exception (user 2026-12-06): {split season: allowed kickoff-table seasons}
-KICKOFF_EXCEPTION = {2025: [2025]}
+KICKOFF_EXCEPTION = {2023: [2025], 2024: [2025], 2025: [2025]}   # v2.2: 2025; v2.3: 2023, 2024
 # the one documented, pre-existing exclusion (user 2026-12-06): availability is never fit on 2021 (COVID lists)
 AVAILABILITY_EXCLUDE = {2021}
 SEASONS = [2023, 2024, 2025]
@@ -158,7 +160,7 @@ def main(argv=None) -> int:
     base, cand = a[0], a[1]
     label = a[a.index("--label") + 1] if "--label" in a else cand
     md = report(base, cand, label)
-    out = D.ROOT / "diagnostics" / f"pbp_props_rule_v22_{label.replace(' ', '_')}.md"
+    out = D.ROOT / "diagnostics" / f"pbp_props_rule_v23_{label.replace(' ', '_')}.md"
     out.write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
     return 0

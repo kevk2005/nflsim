@@ -30,6 +30,12 @@ today. It is written by Claude and decides nothing. The frozen props rule is unc
   earlier data.
   - The 2025 manifest lists `kickoff_fit_seasons = [2025]`; every other split must list its 3 prior seasons.
   - Kickoffs affect drive starts, not the passing / receiving props the rule judges.
+- **Rule v2.3** (user, 2026-12-06, before anything was judged; tag `props-rule-v2.3`): the engine only models the
+  2025 kickoff rules, so the 2023 and 2024 splits also use the 2025 kickoff tables (`kickoff_fit_seasons = [2025]`),
+  as every 2019-24 screen run already did.
+- **Run shrink** (user, same day): fit by **nested walk-forward**. Each of a split's fit seasons is simulated by an
+  engine fit on its own 3 prior seasons, so k measures the out-of-sample shrink it exists for. Refit in sample
+  (2022-24 on the 2022-24 engine) it was 0.93, against 0.25 out of sample on 2019-22 with the same method.
   - Same day (user): the hand-set v2.2 values (run-yards shrink, shared game factor, catch-up) are refit
     mechanically on each split's 3 prior seasons with their stated rules, not kept.
 

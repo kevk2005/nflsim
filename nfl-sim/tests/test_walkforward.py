@@ -67,7 +67,7 @@ def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
     F = [2021, 2022, 2023]
     eng = (f'[meta]\nseasons = {F}\n[team_ratings]\ntune_seasons = [2021, 2023]\n[team_tendencies]\ntune_seasons = [2021, 2023]\n'
            f'[team_terms]\nfit_window = [2021, 2023]\n[team_terms.league_pace]\ntune_seasons = [2021, 2023]\n'
-           f'[team_terms.seasons_used]\nyac = [2022, 2023]\n[kickoff]\nseasons = {F}\n')
+           f'[team_terms.seasons_used]\nyac = [2022, 2023]\n[kickoff]\nseasons = [2025]\n')
     s3 = "".join(f"[{n}]\nfit_seasons = {F}\n" for n in W.TEST_SECTIONS) + "[availability]\nfit_seasons = [2022, 2023]\n"
     (tmp_path / "pbp_engine_2024.toml").write_text(eng)
     (tmp_path / "pbp_stage3_2024.toml").write_text(s3)
@@ -75,7 +75,7 @@ def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
     monkeypatch.setattr(W, "CFG_DIR", tmp_path)
     monkeypatch.setattr(W, "OUT_DIR", tmp_path / "out")
     m = W.write_manifest(2024)
-    assert m["availability_fit_seasons"] == [2022, 2023] and m["kickoff_fit_seasons"] == F
+    assert m["availability_fit_seasons"] == [2022, 2023] and m["kickoff_fit_seasons"] == [2025]
     (tmp_path / "pbp_stage3_2024.toml").write_text(s3.replace("[catch_up]\nfit_seasons = [2021, 2022, 2023]",
                                                               "[catch_up]\nfit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]"))
     with pytest.raises(SystemExit):

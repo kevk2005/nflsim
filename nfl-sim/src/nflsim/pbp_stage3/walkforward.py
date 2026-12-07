@@ -123,7 +123,7 @@ if __name__ == "__main__":
 TEST_SECTIONS = ["qb_ratings", "qb_c_walk", "snap_slots", "usage_buckets", "usage_shares", "usage_calibration",
                  "usage_calibration_av", "ypt_calibration", "qb_scramble", "run_ypc_shrink", "goal_line_usage", "q_active",
                  "share_noise", "pass_mix", "shared_game_factor", "catch_up"]
-KICKOFF_EXCEPTION = {2025: [2025]}      # props rule v2.2
+KICKOFF_EXCEPTION = {2023: [2025], 2024: [2025], 2025: [2025]}   # props rule v2.2 (2025) / v2.3 (2023, 2024)
 
 
 def manifest_problems(s: int) -> tuple[dict, list[str]]:
@@ -143,6 +143,10 @@ def manifest_problems(s: int) -> tuple[dict, list[str]]:
         if not set(v) <= set(F):
             bad.append(f"engine team_terms.seasons_used.{k}: {v} outside {F}")
     ko = KICKOFF_EXCEPTION.get(s, F)
+    if s >= 2026:     # final-look splits are not judged: kickoffs = the 2025+ seasons inside F (recorded as they are)
+        ko = eng["kickoff"]["seasons"]
+        if not set(ko) <= set(F):
+            bad.append(f"engine kickoff.seasons {ko} outside {F}")
     want("engine kickoff.seasons", eng["kickoff"]["seasons"], ko)
     for name in TEST_SECTIONS:
         if name not in s3:
