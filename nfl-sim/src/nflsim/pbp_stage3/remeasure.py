@@ -173,6 +173,13 @@ for _k, _p in ((4, "c1"), (5, "c2")):
     if f"{_p}_b_wr" in _c23:
         CR[_k] = {"b": {"WR": _c23[f"{_p}_b_wr"], "TE": _c23[f"{_p}_b_te"], "RB": _c23[f"{_p}_b_rb"]}}
 TA = _c23.get("ta")
+# Phase B joint fix (docs/joint_completion_yac_plan.md, props rule v2.4): J1 / J2 completion intercepts per split from
+# [joint_v24] of the split's Stage 3 config (fit on F only, joint_v24.py). CR[6] = J1, CR[7] = J2 (J1 with fit seasons
+# weighted 1 / 2 / 4); token _yj<n> = J<n>'s refit slot YAC shift (same section) instead of [ypt_calibration].
+_jv = __import__("tomllib").loads(U.S3_CFG.read_text()).get("joint_v24") or {}
+for _k, _p in ((6, "j1"), (7, "j2")):
+    if f"{_p}_b_wr" in _jv:
+        CR[_k] = {"b": {"WR": _jv[f"{_p}_b_wr"], "TE": _jv[f"{_p}_b_te"], "RB": _jv[f"{_p}_b_rb"]}}
 
 
 def F4P():
@@ -649,6 +656,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
             import tomllib
             from . import qb_scramble as QS
             extra["yac_shift"] = np.array(tomllib.loads(U.S3_CFG.read_text())["ypt_calibration"]["yac_shift"])
+            myj = re.search(r"_yj(\d)", variant)
+            if myj:                   # Phase B: J<n>'s refit YAC shift ([joint_v24])
+                extra["yac_shift"] = np.array(tomllib.loads(U.S3_CFG.read_text())["joint_v24"][f"j{myj.group(1)}_yac_shift"])
             if noyac:
                 extra["yac_shift"] = np.zeros_like(extra["yac_shift"])
             extra["qb_yds"] = np.array(tomllib.loads(U.S3_CFG.read_text())["qb_scramble"].get("qb_yds", [0.0, 0.0]))
