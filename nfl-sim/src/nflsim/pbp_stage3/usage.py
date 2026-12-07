@@ -182,7 +182,9 @@ class Data:
         self.t = t
         x = t.group_by("game_id", "team", "player_id", "kind", "b").len("x")
         n = t.group_by("game_id", "team", "kind", "b").len("n")
-        sc = SL.snap_rows().filter(pl.col("season") <= 2024).select("player_id", "game_id", "team", "gameday", "season", "pct")
+        # active player-games = snap rows of every season on disk (input-bug fix 2026-12-07, data only: the
+        # <= 2024 cap left 2025-26 zero-touch active games out of the share history)
+        sc = SL.snap_rows().select("player_id", "game_id", "team", "gameday", "season", "pct")
         extra = x.select("game_id", "team", "player_id").unique().join(sc.select("game_id", "player_id"),
                                                                      on=["game_id", "player_id"], how="anti")
         gd = SL._gamedays()
