@@ -59,7 +59,8 @@ MODES = {"final": {"sims": 500, "solve_sims": S.ANCHOR_SOLVE_SIMS, "iters": S.AN
 HOLDOUT = int(os.environ.get("NFLSIM_S3_HOLDOUT", "0")) or None
 HOLDOUT_AS_OF = dt.date(2026, 12, 5)
 if HOLDOUT:
-    CFG = S.HOLDOUT_CFG[HOLDOUT]
+    # a walk-forward split (below) uses its own engine config: the fixed holdout table only has 2025 / 2026
+    CFG = S.HOLDOUT_CFG[HOLDOUT] if not os.environ.get("NFLSIM_WF_SEASON") else CFG
     SEASONS = [HOLDOUT]
     DATA_BEFORE = HOLDOUT_AS_OF
     OUT = ROOT / "diagnostics" / "stage3" / "holdout" / (str(HOLDOUT) + os.environ.get("NFLSIM_S3_HOLDOUT_SUFFIX", ""))
