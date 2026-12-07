@@ -115,13 +115,6 @@ def _merge_cli(argv=None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    import sys as _sys
-    if _sys.argv[1:2] == ["--fix"]:
-        fix_sections(int(_sys.argv[2]))
-        print("fixed sections written:", list(FIXED_VALUES))
-        raise SystemExit(0)
-    raise SystemExit(_merge_cli())
 
 
 # --------------------------------------------------------------------------- manifest (props rule v2.2)
@@ -210,3 +203,12 @@ def write_manifest(s: int) -> dict:
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(m, indent=1))
     return m
+
+
+if __name__ == "__main__":
+    import sys as _sys
+    if _sys.argv[1:2] == ["--fix"]:
+        fix_sections(int(_sys.argv[2]))
+        print("fixed sections written:", list(FIXED_VALUES))
+        raise SystemExit(0)
+    raise SystemExit(_merge_cli())
