@@ -1,6 +1,6 @@
 {
- "tag": "pbp-v2.1-avail2",
- "frozen_at": "2026-12-06",
+ "tag": "pbp-v2.1-active",
+ "frozen_at": "2026-12-07",
  "files": {
   "src/nflsim/pbp_engine/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "src/nflsim/pbp_engine/cache.py": "0171e37d1c3e2f98419c64cd4ea58940198306534e3895f6f45ca6012bf2aa02",
@@ -51,7 +51,7 @@
   "src/nflsim/pbp_stage3/slots.py": "dc6713471e9e48648a8818ee4c1c5fc7156a922eb95c762579d221f8e2d89543",
   "src/nflsim/pbp_stage3/td_calib.py": "1d3fe24e14b4d80a47ae470f499bcade81a9aab5dbdbd21b4255dbd94506c57c",
   "src/nflsim/pbp_stage3/tuesday.py": "ecaf56bfba62f2a2636451879fbc1cd5d49e9ba870f47abca9c2f6c7da244913",
-  "src/nflsim/pbp_stage3/usage.py": "55334b783fd235ffc836b899ab1d7ea4f3d4437a0b978dc3f65d699e3ceeed92",
+  "src/nflsim/pbp_stage3/usage.py": "25ca78a825c425dd1b8b74690b1d7e94a5fc232d13388c450a7b16f5690570fd",
   "src/nflsim/pbp_stage3/walk_c.py": "31832d1ec3b57b34b8178bc41dcc26e9adb46e29fd0716a6175c0093ca895b8b",
   "src/nflsim/pbp_stage3/ypt_fit.py": "b2d3997ae4ca29a0616de47216a4d978e15bdd0c8d2304a812a706baef9aa797",
   "src/nflsim/players.py": "27d1d60708bb3b52c083fd972da1fa598edd109d1f32dcf403952f3674bb2b18",
