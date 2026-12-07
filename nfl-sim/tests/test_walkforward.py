@@ -113,3 +113,24 @@ def test_share_history_counts_zero_touch_active_games_after_2024():
     from nflsim.pbp_stage3 import usage as U
     src = inspect.getsource(U.Data.__init__)
     assert "snap_rows()" in src and "filter(pl.col(\"season\") <= 2024)" not in src
+
+
+def test_data_limit_is_the_splits_last_fit_season(monkeypatch):
+    """Input-bug fix 2026-12-07: fitters read data through walkforward.last(): 2024 by default and for splits whose
+    F ends by 2024; the split's last fit season after that (2026 split: 2025)."""
+    from nflsim.pbp_stage3 import walkforward as W
+    monkeypatch.setattr(W, "SEASON", None)
+    assert W.last() == 2024
+    for s, want in ((2024, 2024), (2025, 2024), (2026, 2025), (2027, 2026)):
+        monkeypatch.setattr(W, "SEASON", s)
+        assert W.last() == want
+
+
+def test_no_fitter_keeps_a_hard_coded_2024_data_limit():
+    import inspect
+    from nflsim.pbp_stage3 import usage as U, share_noise as SN, goal_line as GL, walk_c as WC
+    src = {"usage.fit_calibration": inspect.getsource(U.fit_calibration), "share_noise": inspect.getsource(SN),
+           "goal_line.fit_qb": inspect.getsource(GL.fit_qb), "walk_c.rows": inspect.getsource(WC.rows)}
+    for name, s in src.items():
+        for bad in ("is_between(2019, 2024)", "<= 2024)", "range(2017, 2025)", "range(2019, 2025)", "range(2016, 2025)"):
+            assert bad not in s, (name, bad)

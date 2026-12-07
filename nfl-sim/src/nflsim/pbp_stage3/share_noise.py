@@ -51,11 +51,11 @@ def rows(cal_section: str = "usage_calibration_av") -> pl.DataFrame:
     from . import availability as AV
     from . import usage as U
     data = U.Data(U.cutoffs(), log=lambda *a: None)
-    games = data.t.filter(pl.col("season").is_between(2019, 2024))["game_id"].unique().to_list()
+    games = data.t.filter(pl.col("season").is_between(2019, _WF.last()))["game_id"].unique().to_list()
     prep = U.Prep(data, games)
     st = U.settings("plain")
     F, other = U.calibration(cal_section)
-    ex = AV.unavailable(range(2019, 2025))
+    ex = AV.unavailable(range(2019, _WF.last() + 1))
     full = ~np.isin(U._tg_keys(prep), [f"{g}|{t}" for g, t in ex])
     tot = data.t.filter(pl.col("game_id").is_in(games)).group_by("game_id", "team", "kind").len("n")
     T = {(g, t, k): n for g, t, k, n in tot.iter_rows()}

@@ -27,10 +27,11 @@ PICK = 1
 
 
 def rows():
+    from . import walkforward as _WL
     q = tomllib.loads(S3_CFG.read_text())["qb_ratings"]
     ctx = Q.team_context(S._side_params(tomllib.load(open(CFG, "rb")))["pass"])
     prep = Q.Prep(Q.load_qb_games(), ctx)
-    ch = Q.change_rows(prep, ctx, RG.params(q), np.array(q["prior_coef"]), tuple(range(2016, 2025)))
+    ch = Q.change_rows(prep, ctx, RG.params(q), np.array(q["prior_coef"]), tuple(range(2016, _WL.last() + 1)))
     ch = ch.filter(RG.pl_ok(ch))
     t = ch["season"].to_numpy() + ch["game_id"].str.slice(5, 2).cast(int).to_numpy() / 22.0
     return ch, t, q

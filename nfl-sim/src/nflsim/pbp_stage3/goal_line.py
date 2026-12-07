@@ -73,7 +73,7 @@ def rates(ev: pl.DataFrame, hist: QS.Hist, lg: dict, K, h, c) -> np.ndarray:
 
 def fit_qb(g: pl.DataFrame, log=print) -> tuple:
     lg, hist = league(g), QS.Hist(g)
-    ev = g.filter((pl.col("season") >= 2019) & (pl.col("season") <= 2024) & (pl.col("n") > 0))
+    ev = g.filter((pl.col("season") >= 2019) & (pl.col("season") <= _WF.last()) & (pl.col("n") > 0))
     x, n, se = ev["x"].to_numpy(), ev["n"].to_numpy(), ev["season"].to_numpy()
     grid = list(itertools.product(K_GRID, H_GRID, C_GRID))
     ll = {gr: QS.loglik(np.clip(rates(ev, hist, lg, *gr), 1e-4, 1 - 1e-4), x, n) for gr in grid}

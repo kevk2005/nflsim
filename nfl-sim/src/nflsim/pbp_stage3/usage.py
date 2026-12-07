@@ -451,9 +451,10 @@ def fit_calibration(log=print, available: bool = False, write: bool = True, live
     fit_seasons = LIVE_FIT if live else FIT
     model = tomllib.loads(S3_CFG.read_text())["usage_shares"]["chosen_model"]
     data = Data(cutoffs(), log=lambda *a: None)
-    exclude = AV.unavailable(range(2017, 2025)) if available else None
-    other = other_rates(data, exclude=exclude)
-    games = data.t.filter(pl.col("season").is_between(2019, 2024))["game_id"].unique().to_list()   # fit + check seasons
+    L = _WF.last()                     # data limit: 2024, or a later split's last fit season
+    exclude = AV.unavailable(range(2017, L + 1)) if available else None
+    other = other_rates(data, last=L, exclude=exclude)
+    games = data.t.filter(pl.col("season").is_between(2019, L))["game_id"].unique().to_list()   # fit + check seasons
     prep = Prep(data, games)
     tg_mask = None
     if exclude:

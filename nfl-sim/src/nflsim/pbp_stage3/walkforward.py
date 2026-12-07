@@ -55,6 +55,13 @@ def check(default):
     return (SEASON - 1,) if SEASON else tuple(default)
 
 
+def last(default: int = 2024) -> int:
+    """Last season of data the fitters read (input-bug fix, user 2026-12-07): the hard-coded 2024 limit, or in a split
+    whose fit seasons end later (the 2026 split, F = 2023-25) its last fit season. Splits ending at or before the
+    default keep it, so the default path and the 2024 / 2025 splits are unchanged (their fits use F rows only)."""
+    return max(default, SEASON - 1) if SEASON else default
+
+
 def fit_availability(default):
     """Split: the 3 prior seasons minus 2021 (rule v2.1). No split: the default, unchanged."""
     return tuple(x for x in prior(SEASON) if x not in AVAILABILITY_EXCLUDE) if SEASON else tuple(default)
