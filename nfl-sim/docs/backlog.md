@@ -59,6 +59,17 @@ Phase B not started (user: stop if either fails).**
 - Options for the user: keep `enabled = false` in the splits (as the default) and label / skip the section; or fix
   the window and decide whether the walk-forward c belongs in the test path.
 
+**Slot YAC shift is quantized by whole-yard rounding (found 2026-12-07 diagnosing Phase B; report only, nothing
+changed).** engine3 `_ShiftQ` adds the shift to the YAC quantile draw before `np.rint`. YAC quantiles are whole yards
+with flat stretches, so about 80% of draws are exact integers and the response to the shift is a staircase: on the 2025
+split's YAC table a shift of 0.45 adds +0.10 yards per draw, 0.50 adds +0.39-0.47, 0.55 adds +0.90, 0.65 +0.92, 1.10
++1.02, 1.50 +1.53-1.61 (same for WR1 / WR2 / TE1 / RB). The ypt_fit / joint_v24 fits assume a 1:1 response, so a value
+near 0.5 lands on either side of the step: Phase B 2025 TE 0.654 -> 0.465 moved TE yards per reception by -0.82
+(check run), 2024 TE 0.299 -> 0.595 by +0.80. More rounds would keep jumping across the step (oscillation, not slow
+convergence). Same quantization applies to the live and split [ypt_calibration] values (e.g. 2024 split 0.28 / 0.38 /
+0.21 act as about +0.06; 2025 split 0.60 / 0.64 / 0.72 as about +0.92). Fix options (user's call): draw unrounded, add
+the shift, then round (randomized rounding), or apply +1 yard with probability = fractional part.
+
 **v2 kept on the unfixed share history as a deliberate CONTROL (user 2026-12-07).** v2.1 and v2.2 switch to the
 active-games fix (pbp-v2.1-active, pbp-forward-v2.2.2; tags after Wednesday 2026-12-09's grading, dry run on Tuesday's
 data, switch with rollback scripts before Saturday 2026-12-12). v2 stays on pbp-v2-avail2 (snap history capped at 2024,
