@@ -1,0 +1,158 @@
+##### 2025 08:57:32
+nflsim.pbp_stage3.fit_qb --quiet --use "one prior + backup drop-off c" : 47 s
+nflsim.pbp_stage3.walk_c --write : 4 s
+nflsim.pbp_stage3.slots --fit : 55 s
+nflsim.pbp_stage3.usage --cutoffs : 4 s
+nflsim.pbp_stage3.usage --tune : 121 s
+nflsim.pbp_stage3.qb_scramble --write : 19 s
+nflsim.pbp_stage3.usage --calibrate : 11 s
+nflsim.pbp_stage3.usage --calibrate-av : 11 s
+nflsim.pbp_stage3.goal_line --write : 11 s
+nflsim.pbp_stage3.q_active --write : 3 s
+nflsim.pbp_stage3.availability --write : 7 s
+nflsim.pbp_stage3.share_noise --write : 10 s
+VALUE DIFFS vs committed: 1
+   ('qb_ratings', 'chosen_by', "user choice 2026-12-06 (one-SE rule picked 'draft group + experience prior'; near-tie, fewer settings)", "user choice 2026-12-07 (one-SE rule picked 'draft group + experience prior'; near-tie, fewer settings)")
+ROLES TABLE identical: False (93812, 8) (93812, 8)
+restored committed files; records:
+{
+ "availability": [
+  2022,
+  2023,
+  2024
+ ],
+ "goal_line_usage": [
+  2022,
+  2023,
+  2024
+ ],
+ "q_active": [
+  2022,
+  2023,
+  2024
+ ],
+ "qb_c_walk": [
+  2019,
+  2020,
+  2021,
+  2022
+ ],
+ "qb_ratings": [
+  2022,
+  2023,
+  2024
+ ],
+ "qb_scramble": [
+  2022,
+  2023,
+  2024
+ ],
+ "share_noise": [
+  2022,
+  2023,
+  2024
+ ],
+ "snap_slots": [
+  2022,
+  2023,
+  2024
+ ],
+ "usage_buckets": [
+  2022,
+  2023,
+  2024
+ ],
+ "usage_calibration": [
+  2022,
+  2023,
+  2024
+ ],
+ "usage_calibration_av": [
+  2022,
+  2023,
+  2024
+ ],
+ "usage_shares": [
+  2022,
+  2023,
+  2024
+ ]
+}##### 2024 09:02:40
+nflsim.pbp_stage3.fit_qb --quiet --use "one prior + backup drop-off c" : 42 s
+nflsim.pbp_stage3.walk_c --write : 4 s
+nflsim.pbp_stage3.slots --fit : 53 s
+nflsim.pbp_stage3.usage --cutoffs : 3 s
+nflsim.pbp_stage3.usage --tune : 105 s
+nflsim.pbp_stage3.qb_scramble --write : 11 s
+nflsim.pbp_stage3.usage --calibrate : 11 s
+nflsim.pbp_stage3.usage --calibrate-av : 11 s
+nflsim.pbp_stage3.goal_line --write : 11 s
+nflsim.pbp_stage3.q_active --write : 3 s
+nflsim.pbp_stage3.availability --write : 6 s
+nflsim.pbp_stage3.share_noise --write : 9 s
+VALUE DIFFS vs committed: 0
+ROLES TABLE identical: False (93812, 8) (93812, 8)
+restored committed files; records:
+{
+ "availability": [
+  2022,
+  2023
+ ],
+ "goal_line_usage": [
+  2021,
+  2022,
+  2023
+ ],
+ "q_active": [
+  2021,
+  2022,
+  2023
+ ],
+ "qb_c_walk": [
+  2019,
+  2020,
+  2021,
+  2022
+ ],
+ "qb_ratings": [
+  2021,
+  2022,
+  2023
+ ],
+ "qb_scramble": [
+  2021,
+  2022,
+  2023
+ ],
+ "share_noise": [
+  2021,
+  2022,
+  2023
+ ],
+ "snap_slots": [
+  2021,
+  2022,
+  2023
+ ],
+ "usage_buckets": [
+  2021,
+  2022,
+  2023
+ ],
+ "usage_calibration": [
+  2021,
+  2022,
+  2023
+ ],
+ "usage_calibration_av": [
+  2021,
+  2022,
+  2023
+ ],
+ "usage_shares": [
+  2021,
+  2022,
+  2023
+ ]
+}2024 slot table: other cols equal True ; null masks equal True ; max snap_est diff 2.220446049250313e-16
+2025 slot table: other cols equal True ; null masks equal True ; max snap_est diff 2.220446049250313e-16
