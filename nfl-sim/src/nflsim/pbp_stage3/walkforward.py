@@ -208,7 +208,11 @@ def manifest_problems(s: int) -> tuple[dict, list[str]]:
              ({k: sec.get(k) for k in vals}, sec.get("fit_seasons")), (vals, FIXED_SECTIONS[name]))
     want("stage3 [availability].fit_seasons", s3.get("availability", {}).get("fit_seasons"), av)
     cov = coverage(s)
+    want("stage3 [qb_c_walk].enabled (off in splits, as v2.2 + V1; user 2026-12-07)", s3.get("qb_c_walk", {}).get("enabled"), False)
+    cov.pop("qb_c_walk", None)      # disabled: not read by the test path, so its fit rows are not checked
     for name in COVERAGE_SECTIONS:
+        if name == "qb_c_walk":
+            continue
         exp = av if name == "availability" else F
         want(f"data coverage [{name}] (seasons in the fit rows)", cov.get(name), exp)
     m = {"season": s, "engine_fit_seasons": F, "stage3_fit_seasons": F, "availability_fit_seasons": av,

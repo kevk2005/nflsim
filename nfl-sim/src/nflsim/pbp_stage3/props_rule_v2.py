@@ -108,7 +108,7 @@ def _coverage_ok(m: dict, s: int, av: list) -> bool:
     cov = m.get("data_seasons")
     if not cov:
         return False
-    return all(v == (av if k == "availability" else prior(s)) for k, v in cov.items())
+    return "qb_c_walk" not in cov and all(v == (av if k == "availability" else prior(s)) for k, v in cov.items())
 
 
 def load(variant: str, seasons=None, root=None) -> pl.DataFrame:

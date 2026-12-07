@@ -69,6 +69,7 @@ def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
            f'[team_terms]\nfit_window = [2021, 2023]\n[team_terms.league_pace]\ntune_seasons = [2021, 2023]\n'
            f'[team_terms.seasons_used]\nyac = [2022, 2023]\n[kickoff]\nseasons = [2025]\n')
     s3 = "".join(f"[{n}]\nfit_seasons = {F}\n" for n in W.TEST_SECTIONS) + "[availability]\nfit_seasons = [2022, 2023]\n"
+    s3 = s3.replace(f"[qb_c_walk]\nfit_seasons = {F}\n", f"[qb_c_walk]\nfit_seasons = {F}\nenabled = false\n")
     (tmp_path / "pbp_engine_2024.toml").write_text(eng)
     s3 = s3 + f"[run_ypc_shrink]\nfit_seasons = {F}\nk = 0.93\n[pass_mix]\nfit_seasons = {F}\nk = 1.0\nsigma = 0.199\n"
     (tmp_path / "pbp_stage3_2024.toml").write_text(s3)
@@ -104,3 +105,11 @@ def test_manifest_refuses_sections_off_the_window(tmp_path, monkeypatch):
     (tmp_path / "pbp_engine_2024.toml").write_text(eng.replace("yac = [2022, 2023]", "yac = [2019, 2023]"))
     with pytest.raises(SystemExit):
         W.write_manifest(2024)
+
+
+def test_share_history_counts_zero_touch_active_games_after_2024():
+    """Input-bug fix 2026-12-07: usage.Data's active player-games come from snap rows of every season on disk."""
+    import inspect
+    from nflsim.pbp_stage3 import usage as U
+    src = inspect.getsource(U.Data.__init__)
+    assert "snap_rows()" in src and "filter(pl.col(\"season\") <= 2024)" not in src

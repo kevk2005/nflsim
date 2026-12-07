@@ -95,7 +95,9 @@ def main(argv=None):
             "# (y - lam x gap) over earlier QB-change team-games from 2016; replaces the constant c in qb_term.",
             "# 2019-22 cannot separate half-lives (all within one SE); 1 season chosen a priori (recency weighting), 2023-24 check.",
             f'fit_date = "{dt.date.today().isoformat()}"', f"fit_seasons = {list(_WFQ.FIT_SEASONS)}", "history_from = 2016",
-            f"halflife = {pick or 0}", f"halflife_none = {str(pick is None).lower()}", "enabled = true"]) + NL
+            f"halflife = {pick or 0}", f"halflife_none = {str(pick is None).lower()}",
+            # walk-forward splits keep it OFF, as v2.2 + V1 (user 2026-12-07); the default --write enables it as before
+            "enabled = false" if _WR.SEASON else "enabled = true"]) + NL
         tomllib.loads(raw)
         S3_CFG.write_text(raw)
         print("wrote [qb_c_walk]")

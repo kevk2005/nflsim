@@ -184,7 +184,10 @@ class Data:
         self.t = t
         x = t.group_by("game_id", "team", "player_id", "kind", "b").len("x")
         n = t.group_by("game_id", "team", "kind", "b").len("n")
-        sc = SL.snap_rows().filter(pl.col("season") <= 2024).select("player_id", "game_id", "team", "gameday", "season", "pct")
+        # active player-games = snap rows of every season on disk (input-bug fix 2026-12-07, user: the 2026-12-04
+        # build kept snap rows <= 2024 only, so a 2025-26 player-game counted as active only if he touched the ball;
+        # zero-touch active games were missing from the share history). Games <= 2024 are unchanged (to 2e-16).
+        sc = SL.snap_rows().select("player_id", "game_id", "team", "gameday", "season", "pct")
         extra = x.select("game_id", "team", "player_id").unique().join(sc.select("game_id", "player_id"),
                                                                      on=["game_id", "player_id"], how="anti")
         gd = SL._gamedays()

@@ -119,7 +119,7 @@ fit_seasons = [2022, 2023, 2024]
 history_from = 2016
 halflife = 1
 halflife_none = false
-enabled = true
+enabled = false   # off in splits, as v2.2 + V1 (user 2026-12-07)
 
 [qb_scramble]
 # Walk-forward per-QB scramble rate (stage3/qb_scramble.py): shrunk to the previous seasons' league rate
