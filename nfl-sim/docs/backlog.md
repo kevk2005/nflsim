@@ -59,6 +59,12 @@ Phase B not started (user: stop if either fails).**
 - Options for the user: keep `enabled = false` in the splits (as the default) and label / skip the section; or fix
   the window and decide whether the walk-forward c belongs in the test path.
 
+**v2 kept on the unfixed share history as a deliberate CONTROL (user 2026-12-07).** v2.1 and v2.2 switch to the
+active-games fix (pbp-v2.1-active, pbp-forward-v2.2.2; tags after Wednesday 2026-12-09's grading, dry run on Tuesday's
+data, switch with rollback scripts before Saturday 2026-12-12). v2 stays on pbp-v2-avail2 (snap history capped at 2024,
+zero-touch 2025-26 active games missing) on purpose, so each week's graded results compare fixed vs unfixed:
+especially star-under leans (RB1 / WR1 / TE1 unders) and backup-over leans. Do not "fix" v2 without the user's call.
+
 **RB1 carry share still low after the active-games fix (user 2026-12-07; find the cause later).** On 2026 weeks
 10-12 the uncapped history gives RB1 carry share 0.526 vs actual 0.602 (capped 0.495), so the fix closes only about
 a third of the gap. Not investigated yet.
