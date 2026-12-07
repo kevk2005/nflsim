@@ -15,6 +15,7 @@ import os
 from nflsim.pbp_engine.data import ROOT
 
 SEASON = int(os.environ.get("NFLSIM_WF_SEASON") or 0) or None
+NESTED = int(os.environ.get("NFLSIM_WF_NESTED") or 0) or None   # nested fit season (backtest.py; wf_fits.run_shrink)
 AVAILABILITY_EXCLUDE = {2021}   # props rule v2.1: the one documented exclusion
 CFG_DIR = ROOT / "config" / "walkforward"
 OUT_DIR = ROOT / "diagnostics" / "stage3" / "wf"

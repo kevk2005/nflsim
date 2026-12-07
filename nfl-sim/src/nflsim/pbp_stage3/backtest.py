@@ -76,6 +76,11 @@ if WF.SEASON:
         SEASONS = list(WF.prior(WF.SEASON))
         DATA_BEFORE = dt.date(WF.SEASON, 3, 1)
         OUT = WF.OUT_DIR / str(WF.SEASON) / "fit"
+        if WF.NESTED:   # nested walk-forward (run shrink, user 2026-12-06): fit season f on an engine fit on f-3..f-1
+            assert WF.NESTED in WF.prior(WF.SEASON), "NFLSIM_WF_NESTED must be one of the split's fit seasons"
+            CFG = WF.CFG_DIR / f"pbp_engine_{WF.NESTED}.toml"
+            SEASONS = [WF.NESTED]
+            OUT = WF.OUT_DIR / str(WF.SEASON) / "fit" / f"nested_{WF.NESTED}"
 CONTROL_GAMES = 400   # fixed random sample of regular-starter games (seed SEED)
 # 6 physical cores: measured 2026-12-04, total sims/s 608 (1 process), 1452 (3), 2050 (6), 2229 (9)
 WORKERS = 6

@@ -36,6 +36,12 @@ from .backtest import S3_CFG
 # NFLSIM_S3_ROLES: read another snap-slot table everywhere (e.g. the corrected-availability holdout table,
 # stage3/roster_status.py); default unchanged. Set before import (spawned workers inherit it).
 OUT = Path(os.environ["NFLSIM_S3_ROLES"]) if os.environ.get("NFLSIM_S3_ROLES") else D.PROCESSED / "stage3_roles.parquet"
+# depth-chart roles the snap slots are built from. Walk-forward splits whose fit seasons include 2025 (s >= 2026) use the
+# status-corrected table (roster_status.py: 2025-26 rows without inactive / Out / Doubtful "ghost" players; other
+# seasons identical), as the 2025-26 holdout runs do.
+ROLES_SRC = D.PROCESSED / "roles.parquet"
+if int(os.environ.get("NFLSIM_WF_SEASON") or 0) >= 2026:
+    ROLES_SRC = D.PROCESSED / "roles_status_ho.parquet"
 if not os.environ.get("NFLSIM_S3_ROLES") and os.environ.get("NFLSIM_WF_SEASON"):   # walk-forward split: its own table
     OUT = D.PROCESSED / "wf" / f"stage3_roles_{int(os.environ['NFLSIM_WF_SEASON'])}.parquet"
 POSITIONS = ("RB", "FB", "WR", "TE")
@@ -79,7 +85,7 @@ def history_rows(sc: pl.DataFrame, drop_exits: bool | None = None, exits: pl.Dat
     from . import availability as AV
     seasons = sorted(int(x) for x in sc["season"].unique().to_list()
                      if (D.RAW / "participation" / f"{int(x)}.parquet").exists())
-    ex = AV.exit_games(seasons, roles_path=D.PROCESSED / "roles.parquet")
+    ex = AV.exit_games(seasons, roles_path=ROLES_SRC)
     return sc.join(ex, on=["player_id", "game_id"], how="anti")
 
 
@@ -133,7 +139,7 @@ def _params() -> dict:
 
 def fit(log=print) -> dict:
     """Grid search on 2019-22: squared error of the next-game snap share, active skill players."""
-    roles = pl.read_parquet(D.PROCESSED / "roles.parquet").filter(pl.col("position").is_in(POSITIONS))
+    roles = pl.read_parquet(ROLES_SRC).filter(pl.col("position").is_in(POSITIONS))
     sc = snap_rows()
     hist = history(sc)
     imp = impute_table(roles, sc)
@@ -167,7 +173,7 @@ def build(params: dict | None = None, log=print, roles_path=None, out=None, drop
           exits: pl.DataFrame | None = None) -> pl.DataFrame:
     p = params or _params()
     out_path = out or OUT
-    roles = pl.read_parquet(roles_path or D.PROCESSED / "roles.parquet")
+    roles = pl.read_parquet(roles_path or ROLES_SRC)
     sc = snap_rows()
     hist = history(history_rows(sc, drop_exits, exits))
     imp = impute_table(roles.filter(pl.col("position").is_in(POSITIONS)), sc)
@@ -296,7 +302,7 @@ def exit_history_report(log=print) -> list[str]:
     after = build(log=lambda *a: None, out=scratch / "roles_after.parquet", drop_exits=True)
     sc = snap_rows()
     seasons = list(range(2019, 2025))
-    ex = AV.exit_games(seasons, roles_path=D.PROCESSED / "roles.parquet")
+    ex = AV.exit_games(seasons, roles_path=ROLES_SRC)
     bp = before.filter(pl.col("position").is_in(POSITIONS))
     rk = slot_ranks(bp.select("game_id", "team", "player_id", "position", "rank"))
     top = {"RB1", "WR1", "WR2", "WR3", "TE1"}

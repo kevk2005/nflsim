@@ -5,9 +5,12 @@
 Each value is refit on the split's fit seasons F = s-3 .. s-1 (fit screens, diagnostics/stage3/wf/<s>/fit) with the
 rule stated where the value was first set; results are merged into config/walkforward/pbp_stage3_<s>.toml.
 
-- run_shrink ([run_ypc_shrink] k; first set 2026-12-05, diagnostics/pbp_stage3_ypc_td_screen.md): control games, sim
-  with the run matchup term on (lad4, k = 1) and off (lad4_rk0, k = 0). Per team-game, sim RB ypc (RB1 + RB2 rush
-  yards / carries: the screen output has no team designed-run yards; the original used team designed-run ypc), the
+- run_shrink ([run_ypc_shrink] k; first set 2026-12-05, diagnostics/pbp_stage3_ypc_td_screen.md): NESTED walk-forward
+  (user 2026-12-06): each fit season f is simulated on an engine fit on f-3 .. f-1 (config/walkforward/pbp_engine_<f>.toml,
+  NFLSIM_WF_NESTED=f), because F is inside the split engine's own fit window and an in-sample fit finds no shrink
+  (2025 split in sample: k 0.93). Control games, sim with the run matchup term on (lad4, k = 1) and off (lad4_rk0, k = 0).
+  Per team-game, sim RB ypc (RB1 + RB2 rush yards / carries: the screen output has no team designed-run yards; the
+  original used team designed-run ypc; checked: this gives 0.25 (SE 0.05) on 2019-22 vs the original 0.21), the
   matchup part = ypc(k=1) - ypc(k=0), the rest = ypc(k=0). k = slope of actual RB ypc on the matchup part (weighted
   least squares on actual carries, with the rest and an intercept), clipped to [0, 1].
 - shared_factor ([shared_game_factor] sd_backtest; diagnostics/pbp_stage3_shared_factor.md): v2.1 model with the
@@ -78,12 +81,26 @@ def _stamp(F):
 
 
 # --------------------------------------------------------------------------- run shrink
+def _nested_frames(f: int) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """lad4 / lad4_rk0 control-game outputs for fit season f simulated on its own walk-forward engine (f-3 .. f-1)."""
+    import os
+    if not (W.CFG_DIR / f"pbp_engine_{f}.toml").exists():
+        raise SystemExit(f"nested run shrink: no engine config for {f} (pbp_engine.fit with NFLSIM_WF_SEASON={f})")
+    env = {**os.environ, "NFLSIM_WF_NESTED": str(f)}
+    for cmd in ([sys.executable, "-m", "nflsim.pbp_stage3.backtest", "--mode", "screen", "--jobs", "on_s3", "ctl_s2"],
+                PY + ["lad4"], PY + ["lad4_rk0"]):
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, env=env)
+        if r.returncode:
+            raise SystemExit(f"nested {f}: {cmd[2]} failed ({r.returncode})")
+    o = W.OUT_DIR / str(W.SEASON) / "fit" / f"nested_{f}" / "screen"
+    return pl.read_parquet(o / "usage_ctl_lad4.parquet"), pl.read_parquet(o / "usage_ctl_lad4_rk0.parquet")
+
+
 def run_shrink(write=True) -> dict:
+    """Nested walk-forward (user 2026-12-06): each fit season f of the split is simulated by an engine fit on f-3 .. f-1
+    (config/walkforward/pbp_engine_<f>.toml), so k measures the out-of-sample shrink; the split's Stage 3 config."""
     _need_split()
     F = W.prior(W.SEASON)
-    for v in ("lad4", "lad4_rk0"):
-        _remeasure(v)
-    rd = lambda v: pl.read_parquet(B.OUT / "screen" / f"usage_ctl_{v}.parquet")
     st = ["RB1_rush_yds", "RB1_rush_att", "RB2_rush_yds", "RB2_rush_att"]
 
     def ypc(d, col):
@@ -91,24 +108,30 @@ def run_shrink(write=True) -> dict:
         return w.select("game_id", "team", ypc=(pl.col("RB1_rush_yds") + pl.col("RB2_rush_yds"))
                         / (pl.col("RB1_rush_att") + pl.col("RB2_rush_att")),
                         att=pl.col("RB1_rush_att") + pl.col("RB2_rush_att"))
-    d1, d0 = rd("lad4"), rd("lad4_rk0")
-    j = ypc(d1, "mean").rename({"ypc": "s1"}).drop("att").join(ypc(d0, "mean").rename({"ypc": "s0"}).drop("att"),
-                                                              on=["game_id", "team"]).join(ypc(d1, "actual"), on=["game_id", "team"])
+    parts = []
+    for f in F:
+        d1, d0 = _nested_frames(f)
+        parts.append(ypc(d1, "mean").rename({"ypc": "s1"}).drop("att").join(
+            ypc(d0, "mean").rename({"ypc": "s0"}).drop("att"), on=["game_id", "team"]).join(
+            ypc(d1, "actual"), on=["game_id", "team"]).with_columns(season=pl.lit(f)))
+    j = pl.concat(parts)
     j = j.filter((pl.col("att") >= 5) & pl.col("s1").is_finite() & pl.col("s0").is_finite())
     X = np.column_stack([np.ones(j.height), (j["s1"] - j["s0"]).to_numpy(), j["s0"].to_numpy()])
     y, w = j["ypc"].to_numpy(), j["att"].to_numpy()
-    XtW = X.T * w
-    beta = np.linalg.solve(XtW @ X, XtW @ y)
+    A = (X.T * w) @ X
+    beta = np.linalg.solve(A, (X.T * w) @ y)
     res = y - X @ beta
-    cov = np.linalg.inv(XtW @ X) * (w * res ** 2).sum() / (w.sum() - 3) * (len(y) / (len(y) - 3))
-    k, se = float(np.clip(beta[1], 0, 1)), float(np.sqrt(cov[1, 1]))
+    se = float(np.sqrt(np.linalg.inv(A)[1, 1] * (w * res ** 2).sum() / (w.sum() - 3)))
+    k = float(np.clip(beta[1], 0, 1))
     out = {"k": k, "k_raw": float(beta[1]), "k_se": se, "rest_slope": float(beta[2]), "n": j.height,
-           "sd_matchup": float(X[:, 1].std()), "sd_rest": float(X[:, 2].std())}
-    print(f"run shrink {W.SEASON}: {out}")
+           "by_season_n": {int(f): int((j["season"] == f).sum()) for f in F}}
+    print(f"run shrink {W.SEASON} (nested): {out}")
     if write:
-        set_section("run_ypc_shrink", [f"# walk-forward split {W.SEASON} (stage3/wf_fits.py run_shrink): slope of actual RB "
-                                       f"ypc on the sim's run-matchup part, control games of F ({j.height} team-games)."]
-                    + _stamp(F) + [f"k = {k:.4f}", f"k_se = {se:.4f}", f"k_raw = {beta[1]:.4f}", f"rest_slope = {beta[2]:.4f}"])
+        set_section("run_ypc_shrink", [f"# walk-forward split {W.SEASON} (stage3/wf_fits.py run_shrink, nested walk-forward, user "
+                                       "2026-12-06): each fit season simulated on an engine fit on its own 3 prior seasons; slope "
+                                       f"of actual RB ypc on the sim's run-matchup part, control games ({j.height} team-games)."]
+                    + _stamp(F) + [f"k = {k:.4f}", f"k_se = {se:.4f}", f"k_raw = {beta[1]:.4f}", f"rest_slope = {beta[2]:.4f}",
+                                   'method = "nested walk-forward"'])
     return out
 
 
