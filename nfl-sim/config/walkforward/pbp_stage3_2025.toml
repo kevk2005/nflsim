@@ -154,15 +154,6 @@ fit_date = "2026-12-04"
 fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
 yac_shift = [0.76, 0.75, 0.35, 0.50, 0.00, 0.24]
 
-[run_ypc_shrink]
-# walk-forward split 2025 (stage3/wf_fits.py run_shrink): slope of actual RB ypc on the sim's run-matchup part, control games of F (787 team-games).
-fit_date = "2026-12-06"
-fit_seasons = [2022, 2023, 2024]
-k = 0.9308
-k_se = 0.0405
-k_raw = 0.9308
-rest_slope = 0.6431
-
 [goal_line_usage]
 # Goal-line carries / red-zone targets (stage3/goal_line.py, user 2026-12-05): per-QB walk-forward share of
 # team designed carries at the 10 or closer (shrunk to the league starter rate with K carries), RB1/RB2/rest
@@ -176,16 +167,6 @@ carry = 1.0
 car_mult = [1.0000, 0.8836, 0.7589]    # RB1, RB2, rest
 tgt_mult = [1.0000, 0.9758, 0.9461, 1.1368, 1.1725, 0.9534]    # WR1, WR2, WR3+, TE1, TE2+, RB
 enabled = true
-
-[td_calibration]
-# Post-hoc anytime-TD calibration (stage3/td_calib.py, user rule 2026-12-05: only because the goal-line usage
-# fix did not get RB1/RB2 there): P' = logistic(a + b logit(P)), fit 2019-22 screen re-measure team-games.
-# Applied to forward outputs only; sims unchanged.
-fit_date = "2026-12-04"
-fit_seasons = [2019, 2020, 2021, 2022]
-# RB1 not adopted: its layer fit 2019-22 but worsened the 2023-24 Brier (+0.0031, SE 0.0018); RB1s scored
-# more in 2023-24 (0.42 vs 0.38) and the uncalibrated sim was right there.
-RB2 = [-0.3472, 0.9349]
 
 [q_active]
 # P(active | Questionable on the final report) by position group and final practice status, shrunk to the
@@ -250,17 +231,6 @@ other_rate = { "2019" = [0.01931, 0.01533], "2020" = [0.02085, 0.01522], "2021" 
 carry_factor = { "QB1" = 1.0725, "QB2" = 0.9439, "RB1" = 1.0000, "RB2" = 0.9956, "RB3+FB" = 0.5348, "WR1" = 0.9327, "WR2" = 0.9549, "WR3" = 0.9162, "WR4+" = 0.6793, "TE1" = 1.2044, "TE2+" = 0.7383 }
 target_factor = { "RB1" = 0.9244, "RB2" = 1.0073, "RB3+FB" = 0.5547, "WR1" = 1.0000, "WR2" = 0.9723, "WR3" = 0.9722, "WR4+" = 0.6241, "TE1" = 1.0404, "TE2+" = 0.7468 }
 
-[pass_mix]
-# Pass/run mix (stage3/pass_mix.py): k = scale on the team pass-tendency term (beta_proe x proe) in the
-# play-call logit, ML on 2019-22 calls (kept at 1 unless it moves by more than 1 SE and 2023-24 agrees on the
-# side); sigma = SD of a
-# per-game logit shift on every pass call, drawn per sim and team at kickoff, ML on neutral situations
-# (Q1-3, score within 14) per team-game residuals net of sampling noise. 2023-24 checked.
-fit_date = "2026-12-06"
-fit_seasons = [2022, 2023, 2024]
-k = 1.0000   # fit 1.0000 (SE 0.0406); 2023-24 own fit 1.0024 (SE 0.0860)
-sigma = 0.1990   # SE 0.0139; 2023-24 own fit 0.1771
-
 [usage_calibration_av_live]
 # Mean calibration of the touch shares (stage3/usage.py, 2026-12-05): other_rate = share of team carries /
 # targets that went to players outside the candidate set, walk-forward mean of the previous 2 seasons
@@ -294,24 +264,14 @@ fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
 k = 1.0000
 sigma = 0.2007   # SE 0.0099; team-games 3196
 
-[shared_game_factor]
-# walk-forward split 2025 (stage3/wf_fits.py shared_factor): sd where the sim's total noise meets the real 12.97 on F (inside); grid 0.0: 12.47, 0.025: 12.65, 0.04: 12.93, 0.055: 13.33
-fit_date = "2026-12-06"
-fit_seasons = [2022, 2023, 2024]
-sd_backtest = 0.0415
-fit_seasons_backtest = [2022, 2023, 2024]
-# kept from before the refit (not written by the fitter):
-sd_live = 0.053
-fit_seasons_live = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
-
 [catch_up]
 # walk-forward split 2025 (stage3/wf_fits.py catch_up): each value matched to its target on F, one at a time; trials in diagnostics/stage3/wf/<s>/fit/catch_up_fit.json
-fit_date = "2026-12-06"
+fit_date = "2026-12-07"
 fit_seasons = [2022, 2023, 2024]
-s_per = 4.4136
-lead_run = 0.4189
-go_t9 = 0.8095
-tr_cmp = 0.1850
+s_per = 5.2786
+lead_run = 0.2804
+go_t9 = 0.8633
+tr_cmp = 0.2320
 
 [fourth_down_patch]
 # v2.2 (user 2026-12-05): go / FG logit shifts by 4th-down cell, engine3 (usage['f4p'], read via remeasure.F4P).
@@ -378,7 +338,36 @@ c2_b_rb = 0.0954      # sim 0.7671 vs real 0.7837
 
 [catch_up_try]
 # trial values under wf_fits.catch_up (remeasure CU[99]); the fit is [catch_up]
-s_per = 4.4136
-lead_run = 0.4189
-go_t9 = 0.8095
-tr_cmp = 0.1850
+s_per = 5.2786
+lead_run = 0.2804
+go_t9 = 0.8633
+tr_cmp = 0.2320
+
+[run_ypc_shrink]
+# SHARED FIXED CONSTANT (props rule v2.4, user 2026-12-06): live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1); not refit, not
+# walk-forward-clean (docs/era_decision.md); identical in baseline and candidates.
+fixed = "live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1)"
+fit_seasons = [2019, 2020, 2021, 2022]
+k = 0.21
+
+[shared_game_factor]
+# SHARED FIXED CONSTANT (props rule v2.4, user 2026-12-06): live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1); not refit, not
+# walk-forward-clean (docs/era_decision.md); identical in baseline and candidates.
+fixed = "live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1)"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+sd_backtest = 0.053
+
+[pass_mix]
+# SHARED FIXED CONSTANT (props rule v2.4, user 2026-12-06): live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1); not refit, not
+# walk-forward-clean (docs/era_decision.md); identical in baseline and candidates.
+fixed = "live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1)"
+fit_seasons = [2019, 2020, 2021, 2022, 2023, 2024]
+k = 1.0
+sigma = 0.2007
+
+[td_calibration]
+# SHARED FIXED CONSTANT (props rule v2.4, user 2026-12-06): live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1); not refit, not
+# walk-forward-clean (docs/era_decision.md); identical in baseline and candidates.
+fixed = "live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1)"
+fit_seasons = [2019, 2020, 2021, 2022]
+RB2 = [-0.3472, 0.9349]

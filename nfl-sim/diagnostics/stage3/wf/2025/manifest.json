@@ -18,6 +18,37 @@
  "kickoff_fit_seasons": [
   2025
  ],
+ "fixed_sections": {
+  "run_ypc_shrink": [
+   2019,
+   2020,
+   2021,
+   2022
+  ],
+  "shared_game_factor": [
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "pass_mix": [
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024
+  ],
+  "td_calibration": [
+   2019,
+   2020,
+   2021,
+   2022
+  ]
+ },
  "engine_config": "config/walkforward/pbp_engine_2025.toml",
  "stage3_config": "config/walkforward/pbp_stage3_2025.toml"
 }
