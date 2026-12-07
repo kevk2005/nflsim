@@ -40,7 +40,18 @@ import polars as pl
 from . import backtest as B
 from . import walkforward as W
 
-PY = [sys.executable, "-m", "nflsim.pbp_stage3.remeasure", "--mode", "screen", "--workers", "6", "--variants"]
+import os as _os
+# screen runs inside the fits: NFLSIM_WF_WORKERS workers (default 6); NFLSIM_WF_MIN_FREE_GB (default 0 = off): refuse to
+# start a screen run with less free memory than that (exit code 3, "MEMLOW"; user 2026-12-07)
+PY = [sys.executable, "-m", "nflsim.pbp_stage3.remeasure", "--mode", "screen", "--workers",
+      _os.environ.get("NFLSIM_WF_WORKERS") or "6", "--variants"]
+MIN_FREE_GB = float(_os.environ.get("NFLSIM_WF_MIN_FREE_GB") or 0)
+
+
+def _mem_gate(what: str) -> None:
+    if MIN_FREE_GB and B.free_mem_gb() < MIN_FREE_GB:
+        print(f"MEMLOW: {B.free_mem_gb():.1f} GB free < {MIN_FREE_GB} GB before {what}; not started", flush=True)
+        raise SystemExit(3)
 
 
 def _need_split():
@@ -58,6 +69,7 @@ def set_section(name: str, lines: list[str]) -> None:
 
 
 def _remeasure(variant: str) -> None:
+    _mem_gate(f"remeasure {variant}")
     r = subprocess.run(PY + [variant], stdin=subprocess.DEVNULL)
     if r.returncode:
         raise SystemExit(f"remeasure {variant} failed ({r.returncode})")
