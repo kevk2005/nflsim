@@ -48,6 +48,72 @@
    2022
   ]
  },
+ "data_seasons": {
+  "availability": [
+   2022,
+   2023
+  ],
+  "goal_line_usage": [
+   2021,
+   2022,
+   2023
+  ],
+  "q_active": [
+   2021,
+   2022,
+   2023
+  ],
+  "qb_ratings": [
+   2021,
+   2022,
+   2023
+  ],
+  "qb_scramble": [
+   2021,
+   2022,
+   2023
+  ],
+  "share_noise": [
+   2021,
+   2022,
+   2023
+  ],
+  "snap_slots": [
+   2021,
+   2022,
+   2023
+  ],
+  "usage_buckets": [
+   2021,
+   2022,
+   2023
+  ],
+  "usage_calibration": [
+   2021,
+   2022,
+   2023
+  ],
+  "usage_calibration_av": [
+   2021,
+   2022,
+   2023
+  ],
+  "usage_shares": [
+   2021,
+   2022,
+   2023
+  ],
+  "ypt_calibration": [
+   2021,
+   2022,
+   2023
+  ],
+  "catch_up": [
+   2021,
+   2022,
+   2023
+  ]
+ },
  "engine_config": "config/walkforward/pbp_engine_2024.toml",
  "stage3_config": "config/walkforward/pbp_stage3_2024.toml"
 }

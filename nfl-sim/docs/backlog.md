@@ -59,7 +59,11 @@ Phase B not started (user: stop if either fails).**
 - Options for the user: keep `enabled = false` in the splits (as the default) and label / skip the section; or fix
   the window and decide whether the walk-forward c belongs in the test path.
 
-**Live forward v2 / v2.1 / v2.2: touch-share history caps 2025+ active games (found 2026-12-07, read-only, nothing
+**RB1 carry share still low after the active-games fix (user 2026-12-07; find the cause later).** On 2026 weeks
+10-12 the uncapped history gives RB1 carry share 0.526 vs actual 0.602 (capped 0.495), so the fix closes only about
+a third of the gap. Not investigated yet.
+
+**Fixed 2026-12-07 (d44f50b on stage3-qb; forward branches active-v2 / active-v2.1 / active-v2.2 pending approval):** **Live forward v2 / v2.1 / v2.2: touch-share history caps 2025+ active games (found 2026-12-07, read-only, nothing
 changed).** `usage.Data` takes snap rows `season <= 2024` (added 2026-12-04 when every run was 2019-24). Touches from
 2025-26 are in, but a 2025-26 player-game counts as active only if the player touched the ball; about 24-26% of
 RB / WR / TE active games (the zero-touch ones) are missing from the history. On 2026 weeks 10-12 (43 games, live
