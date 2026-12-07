@@ -371,3 +371,21 @@ sigma = 0.2007
 fixed = "live v2.2 (config/pbp_stage3.toml at tag pbp-forward-v2.2.1)"
 fit_seasons = [2019, 2020, 2021, 2022]
 RB2 = [-0.3472, 0.9349]
+
+[joint_v24]
+# Phase B joint fix (docs/joint_completion_yac_plan.md; props rule v2.4; report only, NOT adopted). Fit on
+# this split's F screens only (joint_v24.py): J1 = slot-group completion intercepts + slot YAC shift refit on
+# a run with the intercepts on and the shift off; J2 = the same with F seasons weighted 1 / 2 / 4.
+fit_date = "2026-12-07"
+fit_seasons = [2022, 2023, 2024]
+j2_weights = [1.0, 2.0, 4.0]
+j1_b_wr = -0.0936
+j1_b_te = -0.0571
+j1_b_rb = 0.1117
+j1_yac_shift = [1.1205, 1.5357, 0.6573, 0.4650, 0.0000, -0.0482]
+j1_rounds = 2
+j2_b_wr = -0.0890
+j2_b_te = -0.0172
+j2_b_rb = 0.1447
+j2_yac_shift = [1.1930, 1.5097, 0.8302, 0.3765, 0.0000, 0.1073]
+j2_rounds = 2

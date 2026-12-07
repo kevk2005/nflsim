@@ -1,0 +1,211 @@
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf plain_av_dir_pm_gs4_cu12_tf_noyac (09:13:37 UTC, limit 1800 s, free 6.9 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf: inputs 7 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf: sims 45 s
+ctl/plain_av_dir_pm_gs4_cu12_tf: inputs 7 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf: sims 67 s
+chg/plain_av_dir_pm_gs4_cu12_tf_noyac: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_noyac: sims 43 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_noyac: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_noyac: sims 67 s
+runtime 252 s
+--- 255 s
+=== nflsim.pbp_stage3.joint_v24 step0 (09:17:51 UTC, limit 120 s)
+## Step 0, split 2025 (sim / real; diff = sim - real)
+| 2025 | in sample F 2022-2024 (v2.2 + V1 (YAC on)) | 0.6465 / 0.6463 (+0.0002) | 0.6519 / 0.6333 (+0.0186) | 0.7199 / 0.7091 (+0.0109) | 0.7613 / 0.7802 (-0.0189) | 10.99 / 10.95 (+0.03) | 1.97 / 1.51 (+0.46) |
+| 2025 | in sample F, YAC off (v2.2 + V1, YAC shift off) | 0.6465 / 0.6463 (+0.0002) | 0.6513 / 0.6333 (+0.0180) | 0.7188 / 0.7091 (+0.0098) | 0.7619 / 0.7802 (-0.0184) | 10.36 / 10.95 (-0.59) | 1.96 / 1.51 (+0.45) |
+| 2025 | forward 2025 (v2.2 + V1 (YAC on)) | 0.6522 / 0.6416 (+0.0106) | 0.6567 / 0.6194 (+0.0373) | 0.7228 / 0.7160 (+0.0067) | 0.7674 / 0.7835 (-0.0162) | 11.17 / 10.98 (+0.19) | 1.92 / 1.54 (+0.38) |
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 fit-b j1 plain_av_dir_pm_gs4_cu12_tf_noyac (09:17:52 UTC, limit 120 s)
+j1 b {'WR': -0.0784, 'TE': -0.0478, 'RB': 0.1042} from plain_av_dir_pm_gs4_cu12_tf_noyac {'WR': (0.6513, 0.6333), 'TE': (0.7188, 0.7091), 'RB': (0.7619, 0.7802)}
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 fit-b j2 plain_av_dir_pm_gs4_cu12_tf_noyac (09:17:53 UTC, limit 120 s)
+j2 b {'WR': -0.0735, 'TE': -0.0136, 'RB': 0.1327} from plain_av_dir_pm_gs4_cu12_tf_noyac {'WR': (0.6515, 0.6346), 'TE': (0.7192, 0.7165), 'RB': (0.7621, 0.7853)}
+--- 1 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_noyac plain_av_dir_pm_gs4_cu12_tf_cr7_noyac (09:17:54 UTC, limit 1800 s, free 6.6 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: sims 44 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: sims 67 s
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: inputs 7 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: sims 42 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: sims 68 s
+runtime 251 s
+--- 254 s
+=== nflsim.pbp_stage3.joint_v24 fit-yac j1 plain_av_dir_pm_gs4_cu12_tf_cr6_noyac (09:22:08 UTC, limit 120 s)
+j1 yac_shift [0.9404, 1.227, 0.7646, 0.6536, 0.0, -0.027] from plain_av_dir_pm_gs4_cu12_tf_cr6_noyac
+--- 0 s
+=== nflsim.pbp_stage3.joint_v24 fit-yac j2 plain_av_dir_pm_gs4_cu12_tf_cr7_noyac (09:22:08 UTC, limit 120 s)
+j2 yac_shift [0.9696, 1.2198, 0.9032, 0.6153, 0.0, 0.0723] from plain_av_dir_pm_gs4_cu12_tf_cr7_noyac
+--- 1 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:22:10 UTC, limit 1800 s, free 6.8 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 46 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 68 s
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 7 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 41 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 68 s
+runtime 252 s
+--- 255 s
+=== nflsim.pbp_stage3.joint_v24 check j1 plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:26:24 UTC, limit 120 s)
+j1 check WR: catch rate sim 0.6368 real 0.6333; yards/rec sim 12.601 real 12.762
+j1 check TE: catch rate sim 0.7110 real 0.7091; yards/rec sim 10.675 real 10.486
+j1 check RB: catch rate sim 0.7790 real 0.7802; yards/rec sim 7.316 real 7.295
+refit needed: ['WR', 'TE']
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 adjust j1 plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:26:25 UTC, limit 120 s)
+j1 round 2: b {'WR': -0.0936, 'TE': -0.0571, 'RB': 0.1117} yac [1.1205, 1.5357, 0.6573, 0.465, 0.0, -0.0482]
+--- 1 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:26:26 UTC, limit 900 s, free 6.6 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 45 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 7 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 68 s
+runtime 130 s
+--- 133 s
+=== nflsim.pbp_stage3.joint_v24 check j1 plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:28:39 UTC, limit 120 s)
+j1 check WR: catch rate sim 0.6335 real 0.6333; yards/rec sim 12.873 real 12.762
+j1 check TE: catch rate sim 0.7089 real 0.7091; yards/rec sim 9.859 real 10.486
+j1 check RB: catch rate sim 0.7808 real 0.7802; yards/rec sim 7.306 real 7.295
+refit needed: ['WR', 'TE']
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 check j2 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:28:40 UTC, limit 120 s)
+j2 check WR: catch rate sim 0.6382 real 0.6346; yards/rec sim 12.614 real 12.793
+j2 check TE: catch rate sim 0.7172 real 0.7165; yards/rec sim 10.672 real 10.433
+j2 check RB: catch rate sim 0.7833 real 0.7853; yards/rec sim 7.348 real 7.383
+refit needed: ['WR', 'TE']
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 adjust j2 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:28:41 UTC, limit 120 s)
+j2 round 2: b {'WR': -0.089, 'TE': -0.0172, 'RB': 0.1447} yac [1.193, 1.5097, 0.8302, 0.3765, 0.0, 0.1073]
+--- 1 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:28:42 UTC, limit 900 s, free 7.1 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 45 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 7 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 68 s
+runtime 130 s
+--- 132 s
+=== nflsim.pbp_stage3.joint_v24 check j2 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:30:54 UTC, limit 120 s)
+j2 check WR: catch rate sim 0.6347 real 0.6346; yards/rec sim 12.877 real 12.793
+j2 check TE: catch rate sim 0.7158 real 0.7165; yards/rec sim 9.853 real 10.433
+j2 check RB: catch rate sim 0.7864 real 0.7853; yards/rec sim 7.350 real 7.383
+refit needed: ['WR', 'TE']
+--- 1 s
+F part 2025 1039 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:31:01 UTC, limit 600 s, free 7.1 GB)
+ho/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 9 s (0 team-games without usage rows)
+ho/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 46 s
+ho/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 9 s (0 team-games without usage rows)
+ho/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 42 s
+runtime 109 s
+--- 112 s
+MANIFEST ok
+SPLIT 2025 DONE 1157 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf plain_av_dir_pm_gs4_cu12_tf_noyac (09:32:54 UTC, limit 1800 s, free 6.8 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf: sims 44 s
+ctl/plain_av_dir_pm_gs4_cu12_tf: inputs 7 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf: sims 68 s
+chg/plain_av_dir_pm_gs4_cu12_tf_noyac: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_noyac: sims 41 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_noyac: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_noyac: sims 69 s
+runtime 254 s
+--- 257 s
+=== nflsim.pbp_stage3.joint_v24 step0 (09:37:10 UTC, limit 120 s)
+## Step 0, split 2024 (sim / real; diff = sim - real)
+| 2024 | in sample F 2021-2023 (v2.2 + V1 (YAC on)) | 0.6512 / 0.6459 (+0.0053) | 0.6595 / 0.6333 (+0.0262) | 0.7174 / 0.6976 (+0.0198) | 0.7672 / 0.7736 (-0.0064) | 11.00 / 10.90 (+0.09) | 1.97 / 1.40 (+0.57) |
+| 2024 | in sample F, YAC off (v2.2 + V1, YAC shift off) | 0.6515 / 0.6459 (+0.0056) | 0.6596 / 0.6333 (+0.0263) | 0.7182 / 0.6976 (+0.0206) | 0.7668 / 0.7736 (-0.0068) | 10.65 / 10.90 (-0.25) | 1.96 / 1.40 (+0.56) |
+| 2024 | forward 2024 (v2.2 + V1 (YAC on)) | 0.6515 / 0.6560 (-0.0045) | 0.6592 / 0.6393 (+0.0199) | 0.7158 / 0.7236 (-0.0078) | 0.7675 / 0.8010 (-0.0335) | 11.01 / 10.99 (+0.02) | 1.93 / 1.46 (+0.47) |
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 fit-b j1 plain_av_dir_pm_gs4_cu12_tf_noyac (09:37:11 UTC, limit 120 s)
+j1 b {'WR': -0.115, 'TE': -0.0999, 'RB': 0.0382} from plain_av_dir_pm_gs4_cu12_tf_noyac {'WR': (0.6596, 0.6333), 'TE': (0.7182, 0.6976), 'RB': (0.7668, 0.7736)}
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 fit-b j2 plain_av_dir_pm_gs4_cu12_tf_noyac (09:37:12 UTC, limit 120 s)
+j2 b {'WR': -0.1024, 'TE': -0.0535, 'RB': 0.0445} from plain_av_dir_pm_gs4_cu12_tf_noyac {'WR': (0.6566, 0.6332), 'TE': (0.7152, 0.7041), 'RB': (0.7635, 0.7714)}
+--- 0 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_noyac plain_av_dir_pm_gs4_cu12_tf_cr7_noyac (09:37:13 UTC, limit 1800 s, free 6.7 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: sims 47 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_noyac: sims 67 s
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: inputs 7 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: sims 41 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_noyac: sims 68 s
+runtime 254 s
+--- 257 s
+=== nflsim.pbp_stage3.joint_v24 fit-yac j1 plain_av_dir_pm_gs4_cu12_tf_cr6_noyac (09:41:29 UTC, limit 120 s)
+j1 yac_shift [0.5214, 0.9595, 0.1734, 0.299, 0.0, -0.1775] from plain_av_dir_pm_gs4_cu12_tf_cr6_noyac
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 fit-yac j2 plain_av_dir_pm_gs4_cu12_tf_cr7_noyac (09:41:30 UTC, limit 120 s)
+j2 yac_shift [0.7452, 1.0255, 0.3857, 0.2429, 0.0, -0.1612] from plain_av_dir_pm_gs4_cu12_tf_cr7_noyac
+--- 1 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:41:31 UTC, limit 1800 s, free 6.7 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 45 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 7 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 67 s
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 7 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 41 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 69 s
+runtime 256 s
+--- 259 s
+=== nflsim.pbp_stage3.joint_v24 check j1 plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:45:50 UTC, limit 120 s)
+j1 check WR: catch rate sim 0.6374 real 0.6333; yards/rec sim 12.704 real 12.702
+j1 check TE: catch rate sim 0.6995 real 0.6976; yards/rec sim 10.383 real 10.679
+j1 check RB: catch rate sim 0.7741 real 0.7736; yards/rec sim 7.370 real 7.230
+refit needed: ['TE', 'RB']
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 adjust j1 plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:45:51 UTC, limit 120 s)
+j1 round 2: b {'WR': -0.1326, 'TE': -0.1088, 'RB': 0.035} yac [0.3599, 1.1042, 0.293, 0.5946, 0.0, -0.3175]
+--- 1 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:45:52 UTC, limit 900 s, free 7 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 46 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 7 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 69 s
+runtime 132 s
+--- 134 s
+=== nflsim.pbp_stage3.joint_v24 check j1 plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 (09:48:06 UTC, limit 120 s)
+j1 check WR: catch rate sim 0.6337 real 0.6333; yards/rec sim 12.359 real 12.702
+j1 check TE: catch rate sim 0.6979 real 0.6976; yards/rec sim 11.179 real 10.679
+j1 check RB: catch rate sim 0.7734 real 0.7736; yards/rec sim 7.348 real 7.230
+refit needed: ['WR', 'TE', 'RB']
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 check j2 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:48:07 UTC, limit 120 s)
+j2 check WR: catch rate sim 0.6367 real 0.6332; yards/rec sim 12.648 real 12.774
+j2 check TE: catch rate sim 0.7050 real 0.7041; yards/rec sim 10.328 real 10.560
+j2 check RB: catch rate sim 0.7719 real 0.7714; yards/rec sim 7.337 real 7.209
+refit needed: ['WR', 'TE', 'RB']
+--- 1 s
+=== nflsim.pbp_stage3.joint_v24 adjust j2 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:48:08 UTC, limit 120 s)
+j2 round 2: b {'WR': -0.1174, 'TE': -0.0578, 'RB': 0.0419} yac [0.7568, 1.2252, 0.6513, 0.4749, 0.0, -0.2886]
+--- 0 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:48:09 UTC, limit 900 s, free 6.9 GB)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 6 s (0 team-games without usage rows)
+chg/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 45 s
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 6 s (0 team-games without usage rows)
+ctl/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 68 s
+runtime 130 s
+--- 132 s
+=== nflsim.pbp_stage3.joint_v24 check j2 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:50:21 UTC, limit 120 s)
+j2 check WR: catch rate sim 0.6335 real 0.6332; yards/rec sim 12.822 real 12.774
+j2 check TE: catch rate sim 0.7036 real 0.7041; yards/rec sim 10.359 real 10.560
+j2 check RB: catch rate sim 0.7706 real 0.7714; yards/rec sim 7.305 real 7.209
+refit needed: ['TE', 'RB']
+--- 1 s
+F part 2024 1049 s
+=== nflsim.pbp_stage3.remeasure --mode screen --workers 4 --variants plain_av_dir_pm_gs4_cu12_tf_cr6_yj1 plain_av_dir_pm_gs4_cu12_tf_cr7_yj2 (09:50:28 UTC, limit 600 s, free 7 GB)
+ho/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: inputs 9 s (0 team-games without usage rows)
+ho/plain_av_dir_pm_gs4_cu12_tf_cr6_yj1: sims 47 s
+ho/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: inputs 9 s (0 team-games without usage rows)
+ho/plain_av_dir_pm_gs4_cu12_tf_cr7_yj2: sims 42 s
+runtime 109 s
+--- 113 s
+MANIFEST ok
+SPLIT 2024 DONE 1167 s
+PHASE B DONE 2324 s

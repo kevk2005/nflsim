@@ -371,3 +371,21 @@ s_per = 16.6027
 lead_run = 0.3001
 go_t9 = 0.9178
 tr_cmp = 0.2500
+
+[joint_v24]
+# Phase B joint fix (docs/joint_completion_yac_plan.md; props rule v2.4; report only, NOT adopted). Fit on
+# this split's F screens only (joint_v24.py): J1 = slot-group completion intercepts + slot YAC shift refit on
+# a run with the intercepts on and the shift off; J2 = the same with F seasons weighted 1 / 2 / 4.
+fit_date = "2026-12-07"
+fit_seasons = [2021, 2022, 2023]
+j2_weights = [1.0, 2.0, 4.0]
+j1_b_wr = -0.1326
+j1_b_te = -0.1088
+j1_b_rb = 0.0350
+j1_yac_shift = [0.3599, 1.1042, 0.2930, 0.5946, 0.0000, -0.3175]
+j1_rounds = 2
+j2_b_wr = -0.1174
+j2_b_te = -0.0578
+j2_b_rb = 0.0419
+j2_yac_shift = [0.7568, 1.2252, 0.6513, 0.4749, 0.0000, -0.2886]
+j2_rounds = 2
