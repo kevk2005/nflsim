@@ -14,3 +14,8 @@ DC=docker compose -f /root/nflsim/nfl-sim/deploy/docker-compose.yml
 # Check the cost first with:  $DC exec app python -m nflsim.odds_feed pull-props --days 1 --dry-run
 # 0 15 * * 0  $DC exec -T app python -m nflsim.odds_feed pull-lines >> $NFL/backups/odds.log 2>&1
 # 5 15 * * 0  $DC exec -T app python -m nflsim.odds_feed pull-props --days 1 >> $NFL/backups/odds.log 2>&1
+
+# ── kevin's crontab (crontab -u kevin -e), NOT root's ─────────────────────────
+# Website results: simulate the slate (both Modes, fixed sims + seed) and price the configured books.
+# Runs a few minutes after each 15-minute odds pull; guards in config/site.toml decide what runs.
+# 7,22,37,52 * * * * cd $HOME/nflsim-site/nfl-sim && NFLSIM_SITE_RESULTS=$HOME/site_results NFLSIM_SITE_ODDS_DIR=$HOME/nflsim/nfl-sim/data/forward_odds .venv/bin/python -m nflsim.site_precompute >> $HOME/site_results/cron.log 2>&1

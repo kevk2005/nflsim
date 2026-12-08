@@ -338,12 +338,14 @@ def legs_conflict(a, b) -> bool:
     return a.side != b.side
 
 
-def prepare_board(board: pd.DataFrame, player_team: dict, player_pos: dict) -> pd.DataFrame:
-    """Add the builder's columns: rid, category, main, team, position, player."""
+def prepare_board(board: pd.DataFrame, player_team: dict, player_pos: dict,
+                  main: pd.Series | None = None) -> pd.DataFrame:
+    """Add the builder's columns: rid, category, main, team, position, player.
+    main: which rows are main lines (default: main_line_flags, the line closest to even)."""
     b = board.copy()
     b["rid"] = [row_id(l, g, lab) for l, g, lab in zip(b["leg"], b["group"], b["label"])]
     b["category"] = [category_for_key(k) for k in b["market_key"]]
-    b["main"] = main_line_flags(b)
+    b["main"] = main_line_flags(b) if main is None else main.to_numpy(bool)
     gl = b["group"] == "Game lines"
     b["player"] = np.where(gl, "", b["group"])
     is_def = b["group"].str.contains("Defense|D/ST", regex=True, na=False)
@@ -653,12 +655,18 @@ def total_take(model_total: float, book_total: float | None) -> dict:
             "edge": abs(d)}
 
 
-def ml_take(p_home: float, home_price: float | None, away_price: float | None, home: str, away: str) -> dict:
-    """Model win probability vs the book's no-vig probability, in percentage points."""
-    if home_price is None or away_price is None:
+def ml_take(p_home: float, home_price: float | None, away_price: float | None, home: str, away: str,
+            book_p_home: float | None = None) -> dict:
+    """Model win probability vs the book's no-vig probability, in percentage points.
+    book_p_home (e.g. the median of several books' no-vig chances) is used when given; otherwise
+    the two prices are de-vigged."""
+    if book_p_home is not None and not pd.isna(book_p_home):
+        ph = float(book_p_home)
+    elif home_price is None or away_price is None:
         return {"level": "na", "pick": "", "edge": None}
-    from .odds import devig
-    ph, _, _ = devig(home_price, away_price)
+    else:
+        from .odds import devig
+        ph, _, _ = devig(home_price, away_price)
     d = p_home - ph
     lvl = _strength(d, 0.03, 0.07)
     return {"level": lvl, "pick": "" if lvl == "none" else f"{home if d > 0 else away} ML",

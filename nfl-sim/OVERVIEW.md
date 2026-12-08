@@ -89,7 +89,9 @@ Stored as `data/raw/<dataset>/<season>.parquet`, 2016 to the current season. `da
 | `weather.py` | Open-Meteo forecasts (2.3). |
 | `tails.py` / `gamereport.py` | Game report: every player-stat distribution, hit % at every threshold, the data behind each number, and its backtest. |
 | `backtest.py` | Weekly walk-forward: refit on data before each week, simulate every game, score against results and benchmarks. Also the player, prop and SGP backtests. |
-| `app_support.py` | App logic: pooled best-price market board, sportsbook categories, main/alt lines, leg conflicts, injury-report freshness, grading, parlay log. |
+| `app_support.py` | App logic: market board per book, sportsbook categories, main/alt lines, leg conflicts, injury-report freshness, grading, parlay log. |
+| `site_odds.py` | The site's odds: the configured books only (`config/site.toml`, default DraftKings, FanDuel, BetMGM); median no-vig Book % at the most common line; each book's own line; 'not offered'. No line shopping. |
+| `site_precompute.py` / `site_results.py` | Server job (run by kevin) that simulates the slate in both Modes at fixed sims and seed and prices the configured books; the saved results the site reads. |
 | `refresh.py` | One-command refresh: re-download the current season, then features → players → features. |
 
 ### Model switches (defaults after Milestone 5)
@@ -108,19 +110,23 @@ Stored as `data/raw/<dataset>/<season>.parquet`, 2016 to the current season. `da
 ## 4. Outputs
 
 ### 4.1 Streamlit app (`streamlit run app/streamlit_app.py`)
-Reads saved files only. It never calls the odds API, except that the refresh button downloads nflverse data.
+Reads saved files only: it never simulates, never calls The Odds API and never refreshes data. Every game's
+simulations (both Modes, 10,000 sims, seed 0) and prices come from the server job `nflsim.site_precompute`;
+the page shows when they were last updated. Odds: DraftKings, FanDuel and BetMGM only (`config/site.toml`).
 - **Header:** matchup, kickoff, venue, weather forecast, final score if played. Under it, the injury-report warning for upcoming games: not loaded, partly loaded, or inputs out of date.
-- **Sidebar:** game picker, Reload odds, Refresh injuries & data (with last refresh time), simulation settings.
+- **Sidebar:** Mode, push settlement for parlays, which books, when the model data was refreshed. No sim count, seed, bootstrap, reload or refresh controls.
 - **Game tab:** win probability, margin and score distributions, QB and game context.
-- **Props tab:** every priceable market with sim %, market % (de-vigged), edge, book and fair odds, plus a chart.
+- **Props tab:** one row per market at the books' most common line: model %, Book % (median of the books' no-vig chances), gap, each book's own line and price, fair odds; 'not offered' when none of the books has it. Anytime TD flagged low reliability and kept out of the gap cards.
 - **Parlay Builder:** sportsbook layout.
   - Category tabs: Popular, Game Lines, TD Scorers, Passing, Rushing, Receiving, plus Combos, Defense/ST, Halves/Quarters and Other when the data has them.
   - A 2×3 game-line grid with alt lines.
   - Market-first prop tables with Over/Under buttons and model %.
   - Filters: search, team, position, priceable only, main lines only, selected only, by player.
-  - A sticky bet slip that re-prices on every change: book odds, sim hit %, fair odds, independence benchmark, CI. It also shows leg breakdown, correlation matrix, model uncertainty, a QB + own WR/TE warning, Save to My Bets, and the actual result for played games.
+  - Prices: median of the configured books' prices for that exact leg; 'main' = their most common line.
+  - A sticky bet slip that re-prices on every change from the saved simulations: book odds, sim hit %, fair odds, independence benchmark, CI. It also shows leg breakdown, correlation matrix, Monte Carlo error, a QB + own WR/TE warning, Save to My Bets, and the actual result for played games.
 - **My Bets:** saved parlays, grading against official results, win rate, P&L, P&L chart.
-- **Research:** the game report and backtest pages.
+- **Research:** the saved game reports and backtest pages (reports are built on the server, not from the page).
+- Only the open tab is rendered on each click.
 
 ### 4.2 Command-line results
 - `python -m nflsim.simulator --game-id ... --sims N`: one matchup's distribution and drive log.

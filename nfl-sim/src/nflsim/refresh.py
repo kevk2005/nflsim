@@ -13,9 +13,9 @@ Steps, in order:
   4. features    again: the injury features use player usage from step 3
                  (features needs players' tables and players needs features').
 
-Writes data/processed/refresh_log.json (UTC times, per-step seconds). The
-Streamlit app's "Refresh injuries & data" button runs this in a subprocess,
-then clears its cached models so the new inputs are used.
+Writes data/processed/refresh_log.json (UTC times, per-step seconds). The website job
+(nflsim.site_precompute) sees the new finished_at and re-simulates the slate; the site itself
+never runs this.
 """
 from __future__ import annotations
 

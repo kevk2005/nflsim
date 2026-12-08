@@ -698,7 +698,7 @@ Two kinds, always reported separately:
 - **Weather**: nflverse has actual game-time conditions, not forecasts. They are never used, and every feature row is marked `weather = unavailable`. Since Milestone 5, kickoff **forecasts** for upcoming games (`python -m nflsim.weather`, Open-Meteo, every pull saved with its time) are shown in the app as information only. There are no historical forecasts, so weather can't be walk-forward tested and is never a model input.
 - **Starting QB**: the schedule's QB columns are postgame facts and are used only for scoring the guess. The pregame QB is the depth-chart QB1 (weekly charts ≤2024; the latest timestamped snapshot before game day for 2025+). If that QB's final injury status is *Out*, the next QB on the chart is used. If there's no depth chart, the previous game's main passer is used. It matched the actual starter 89–96% of the time, depending on season.
 - **Injury data freshness**: injuries come only from nflverse's weekly report file (rebuilt nightly by nflverse; final game statuses usually two days before a game).
-  - The model sees a new report only after `python -m nflsim.refresh` or the app's **Refresh injuries & data** button. Either one re-downloads the current season and rebuilds the inputs in the right order: features → players → features, because the injury features use player usage.
+  - The model sees a new report only after `python -m nflsim.refresh` (on the server: daily at 11:00 UTC, then the website job re-simulates). It re-downloads the current season and rebuilds the inputs in the right order: features → players → features, because the injury features use player usage.
   - Until a game's report is loaded, its injury inputs are zero and both QBs are assumed to start. The app says so on every tab for upcoming games: "not loaded", "partly loaded", or inputs older than the downloaded report.
   - Alternatives checked 2026-12-02: Sleeper's free API has statuses but no practice participation (the field was empty for every listed player). ESPN's is undocumented. Sportradar has practice status but is paid. None is used.
 - **Injury timing**: the final weekly report status and that week's last practice participation are assumed to be known before kickoff. Out → inactive. Questionable/Doubtful → the player layer caps P(active) at P(plays | status, last practice), estimated on earlier seasons only (`availability.py`; kept in Milestone 5 as `player_avail`). The team drive model uses expected missing skill usage, OL starters and opposing top pass rushers (`key_injuries`), with the expected total held at the no-injury model's (`inj_margin`). It does not use the starting QB's P(plays) (`qb_avail` failed).
@@ -760,12 +760,12 @@ The model is still clearly worse than the closing market. The player-prop and ga
   - Tabs with no priceable market are hidden; with today's feed, Combos, Defense/ST and Halves/Quarters never show.
   - Popular is a shortcut view (main game lines, QB passing yards, top two WR/TE receiving yards, four likeliest TD scorers). Those markets stay in their own tabs too.
   - A tab shows a count badge when it holds selected legs.
-- **Game lines:** a 2 × 3 grid of price buttons (spread, total, moneyline). The main line is the one whose two prices are closest to even. Other lines are under "Show alt lines".
+- **Game lines:** a 2 × 3 grid of price buttons (spread, total, moneyline). The main line is the configured books' most common line; prices are the median of those books' prices. Other lines are under "Show alt lines".
 - **Props:** one table per market (Player, Team, Line, Over, Under, Model % of the over). Sort by model %, name or odds. A "By player" toggle shows everything for one player together.
 - **Filters** (kept across tabs): search, team, position, priceable only, main lines only, selected only.
 - **Slip:** stays visible while scrolling, and becomes a bottom drawer on narrow screens.
   - It re-prices on every change: book odds, sim hit %, fair odds, independence benchmark.
-  - Bootstrap refits run on request.
+  - Prices come from the server's saved simulations; no bootstrap refits on the site.
   - Adding the opposite side of a leg already in the slip swaps it out and shows a notice.
   - The legs and the `parlay.evaluate` call are unchanged.
 

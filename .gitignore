@@ -18,3 +18,5 @@ nfl-sim/backups/
 
 # stored forward-track outputs (private results repo; on the server a read-only mount, never committed here)
 nfl-sim/forward_results
+# saved website results (nflsim.site_precompute; on the server a read-only mount of kevin's folder)
+nfl-sim/site_results

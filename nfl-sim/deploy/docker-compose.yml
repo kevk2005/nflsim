@@ -8,6 +8,7 @@ services:
       - ../reports:/app/reports    # game reports
       - ../.env:/app/.env:ro       # ODDS_API_KEY (never in the image or in git)
       - ../forward_results:/app/forward_results:ro   # stored v2.2 forward predictions (Mode play_by_play_v2.2), read-only
+      - ../site_results:/app/site_results:ro         # saved simulations + prices (nflsim.site_precompute, run by kevin), read-only
     expose:
       - "8501"                     # only Caddy can reach it; not open to the internet
 
