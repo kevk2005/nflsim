@@ -720,8 +720,7 @@ with bR.popover("How it works", width="stretch"):
         "2. **Matchup** shows who the model likes: it plays the game thousands of times, drive by drive.\n"
         "3. **Props** lists every player market with the model's chance next to the book's.\n"
         "4. **Parlay Builder**: click prices to build a slip. The hit chance comes from the same simulated "
-        "games, so correlated legs (a QB and his receiver) are priced together.\n"
-        "5. **My Bets** saves slips and grades them after the game.\n\n"
+        "games, so correlated legs (a QB and his receiver) are priced together.\n\n"
         "Honest note: in backtests the book's closing line has been more accurate than this model. "
         "Treat its leans as a second opinion, not a sure thing.")
 
@@ -867,11 +866,15 @@ if not played:
 
 # ── tabs ──────────────────────────────────────────────────────────────────────
 # Stateful tabs: only the open tab's code runs on each click (the others are not rendered at all).
-_TABS = ["🏟️  Matchup", "📋  Props"] + ([] if IS_V22 else ["🎯  Parlay Builder"]) + ["💰  My Bets", "🔬  Research"]
+# My Bets is hidden: its log is one file shared by every login (backlog: per-user bets).
+SHOW_MY_BETS = False
+_TABS = (["🏟️  Matchup", "📋  Props"] + ([] if IS_V22 else ["🎯  Parlay Builder"])
+         + (["💰  My Bets"] if SHOW_MY_BETS else []) + ["🔬  Research"])
 if st.session_state.get("main_tab") not in _TABS:
     st.session_state.pop("main_tab", None)
 _tabs = dict(zip(_TABS, st.tabs(_TABS, key="main_tab", on_change="rerun")))
-TAB_GAME, TAB_PROPS, TAB_BETS, TAB_RES = (_tabs[t] for t in ("🏟️  Matchup", "📋  Props", "💰  My Bets", "🔬  Research"))
+TAB_GAME, TAB_PROPS, TAB_RES = (_tabs[t] for t in ("🏟️  Matchup", "📋  Props", "🔬  Research"))
+TAB_BETS = _tabs.get("💰  My Bets") or st.empty()
 # v2.2 stores no per-sim results, so no joint parlay pricing: the tab is hidden, not faked
 TAB_PARLAY = _tabs.get("🎯  Parlay Builder") or st.empty()
 
@@ -1516,7 +1519,7 @@ with TAB_PARLAY:
                         st.caption("Model-refit (bootstrap) uncertainty is not computed on the site; it does not "
                                    "shrink with more simulations.")
 
-                    if st.button("Save to My Bets", key="pb_save", width="stretch"):
+                    if SHOW_MY_BETS and st.button("Save to My Bets", key="pb_save", width="stretch"):
                         A.log_parlay({
                             "logged_at": datetime.now(timezone.utc).isoformat(),
                             "game_id": game_id,

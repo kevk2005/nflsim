@@ -769,6 +769,18 @@ The model is still clearly worse than the closing market. The player-prop and ga
   - Adding the opposite side of a leg already in the slip swaps it out and shows a notice.
   - The legs and the `parlay.evaluate` call are unchanged.
 
+## Backlog: website (added 2026-12-08, not started)
+- **Per-user bets.** "My Bets" is one log file (`data/processed/parlay_log.jsonl`) shared by every login, so it is
+  hidden on the site (`SHOW_MY_BETS = False` in the app). Needed: a log per login (e.g. the Caddy basic-auth user
+  passed to the app as a header), then show the tab again.
+- **Move the 11:00 UTC data refresh out of the site container.** Today root's cron runs `nflsim.refresh` with
+  `docker compose exec app` (about 2.7 GB peak) inside the same container that serves the site (up to about 2 GB
+  with 20 users clicking at once, measured locally). Run it in a separate one-shot container or as its own job so a
+  busy site at 11:00 can't combine with the refresh to exhaust memory; then the app container can get a memory limit.
+- **Week-13 card grading must use closing lines.** The site's own odds files were stale from 2026-12-01 06:13 UTC
+  (week 13 only), so the week-13 card odds were not the closing prices. Grade week-13 cards against the closing
+  lines from the server's odds collection (close pulls 60-90 min before each kickoff), not the site's Dec 1 odds.
+
 ## Backlog: end-of-game clock, possessions and timeouts (not started)
 - Too few close games reach the last 2:00. Per 803 games (2018–20) the sim has 61 "down 1–3, ≤ 2:00" drives vs 102 actual, and 34 tied ones vs 73. Late close games end with too few possessions.
 - The one-score-game share stays low (45.5% vs 49.8%, 2021+) even after the late-game score-situation states.
