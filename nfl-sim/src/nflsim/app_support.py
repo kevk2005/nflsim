@@ -36,6 +36,22 @@ RECEIVER_MARKETS = {"receptions", "receiving_yards", "anytime_td"}
 # by the feed yet; if they ever appear in a snapshot they are shown and priced.
 ALT_GAME_KEYS = ["alternate_spreads", "alternate_totals"]
 
+# Markets whose model numbers have a known backtest weakness, in every Mode. They stay in the
+# 'Every market' table with this note and never appear in the 'Biggest gaps' cards.
+LOW_RELIABILITY = {
+    "anytime td": "low reliability: model overrates backups, underrates main scorers in backtests",
+}
+
+
+def reliability_note(market: str) -> str:
+    """Note for the 'Every market' table ('' = no known issue). `market` is the board's display name."""
+    return LOW_RELIABILITY.get(str(market), "")
+
+
+def gap_card_rows(d: pd.DataFrame) -> pd.DataFrame:
+    """Rows eligible for the 'Biggest gaps' cards: low-reliability markets left out."""
+    return d[~d["market"].astype(str).isin(LOW_RELIABILITY)]
+
 
 def alt_cost_per_game(regions: int = 1) -> int:
     """Extra credits (upper bound) per game for the alternate prop markets."""

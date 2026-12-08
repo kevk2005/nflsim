@@ -351,3 +351,10 @@ def test_team_identity_and_record():
     assert str(k) == "2026-12-04 01:15:00+00:00"
     assert A.countdown(k, k - pd.Timedelta(hours=26)) == "Kickoff in 1d 2h"
     assert A.countdown(k, k + pd.Timedelta(minutes=1)) == "Kicked off"
+
+
+def test_anytime_td_low_reliability():
+    d = pd.DataFrame({"market": ["anytime td", "receiving yards", "Moneyline"], "edge": [0.06, 0.02, 0.05]})
+    assert list(A.gap_card_rows(d)["market"]) == ["receiving yards", "Moneyline"]
+    assert A.reliability_note("anytime td").startswith("low reliability: model overrates backups")
+    assert A.reliability_note("Moneyline") == ""

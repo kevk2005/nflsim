@@ -1074,8 +1074,10 @@ with TAB_PROPS:
                         f"<div class='edge-foot'>model {r['p_win']:.0%} vs book {r['market_p']:.0%}</div></div>",
                         unsafe_allow_html=True)
             # One card per player and market: the other side of the same bet is just its mirror.
-            _k = d["player_id"].fillna(d["label"]).astype(str) + "|" + d["market"].astype(str)
-            hi = d.assign(_k=_k)[d["edge"] > 0.01].sort_values("edge", ascending=False).drop_duplicates("_k")
+            # Low-reliability markets (anytime TD) never get a card, in every Mode.
+            dg = A.gap_card_rows(d)
+            _k = dg["player_id"].fillna(dg["label"]).astype(str) + "|" + dg["market"].astype(str)
+            hi = dg.assign(_k=_k)[dg["edge"] > 0.01].sort_values("edge", ascending=False).drop_duplicates("_k")
             if len(hi):
                 st.markdown("<div class='sec'>🔥 Biggest gaps vs the book<small>model's chance minus the "
                             "book's no-vig chance</small></div>", unsafe_allow_html=True)
@@ -1092,6 +1094,10 @@ with TAB_PROPS:
             disp = d[["label", "market", "p_win", "market_p", "edge", "book_odds", "fair_american"]].copy()
             disp["fair_american"] = disp["fair_american"].map(fmt_american)
             disp["edge"] = disp["edge"] * 100
+            disp["note"] = disp["market"].map(A.reliability_note)
+            if (disp["note"] != "").any():
+                st.caption("⚠️ Anytime TD: low reliability. In backtests the model overrates backups and "
+                           "underrates main scorers, so these rows are left out of the gap cards above.")
             st.dataframe(
                 disp, hide_index=True, width="stretch", height=min(560, 38 + 35 * len(disp)),
                 column_config={
@@ -1103,6 +1109,7 @@ with TAB_PROPS:
                                                           help="Model % minus the book's no-vig %"),
                     "book_odds": st.column_config.NumberColumn("Book odds", format="%+d"),
                     "fair_american": st.column_config.TextColumn("Model fair odds"),
+                    "note": st.column_config.TextColumn("Reliability", width="large"),
                 })
             with st.expander("Chart view"):
                 st.altair_chart(props_chart(d.head(60)), width="stretch")
