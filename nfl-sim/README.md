@@ -777,6 +777,9 @@ The model is still clearly worse than the closing market. The player-prop and ga
   `docker compose exec app` (about 2.7 GB peak) inside the same container that serves the site (up to about 2 GB
   with 20 users clicking at once, measured locally). Run it in a separate one-shot container or as its own job so a
   busy site at 11:00 can't combine with the refresh to exhaust memory; then the app container can get a memory limit.
+- **Rotate the website job's logs.** kevin's cron appends to `~/site_results/cron.log` every 15 minutes and the job
+  appends one line per run to `~/site_results/runs.jsonl`; neither is rotated. Add a logrotate rule (or size-based
+  trimming in the job), e.g. weekly, keep 8, compress.
 - **Week-13 card grading must use closing lines.** The site's own odds files were stale from 2026-12-01 06:13 UTC
   (week 13 only), so the week-13 card odds were not the closing prices. Grade week-13 cards against the closing
   lines from the server's odds collection (close pulls 60-90 min before each kickoff), not the site's Dec 1 odds.
