@@ -94,11 +94,13 @@ def apply(usage: dict, gid: list[str], b: float, slots: pl.DataFrame) -> dict:
 
 
 def _td_rows(d: pl.DataFrame) -> pl.DataFrame:
-    """(game_id, team, slot, p, y) anytime-TD rows of a remeasure output, players who played."""
-    x = d.filter(pl.col("stat").is_in([f"{s}_anytd" for s in TD_SLOTS]) & pl.col("actual").is_not_null()
-                 & (pl.col("played") != "none"))
-    return x.select("game_id", "team", pl.col("stat").str.replace("_anytd", "").alias("slot"),
-                    pl.col("mean").clip(1e-4, 1 - 1e-4).alias("p"), pl.col("actual").cast(pl.Float64).alias("y"))
+    """(game_id, team, slot, p, y) anytime-TD rows of a remeasure output. The 0/1 actual comes back from the stored
+    fraction f_lo = P(sim < y) (> 0 only when y = 1), as v22_eval.load; the rows carry no played flag, and the slot
+    players are the game-day set (Out removed), so no played filter."""
+    x = d.filter(pl.col("stat").is_in([f"{s}_anytd" for s in TD_SLOTS]) & pl.col("f_lo").is_not_null())
+    return x.unique(["game_id", "team", "stat"]).select(
+        "game_id", "team", pl.col("stat").str.replace("_anytd", "").alias("slot"),
+        pl.col("mean").clip(1e-4, 1 - 1e-4).alias("p"), y=(pl.col("f_lo") > 1e-9).cast(pl.Float64))
 
 
 def _logit(p):
@@ -158,7 +160,7 @@ def report(rt: str = "") -> None:
             md.append(f"| {s} | {r['fit_seasons'][0]}-{r['fit_seasons'][-1]} | {r['beta']:+.3f} ({r['se']:.3f}) | {r['n']} |")
     PR.MECHANISM.update({("A", st) for st in MECH})       # the plan's mechanisms (entered before the runs)
     md += ["", "## Props rule v2.4", ""] + PR.report(BASE, CAND, "A") + [""]
-    md += ["## Anytime TD by slot (model P vs actual; players who played)", "",
+    md += ["## Anytime TD by slot (model P vs actual; game-day slot players)", "",
            "| seasons | slot | n | actual | P base | P cand | log loss cand - base (SE) |", "|---|---|---:|---:|---:|---:|---|"]
     for lab, ss in (("2024-25", (2024, 2025)), ("2026 wk 1-13 (final look)", (2026,))):
         try:
