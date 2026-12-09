@@ -635,6 +635,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
                                  cal_section="usage_calibration_av" if base.startswith("plain_av") else "usage_calibration")
         finally:
             U.K1_OVERRIDE.clear()
+        if re.search(r"_gla(?=_|$)", variant):   # TD variant A (docs/td_variant_a_plan.md): player goal-line lift
+            from . import td_gla as GLA
+            usage = GLA.apply(usage, gid, GLA.beta(), U.snap_slot_table(gid))
         cut = U.cutoffs()
         extra = {} if gs is None else {"gs": gs}
         if lp:
