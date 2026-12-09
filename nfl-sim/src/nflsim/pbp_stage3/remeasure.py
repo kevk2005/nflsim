@@ -609,6 +609,7 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     kf, of = out_dir / f"usage_{group}_{variant}.key", out_dir / f"usage_{group}_{variant}.parquet"
     if kf.exists() and kf.read_text() == key and of.exists():
         log(f"{group}/{variant}: inputs unchanged, using {of.name}")
+        write_roles_stamp(of)          # the key holds the table's path and mtime: stamping a cache hit is safe
         return pl.read_parquet(of)
     t0 = time.time()
     gid, ht, at = games["game_id"].to_list(), games["home_team"].to_list(), games["away_team"].to_list()
@@ -638,6 +639,9 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
         if re.search(r"_gla(?=_|$)", variant):   # TD variant A (docs/td_variant_a_plan.md): player goal-line lift
             from . import td_gla as GLA
             usage = GLA.apply(usage, gid, GLA.beta(), U.snap_slot_table(gid))
+        if re.search(r"_qu[12](?=_|$)", variant):   # Questionable usage U1 / U2 (docs/questionable_usage_plan.md)
+            from . import q_usage as QU
+            usage = QU.apply(usage, gid, variant, U.snap_slot_table(gid))
         cut = U.cutoffs()
         extra = {} if gs is None else {"gs": gs}
         if lp:
@@ -752,7 +756,29 @@ def _run_variant(group: str, variant: str, base: str, mode: str, ex, log=print) 
     out_dir.mkdir(parents=True, exist_ok=True)
     df.write_parquet(of)
     kf.write_text(key)
+    write_roles_stamp(of)
     return df
+
+
+def roles_stamp() -> dict:
+    """Which snap-slot (roles) table this process reads (user 2026-12-09: part of every run's record)."""
+    import hashlib
+    from . import slots as SL
+    p = U.ROLES[0]
+    try:
+        rel = str(p.resolve().relative_to(ROOT.resolve())).replace("\\", "/")
+    except ValueError:
+        rel = str(p)
+    return {"roles_table": rel, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+            "roles_src": SL.ROLES_SRC.name, "env_NFLSIM_S3_ROLES": bool(__import__("os").environ.get("NFLSIM_S3_ROLES"))}
+
+
+def write_roles_stamp(of) -> None:
+    """Sidecar <output>.roles.json next to a usage output (read by props_rule_v2.load_pair)."""
+    import json
+    of.with_suffix(".roles.json").write_text(json.dumps({**roles_stamp(), "output": of.name,
+                                                         "stamped_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+                                                        indent=1))
 
 
 def solve_anchor(games, R, po, pair, ex, log=print, mode: str = "final"):

@@ -121,6 +121,27 @@ def load(variant: str, seasons=None, root=None) -> pl.DataFrame:
     return pl.concat(out, how="diagonal_relaxed")
 
 
+def roles_of(variant: str, s: int, root=None) -> dict:
+    """The roles-table stamp written next to a screen output by remeasure (usage_ho_<variant>.roles.json)."""
+    f = (root or WF) / str(s) / "screen" / f"usage_ho_{variant}.roles.json"
+    if not f.exists():
+        raise SystemExit(f"props rule v{VERSION}: {f.name} for {s} has no roles-table stamp; re-run it (a cache hit "
+                         "stamps it) before judging")
+    return json.loads(f.read_text())
+
+
+def load_pair(base: str, cand: str, seasons=None, root=None) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Baseline and candidate, refused unless each season's two runs read the same roles table (user 2026-12-09:
+    input check only, not a rule change; what is judged and how is unchanged)."""
+    for s in seasons or SEASONS:
+        a, b = roles_of(base, s, root), roles_of(cand, s, root)
+        if a["sha256"] != b["sha256"]:
+            raise SystemExit(f"props rule v{VERSION}: {s}: baseline `{base}` read {a['roles_table']} "
+                             f"({a['sha256'][:12]}), candidate `{cand}` read {b['roles_table']} ({b['sha256'][:12]}); "
+                             "re-run both on the same table")
+    return load(base, seasons, root), load(cand, seasons, root)
+
+
 def judge(d0, d1, label, rng):
     """Same arithmetic as props_rule.judge (v1); eras = the walk-forward seasons, pooled = 2024-25."""
     old = dict(VE.ERAS)
@@ -206,7 +227,7 @@ def game_section(d0, d1) -> list[str]:
 
 
 def report(base: str, cand: str, label: str) -> list[str]:
-    d0, d1 = load(base), load(cand)
+    d0, d1 = load_pair(base, cand)
     rows = judge(d0, d1, label, np.random.default_rng(11))
     fails = [r for r in rows if r[6]]
     md = [f"# Props rule v{VERSION} (walk-forward, frozen {FROZEN}): {label}: {'FAIL' if fails else 'pass'}", "",
@@ -223,7 +244,7 @@ def report(base: str, cand: str, label: str) -> list[str]:
     md += game_section(d0, d1)
     f26 = WF / str(FINAL_LOOK) / "screen"
     if (f26 / f"usage_ho_{base}.parquet").exists() and (f26 / f"usage_ho_{cand}.parquet").exists():
-        e0, e1 = load(base, [FINAL_LOOK]), load(cand, [FINAL_LOOK])
+        e0, e1 = load_pair(base, cand, [FINAL_LOOK])
         md += ["", f"## {FINAL_LOOK} final look (reported only; not used to accept or reject)", "",
                "| prop | bias before | after | slope before | after |", "|---|---:|---:|---:|---:|"]
         for st, f0, f1, se in final_look(e0, e1, np.random.default_rng(11)):
