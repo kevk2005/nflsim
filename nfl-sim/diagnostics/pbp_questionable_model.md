@@ -5,9 +5,14 @@
   1 SE (Brier -0.0017, SE 0.0036).
 - **Q1 vs today's `[q_active]`:** a small gain on 2025 and 2026, not significant. Both are far better than treating
   Questionable as "plays" (2025 Brier 0.218 vs 0.323).
-- **Questionable players who do play get less work** than their usual, relative to unlisted players (2022-25, 959
-  player-games): snap share -14% (SE 2%), targets -22% (SE 4%), carries -27% (SE 6%). The sim gives them their full
-  share today. That's a candidate for a separate usage-multiplier plan judged under the rule; nothing is built.
+- **Questionable players who do play get less work** than unlisted players, each relative to their own usual
+  (ratio to the last 6 active games; 2022-25, 959 player-games):
+  - snap share 0.94x vs 1.08x (difference -0.14, SE 0.02);
+  - targets 0.97x vs 1.19x (-0.22, SE 0.04);
+  - carries 0.78x vs 1.05x (-0.27, SE 0.06).
+  - 2026 to date (135) shows it only for snaps (-0.08, SE 0.06).
+  - The sim gives them their full share today. That's a candidate for a separate usage-multiplier plan judged under
+    the rule; nothing is built.
 - About 22% of Questionable players who "played" had fewer than 10 offensive snaps in 2025 (label caveat from the
   plan).
 - Nothing is wired in; no config changed.
