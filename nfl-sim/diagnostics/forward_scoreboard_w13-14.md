@@ -175,3 +175,52 @@ Rough: weeks for the observed close-pull log-loss difference to reach 2 SE, if t
 | v2.2 / saturday | rush attempts | 48 | +0.0360 | 13 |
 | v2.2 / saturday | rushing yards | 70 | +0.0339 | 6 |
 
+## 4. The site's week-13 "Biggest gaps" cards vs the close (rebuild; report only)
+
+**How it was rebuilt.**
+- Code: the code the site ran in week 13 (`d65c6a1`).
+- Inputs: root's processed backup of Sun Dec 6 12:00 UTC (`processed-20261206.tar.gz`). It holds the stale odds
+  snapshot of Dec 1 06:13 UTC, and the model inputs on disk that Sunday (the Dec 6 11:00 refresh was OOM-killed).
+- Settings: the site's defaults. Mode market_anchored (from `prop_wf_best.json`), also run in independent; 10,000
+  sims, seed 0, QB exits off, alternates off.
+- Cards: the page's own rule, edge > 1 point, one per player and market, top 6 per game. That gives 66 cards in
+  market_anchored and 78 in independent.
+- Graded against kevin's close pull: props at each game's own close; game lines at the last close snapshot before
+  kickoff. Results from the box scores. KC @ LA (Thursday) has no close in kevin's collection, so its 12 cards are
+  graded on result only.
+
+| mode | kind | cards | with a close | beat the close (SE) | won (SE) | units at the card price, per bet (SE) |
+|---|---|---:|---:|---|---|---|
+| market_anchored (site default) | all | 66 | 58 | 63.8% (6.3%) | 53.2% (6.3%) | +0.17 (0.16) |
+| market_anchored | anytime TD | 21 | 19 | 47.4% (11.5%) | 23.5% (10.3%) | -0.37 (0.30) |
+| market_anchored | other props | 35 | 29 | 72.4% (8.3%) | 65.7% (8.0%) | +0.27 (0.16) |
+| market_anchored | game lines | 10 | 10 | 70.0% (14.5%) | 60.0% (15.5%) | +0.76 (0.57) |
+| independent | all | 78 | 71 | 66.2% (5.6%) | 51.9% (5.7%) | +0.06 (0.12) |
+| independent | anytime TD | 16 | 14 | 42.9% (13.2%) | 13.3% (8.8%) | -0.61 (0.27) |
+| independent | other props | 29 | 24 | 66.7% (9.6%) | 65.5% (8.8%) | +0.25 (0.17) |
+| independent | game lines | 33 | 33 | 75.8% (7.5%) | 57.6% (8.6%) | +0.19 (0.19) |
+
+**What this does and doesn't show.**
+- **Beating these stale lines is expected, not skill.** The cards' "book" numbers were up to 5 days old (Dec 1).
+  The model's inputs that Sunday already held later news (injury reports through Friday), which the Dec 1 lines
+  didn't. A card picking the side the news favoured would "beat the close" without any modelling skill. Nobody could
+  bet those Dec 1 prices on Sunday either: the books had moved.
+- **Anytime TD cards were the worst group in both Modes:** below the close and lost money (13-24% won). This matches
+  the low-reliability label added in `b4c4295`, and the decision to keep anytime TD out of the cards.
+- **Units are at the stale card prices and are not significant** (within about 1 SE of zero). One week, about
+  60-80 cards.
+- **The rebuild is approximate.** The cards visitors saw on Thu-Sat came from earlier inputs than Sunday's backup,
+  and the old site re-simulated per visitor with their own settings. These are the default-view cards as of Sunday
+  noon.
+
+## 5. Found while grading: v1's live grader mixes in-game odds into "close" game lines
+- Every close or final pull of game lines fetches all games. For games already under way, The Odds API returns live
+  in-game prices: 468 week-13 close rows and 536 final rows were pulled after their game's kickoff (props: 0).
+- `forward_grade.grade_games` takes the median spread / total over all of a game's close rows, and the no-vig win
+  probability only from books with exactly 2 rows. So v1's committed week-13 game grading mixes in-game lines into
+  the close numbers for the early games. The v2.x graders call the same function. This covers the close-market win
+  Brier, margin / total MAE and the "moved toward the sim" counts.
+- Prop grading is unaffected (props are pulled per game, before kickoff). This report's props tables are unaffected.
+  Section 4 uses the last close snapshot before each kickoff.
+- The fix (keep `pulled_at < commence_time`, latest snapshot per game) is a change to a live job file. Not made:
+  waiting on Kevin.
