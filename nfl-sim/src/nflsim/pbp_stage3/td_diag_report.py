@@ -50,17 +50,17 @@ def load(s: int, tag: str = "act") -> tuple[pl.DataFrame, pl.DataFrame]:
     """(model per game-team-slot: p, td, car, tgt, i10_car, i10_tgt, i10_td; real per game-team-slot)."""
     x = pl.read_parquet(OUT / f"{s}_{tag}_sim.parquet").filter(pl.col("stat").str.starts_with("x:"))
     x = x.with_columns(k=pl.col("stat").str.slice(2))
-    a = x.filter(~pl.col("k").str.starts_with("i10_")).with_columns(
+    a = x.filter(~pl.col("k").str.starts_with("i10_") & ~pl.col("k").str.starts_with("i5_")).with_columns(
         slot=pl.col("k").str.split("_").list.get(0), f=pl.col("k").str.split("_").list.get(1))
-    b = x.filter(pl.col("k").str.starts_with("i10_")).with_columns(
+    b = x.filter(pl.col("k").str.starts_with("i10_") | pl.col("k").str.starts_with("i5_")).with_columns(
         slot=pl.col("k").str.split(":").list.get(1), f=pl.col("k").str.split(":").list.get(0))
     m = pl.concat([a.select("game_id", "team", "slot", "f", "mean"), b.select("game_id", "team", "slot", "f", "mean")])
     m = m.filter(pl.col("slot").is_in(list(GROUP))).pivot(on="f", index=["game_id", "team", "slot"], values="mean").fill_null(0)
     m = m.rename({"anytd": "p"})
-    for c in ("td", "car", "tgt", "i10_car", "i10_tgt", "i10_td"):
+    for c in ("td", "car", "tgt", "i10_car", "i10_tgt", "i10_td", "i5_car", "i5_tgt"):
         if c not in m.columns:
             m = m.with_columns(pl.lit(0.0).alias(c))
-    m = m.select("game_id", "team", "slot", "p", "td", "car", "tgt", "i10_car", "i10_tgt", "i10_td")
+    m = m.select("game_id", "team", "slot", "p", "td", "car", "tgt", "i10_car", "i10_tgt", "i10_td", "i5_car", "i5_tgt")
     r = pl.read_parquet(OUT / f"{s}_real.parquet")
     return m, r
 

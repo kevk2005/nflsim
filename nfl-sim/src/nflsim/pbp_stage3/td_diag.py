@@ -73,6 +73,8 @@ def w_ext(items, sims, flag):
                     continue
                 t_ = tal[s]
                 t_[f"i10_{key}:{sl_}"] = t_.get(f"i10_{key}:{sl_}", 0) + 1
+                if x["yl"] <= 5:                      # inside the 5 (user 2026-12-09)
+                    t_[f"i5_{key}:{sl_}"] = t_.get(f"i5_{key}:{sl_}", 0) + 1
                 if "TOUCHDOWN" in d:
                     t_[f"i10_td:{sl_}"] = t_.get(f"i10_td:{sl_}", 0) + 1
         for side in (0, 1):
@@ -114,9 +116,9 @@ def real_side(gid: list[str]) -> pl.DataFrame:
     pas = pbp.filter((pl.col("play_type") == "pass") & pl.col("receiver_player_id").is_not_null())
     i10 = pl.concat([
         run.group_by("game_id", pl.col("rusher_player_id").alias("player_id")).agg(
-            i10_car=pl.len(), i10_td_r=((pl.col("touchdown") == 1) & (pl.col("td_player_id") == pl.col("rusher_player_id"))).sum()),
+            i10_car=pl.len(), i5_car=(pl.col("yardline_100") <= 5).sum(), i10_td_r=((pl.col("touchdown") == 1) & (pl.col("td_player_id") == pl.col("rusher_player_id"))).sum()),
         pas.group_by("game_id", pl.col("receiver_player_id").alias("player_id")).agg(
-            i10_tgt=pl.len(), i10_td_p=((pl.col("touchdown") == 1) & (pl.col("td_player_id") == pl.col("receiver_player_id"))).sum()),
+            i10_tgt=pl.len(), i5_tgt=(pl.col("yardline_100") <= 5).sum(), i10_td_p=((pl.col("touchdown") == 1) & (pl.col("td_player_id") == pl.col("receiver_player_id"))).sum()),
     ], how="diagonal_relaxed").group_by("game_id", "player_id").agg(pl.all().sum())
     a = ps.join(i10, on=["game_id", "player_id"], how="full", coalesce=True).fill_null(0)
     tm = pl.concat([ps.select("game_id", "player_id", "team"),
@@ -130,7 +132,8 @@ def real_side(gid: list[str]) -> pl.DataFrame:
     return a.group_by("game_id", "team", "slot").agg(
         car=pl.col("carries").sum(), tgt=pl.col("targets").sum(), td=pl.col("td").sum(),
         anytd=(pl.col("td").max() >= 1).cast(pl.Float64), i10_car=pl.col("i10_car").sum(),
-        i10_tgt=pl.col("i10_tgt").sum(), i10_td=pl.col("i10_td").sum(), n=pl.len())
+        i10_tgt=pl.col("i10_tgt").sum(), i10_td=pl.col("i10_td").sum(), i5_car=pl.col("i5_car").sum(),
+        i5_tgt=pl.col("i5_tgt").sum(), n=pl.len())
 
 
 def run(capped: bool, workers: int) -> None:
