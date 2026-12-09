@@ -186,6 +186,40 @@ def is_final(season: int, week: int, fdir: Path, data: Path) -> tuple[bool, str]
     return True, "final"
 
 
+OWN_TOL = pd.Timedelta(minutes=5)
+FALLBACK_WINDOW = {"close": pd.Timedelta(hours=3), "final": pd.Timedelta(minutes=30), "early": None}
+
+
+def own_lines(L: pd.DataFrame, P: pd.DataFrame | None, pull: str) -> tuple[pd.DataFrame, dict]:
+    """Game-line rows of one label, one snapshot per game (grader fix, user 2026-12-09; diagnostics/
+    v1_grader_lines_plan.md). Each /odds call returns every listed game and stores them all under the call's label, so a
+    label holds in-game odds and other games' (often days-old) snapshots. Keep, per game, the snapshot taken in that
+    game's own prop pull of the same label (line pulled_at within 5 min of the game's prop pulled_at); if the game has
+    no such prop pull, the latest snapshot of the label before kickoff and within the label's window. Never a row
+    pulled at or after kickoff. Returns (rows, {game_id: "own pull" | "fallback" | "none"})."""
+    x = L[L["pull"] == pull].copy()
+    x["pulled_at"] = pd.to_datetime(x["pulled_at"], utc=True)
+    x = x[x["pulled_at"] < pd.to_datetime(x["commence_time"], utc=True)]
+    own = {}
+    if P is not None and len(P):
+        pp = P[P["pull"] == pull]
+        own = pd.to_datetime(pp["pulled_at"], utc=True).groupby(pp["game_id"]).max().to_dict()
+    keep, src = [], {}
+    for gid, y in x.groupby("game_id"):
+        t = own.get(gid)
+        z = y[(y["pulled_at"] - t).abs() <= OWN_TOL] if t is not None else y.iloc[0:0]
+        if len(z):
+            z, src[gid] = z[z["pulled_at"] == z["pulled_at"].max()], "own pull"
+        else:
+            w = FALLBACK_WINDOW.get(pull)
+            ko = pd.to_datetime(y["commence_time"], utc=True)
+            z = y if w is None else y[y["pulled_at"] >= ko - w]
+            z = z[z["pulled_at"] == z["pulled_at"].max()] if len(z) else z
+            src[gid] = "fallback" if len(z) else "none"
+        keep.append(z)
+    return (pd.concat(keep) if keep else x.iloc[0:0]), src
+
+
 def grade_games(season: int, week: int, fdir: Path, data: Path) -> pd.DataFrame:
     g = pd.read_csv(fdir / f"week{week:02d}_games.csv")
     sch = pd.read_parquet(data / "raw" / "schedules" / f"{season}.parquet")[["game_id", "home_score", "away_score"]]
@@ -195,8 +229,11 @@ def grade_games(season: int, week: int, fdir: Path, data: Path) -> pd.DataFrame:
     if lp.exists():
         L = pd.read_parquet(lp)
         L = L[L["game_id"].isin(g["game_id"])]
+        pp = data / "forward_odds" / str(season) / "market_props.parquet"
+        P = pd.read_parquet(pp, columns=["game_id", "pull", "pulled_at"]) if pp.exists() else None
         for pull in ("early", "close"):
-            x = L[L["pull"] == pull]
+            x, src = own_lines(L, P, pull)
+            g[f"{pull}_lines_source"] = g["game_id"].map(src).fillna("none")
             sp = x[(x["market"] == "spreads") & (x["team"] == x["home_team"])].groupby("game_id")["point"].median()
             tt = x[(x["market"] == "totals") & (x["outcome"] == "Over")].groupby("game_id")["point"].median()
             g[f"{pull}_spread_home"] = g["game_id"].map(sp)        # home handicap (negative = home favored)

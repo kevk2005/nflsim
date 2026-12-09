@@ -66,3 +66,22 @@ def test_not_final(tmp_path):
                  ).to_parquet(data / "raw" / "schedules" / "2026.parquet")
     ok, why = FG.is_final(2026, 14, fdir, data)
     assert not ok and gid in why
+
+
+def test_own_lines_keeps_the_games_own_snapshot():
+    import pandas as pd
+    from nflsim.forward_grade import own_lines
+    ko = "2026-12-06T18:00:00Z"
+    def row(t, pt, pull="close", gid="G"):
+        return {"game_id": gid, "pull": pull, "pulled_at": t, "commence_time": ko, "market": "spreads", "point": pt}
+    L = pd.DataFrame([row("2026-12-04T09:00:00Z", -3.0),        # another game's pull, days early
+                      row("2026-12-06T16:30:05Z", -4.0),        # the game's own close pull
+                      row("2026-12-06T21:00:00Z", 10.0),        # in-game (a later game's pull)
+                      row("2026-12-06T17:40:00Z", -5.0, gid="H")])   # game H: no prop pull -> fallback
+    P = pd.DataFrame({"game_id": ["G"], "pull": ["close"], "pulled_at": ["2026-12-06T16:30:00Z"]})
+    x, src = own_lines(L, P, "close")
+    assert src == {"G": "own pull", "H": "fallback"}
+    assert sorted(x["point"]) == [-5.0, -4.0]
+    # no props at all: G falls back to its latest pre-kickoff snapshot within 3 h, never the in-game row
+    x, src = own_lines(L, None, "close")
+    assert src["G"] == "fallback" and x.loc[x.game_id == "G", "point"].tolist() == [-4.0]
