@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import app_support as A
 from . import odds as O
 from .markets import LOSS, PUSH, VOID, WIN, grade
 
@@ -150,7 +151,7 @@ def summary(g, names: dict | None = None, extra: dict | None = None) -> dict:
         "qb": {side: {"id": fr.get(f"{side}_qb_id"), "source": fr.get(f"{side}_qb_source"),
                       "name": names.get(fr.get(f"{side}_qb_id"), fr.get(f"{side}_qb_id"))}
                for side in ("home", "away")},
-        "pteam": pteam, "ppos": ppos,
+        "pteam": pteam, "ppos": ppos, "pslot": A.starter_slots(g.players.teams),
         "anchor": g.anchor, "missing": list(g.missing),
     }
     out.update(extra or {})

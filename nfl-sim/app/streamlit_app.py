@@ -1079,9 +1079,11 @@ with TAB_PROPS:
                             f"<div class='edge-foot'>model {r['p_win']:.0%} vs book {r['book_p']:.0%}</div></div>",
                             unsafe_allow_html=True)
                 # One card per player and market: the other side of the same bet is just its mirror.
-                # Low-reliability markets (anytime TD) never get a card, in every Mode. Cards use the
-                # books' most common line only.
-                dg = A.gap_card_rows(has_model[has_model["modal"] & ~has_model["alternate"]])
+                # Low-reliability markets (anytime TD) never get a card, in every Mode, and player props
+                # get one only for starters (QB1, RB1, WR1-2, TE1). Cards use the books' most common line only.
+                _pslot = (dict(zip(v22_props["player_id"], v22_props["slot"])) if IS_V22 and len(v22_props)
+                          else (SUM or {}).get("pslot") if not IS_V22 else {})
+                dg = A.gap_card_rows(has_model[has_model["modal"] & ~has_model["alternate"]], _pslot)
                 _k = dg["player_id"].fillna(dg["label"]).astype(str) + "|" + dg["market"].astype(str)
                 hi = dg.assign(_k=_k)[dg["edge"] > 0.01].sort_values("edge", ascending=False).drop_duplicates("_k")
                 if len(hi):
@@ -1111,6 +1113,8 @@ with TAB_PROPS:
                 if (disp["note"] != "").any():
                     st.caption("⚠️ Anytime TD: low reliability. In backtests the model overrates backups and "
                                "underrates main scorers, so these rows are left out of the gap cards above.")
+                st.caption("Gap cards show player props for starters only (QB1, RB1, WR1-2, TE1); backups' props "
+                           "are in this table.")
                 cc = {
                     "label": st.column_config.TextColumn("Bet", width="large"),
                     "market": st.column_config.TextColumn("Market"),

@@ -354,7 +354,20 @@ def test_team_identity_and_record():
 
 
 def test_anytime_td_low_reliability():
-    d = pd.DataFrame({"market": ["anytime td", "receiving yards", "Moneyline"], "edge": [0.06, 0.02, 0.05]})
-    assert list(A.gap_card_rows(d)["market"]) == ["receiving yards", "Moneyline"]
+    d = pd.DataFrame({"market": ["anytime td", "receiving yards", "Moneyline"], "edge": [0.06, 0.02, 0.05],
+                      "player_id": ["w1", "w1", None]})
+    assert list(A.gap_card_rows(d, {"w1": "WR1"})["market"]) == ["receiving yards", "Moneyline"]
+
+
+def test_gap_cards_starters_only():
+    from types import SimpleNamespace as N
+    tp = N(team="KC", qb_id="q1", ids=["q1", "q2", "r1", "r2", "w1", "w2", "w3", "t1", "t2", "u"],
+           position=["QB", "QB", "RB", "RB", "WR", "WR", "WR", "TE", "TE", "WR"], rank=[1, 2, 1, 2, 1, 2, 3, 1, 2, 9])
+    ps = A.starter_slots({"home": tp})
+    assert ps == {"q1": "QB1", "r1": "RB1", "w1": "WR1", "w2": "WR2", "t1": "TE1"}
+    d = pd.DataFrame({"market": ["spread", "receiving yards", "receiving yards", "rushing yards", "receptions"],
+                      "player_id": [None, "w2", "w3", "r2", "t1"]})
+    assert list(A.gap_card_rows(d, ps)["player_id"].fillna("-")) == ["-", "w2", "t1"]
+    assert list(A.gap_card_rows(d, None)["market"]) == ["spread"]       # old summary: game lines only
     assert A.reliability_note("anytime td").startswith("low reliability: model overrates backups")
     assert A.reliability_note("Moneyline") == ""

@@ -48,9 +48,34 @@ def reliability_note(market: str) -> str:
     return LOW_RELIABILITY.get(str(market), "")
 
 
-def gap_card_rows(d: pd.DataFrame) -> pd.DataFrame:
-    """Rows eligible for the 'Biggest gaps' cards: low-reliability markets left out."""
-    return d[~d["market"].astype(str).isin(LOW_RELIABILITY)]
+# Player props get a 'Biggest gaps' card only for starters (user 2026-12-09: backups' cards lost in week 13).
+STARTER_SLOTS = {"QB1", "RB1", "WR1", "WR2", "TE1"}
+
+
+def starter_slots(teams) -> dict:
+    """player_id -> QB1 / RB1 / WR1 / WR2 / TE1 for a site simulation's rosters (`PlayerSim.teams`): QB1 = the
+    team's expected passer, others by depth-chart rank within position. Everyone else is left out."""
+    out = {}
+    for tp in teams.values():
+        if tp.qb_id:
+            out[tp.qb_id] = "QB1"
+        for pid, pos, rk in zip(tp.ids, tp.position, tp.rank):
+            r = int(rk)
+            if pos == "RB" and r == 1:
+                out.setdefault(pid, "RB1")
+            elif pos == "WR" and r in (1, 2):
+                out.setdefault(pid, f"WR{r}")
+            elif pos == "TE" and r == 1:
+                out.setdefault(pid, "TE1")
+    return out
+
+
+def gap_card_rows(d: pd.DataFrame, pslot: dict | None) -> pd.DataFrame:
+    """Rows eligible for the 'Biggest gaps' cards: low-reliability markets left out, and player props only for
+    starters (`pslot`: player_id -> slot; unknown or missing = no card, so an old summary shows game lines only)."""
+    d = d[~d["market"].astype(str).isin(LOW_RELIABILITY)]
+    slot = d["player_id"].map(pslot or {})
+    return d[d["player_id"].isna() | slot.isin(STARTER_SLOTS)]
 
 
 def alt_cost_per_game(regions: int = 1) -> int:
