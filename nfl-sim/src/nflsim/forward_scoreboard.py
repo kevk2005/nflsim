@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -93,6 +94,20 @@ def grade_run(run: dict, week: int, data: Path, ko: pd.Series) -> tuple[pd.DataF
     if len(p):
         p = p.assign(version=run["version"], mode=run["mode"], week=week)
     return p, late
+
+
+def prekick_data(data: Path, ko: pd.Series, tmp: Path) -> tuple[Path, int]:
+    """Drop prop rows pulled at or after their game's kickoff (in-game odds; user 2026-12-09). Returns the data
+    folder to grade from (a filtered temp copy if any row was dropped, else the original) and the count dropped."""
+    f = data / "forward_odds" / str(SEASON) / "market_props.parquet"
+    m = pd.read_parquet(f)
+    k = m["game_id"].map(ko)
+    bad = k.notna() & (pd.to_datetime(m["pulled_at"], utc=True) >= pd.to_datetime(k, utc=True))
+    if not bad.any():
+        return data, 0
+    shutil.copytree(data, tmp / "data")
+    m[~bad].to_parquet(tmp / "data" / "forward_odds" / str(SEASON) / "market_props.parquet", index=False)
+    return tmp / "data", int(bad.sum())
 
 
 def ll(p, y):
@@ -169,7 +184,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     OF.PlayerMapper = _Mapper(a.data)        # mapper on the copied rosters / roles (this process only)
     ko = kickoffs(a.data)
+    tmpd = tempfile.TemporaryDirectory()
+    a.data, n_post = prekick_data(a.data, ko, Path(tmpd.name))
     allp, notes, clvs, late_clv = [], [], [], []
+    notes.append(f"- Prop rows pulled at or after their game's kickoff, dropped before grading: {n_post}")
     for w in a.weeks:
         pt = pull_times(a.data, w)
         notes.append(f"- Week {w} pulls (UTC): " + "; ".join(f"{k} {v[0]:%a %d %H:%M}-{v[1]:%a %d %H:%M}" for k, v in sorted(pt.items())))
