@@ -73,3 +73,20 @@ Either way: regrade week 13 (and 14 once graded) and report old vs new.
 
 ## Effort (estimate)
 About 1 h to build and test option 1 on the PC, plus a server switch outside the blocked windows (about 15 min).
+
+## Built (user GO 2026-12-09: PC only, report only, no server switch)
+- Branch `v1-grader-lines`, tag **`pbp-forward-v1-grade1` = `3cb4d57`** = `92135e8` + the grader change + a test. Local
+  only: not pushed, not deployed. Engine and config unchanged; `forward.frozen_ok()` passes (tag pbp-forward-v1).
+- New: `forward_grade.own_lines`. Each game uses the snapshot from its own prop pull of the same label (within 5 min);
+  otherwise the label's latest pre-kickoff snapshot inside the window (close 3 h, early any); never a post-kickoff row.
+  Output gains `early_lines_source` / `close_lines_source`.
+- **Week 13 regrade** (copied odds, Dec 8): all 13 games use their own pull, for both early and close.
+  - Close lines change in the games listed above (CAR_MIN, DAL_SEA spread; HOU_PIT, JAX_CHI, DAL_SEA total).
+  - **Second effect found:** the old moneyline step keeps a book only if it has exactly 2 rows. With several
+    snapshots per label, 6 of 13 games (BUF_NE, CAR_MIN, HOU_PIT, MIA_DEN, PHI_ARI, DAL_SEA) had **no** market win
+    probability, so v1's market Brier covered only 7 games.
+  - After the fix, 13 games: market Brier 0.228 vs the sim's 0.226. On the old 7 games: sim 0.207, market 0.2067
+    old / 0.2065 new.
+  - Mean |close spread - margin| 9.39 -> 9.50; |close total - total| 11.02 -> 10.92.
+- Deploying it is a separate GO: a git-archive switch of `~/nflsim` to the tag, outside the blocked windows, with a
+  rollback script. The forward_weekly cron line stays the same.
