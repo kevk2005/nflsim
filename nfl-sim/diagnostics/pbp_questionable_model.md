@@ -1,5 +1,17 @@
 # Questionable-player model Q1 / Q2 (report only; plan docs/questionable_model_plan.md)
 
+## Summary
+- **Q1 is chosen under the plan's rule.** On 2025, Q2 (adds injury type) scores slightly better than Q1 but not by
+  1 SE (Brier -0.0017, SE 0.0036).
+- **Q1 vs today's `[q_active]`:** a small gain on 2025 and 2026, not significant. Both are far better than treating
+  Questionable as "plays" (2025 Brier 0.218 vs 0.323).
+- **Questionable players who do play get less work** than their usual, relative to unlisted players (2022-25, 959
+  player-games): snap share -14% (SE 2%), targets -22% (SE 4%), carries -27% (SE 6%). The sim gives them their full
+  share today. That's a candidate for a separate usage-multiplier plan judged under the rule; nothing is built.
+- About 22% of Questionable players who "played" had fewer than 10 offensive snaps in 2025 (label caveat from the
+  plan).
+- Nothing is wired in; no config changed.
+
 **Adoption rule (set in the plan): Q2 replaces Q1 only if its 2025 Brier is lower by more than 1 SE.** 2025: Q2 - Q1 Brier = -0.0017 (SE 0.0036), so **Q1**. Report only: nothing is wired in.
 
 Walk-forward: season s fit on s-3 .. s-1 with 2021 dropped (the plan's suggested default, following availability; affects the 2024 split). Q2's penalty by leave-one-season-out on the fit seasons: 2023 lambda 10, 2024 lambda 3, 2025 lambda 3, 2026 lambda 3.
