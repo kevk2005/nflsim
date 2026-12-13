@@ -6,6 +6,11 @@ Backtest: walk-forward, 2024-25 and 2026 weeks 1-13, 1,000 sims per game, both s
 pulls; read after the blind lock (`pbp-blind-2026-w01-13`, Dec 6). The per-card list with prices is kept out of
 git (scratchpad).
 
+**Correction (2026-12-13, later):** the backtest here imported the main checkout's `nflsim` (stage3-qb code and
+data), not the site worktree's. The Windows path list `src:...` was ignored. The player layer (`players.py`) is
+byte-identical in both, and a spot check of one game gives 6.63 vs 6.67 QB rush attempts (home score 29.30 vs
+29.31), so the findings stand. The R1/R2 test (`diagnostics/qb_rush_fix.md`) reruns the baseline on the site code.
+
 ## Summary
 - **The premise needs one correction.** Today's 111 QB1 cards (v1 Modes) are mostly *passing* markets: 69 passing
   (completions 27, attempts 21, yards 21, TDs 2) and 40 rushing (yards 28, attempts 12). 25 of the 28 starters have
