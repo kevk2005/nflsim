@@ -26,17 +26,16 @@ MODES = ("independent", "market_anchored")
 ARCHIVE = Path(os.environ.get("NFLSIM_SITE_CARDS", Path.home() / "site_cards_archive"))
 
 
-def cards(priced: pd.DataFrame, pslot: dict | None) -> pd.DataFrame:
-    """The page's default 'Biggest gaps' cards for one game and Mode (streamlit_app, props panel)."""
+def cards(priced: pd.DataFrame, pslot: dict | None, how: str = "gap") -> pd.DataFrame:
+    """The page's default 'Biggest gaps' cards for one game and Mode (streamlit_app, props panel).
+    how: card ranking option (app_support.CARD_RANKS); "gap" (default) is the page's ranking."""
     if priced.empty:
         return priced
     d = priced[priced["priceable"] | ~priced["offered"]]
     d = d[d["modal"] & ~d["alternate"]]
     has = d[d["offered"] & d["p_win"].notna()]
     dg = A.gap_card_rows(has, pslot)
-    k = dg["player_id"].fillna(dg["label"]).astype(str) + "|" + dg["market"].astype(str)
-    hi = dg.assign(_k=k)[dg["edge"] > 0.01].sort_values("edge", ascending=False).drop_duplicates("_k")
-    return hi.head(6).drop(columns=["_k"])
+    return A.rank_cards(dg, pslot, how).head(6)
 
 
 def run(now: pd.Timestamp, archive: Path) -> int:

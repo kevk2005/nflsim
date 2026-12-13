@@ -1084,8 +1084,7 @@ with TAB_PROPS:
                 _pslot = (dict(zip(v22_props["player_id"], v22_props["slot"])) if IS_V22 and len(v22_props)
                           else (SUM or {}).get("pslot") if not IS_V22 else {})
                 dg = A.gap_card_rows(has_model[has_model["modal"] & ~has_model["alternate"]], _pslot)
-                _k = dg["player_id"].fillna(dg["label"]).astype(str) + "|" + dg["market"].astype(str)
-                hi = dg.assign(_k=_k)[dg["edge"] > 0.01].sort_values("edge", ascending=False).drop_duplicates("_k")
+                hi = A.rank_cards(dg, _pslot, A.card_rank_option())   # NFLSIM_CARD_RANK, default "gap"
                 if len(hi):
                     st.markdown("<div class='sec'>🔥 Biggest gaps vs the book<small>model's chance minus the "
                                 f"books' median no-vig chance ({BOOKS_TXT})</small></div>", unsafe_allow_html=True)

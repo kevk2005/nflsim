@@ -27,7 +27,8 @@ from .ingest import PROCESSED
 K_DB = 50.0          # [qb_scramble] K (dropbacks)
 HALFLIFE = 32.0      # [qb_scramble] halflife (games)
 CARRY = 1.0          # [qb_scramble] carry (last season's weight)
-VARIANTS = (None, "R1", "R2")
+VARIANTS = (None, "R1", "R2", "R1b", "R2b")
+LOW_RUN = 1.5      # R2b: designed carries a game over the last 10 games below this -> sneak prior
 TABLE = PROCESSED / "qb_rush_games.parquet"
 
 
@@ -93,8 +94,14 @@ class QBRush:
         x, n = float((w * h["scrambles"]).sum()), float((w * h["dropbacks"]).sum())
         return (x + K_DB * lg) / (n + K_DB)
 
-    def ratio(self, qb_id, cutoff, season: int) -> float:
-        return self.rate(qb_id, cutoff, season) / self.league(season)
+    def league_window(self, cutoff, season: int) -> float:
+        """R1b: pooled scrambles / dropbacks of all QB-games this season and last, dated before the cutoff."""
+        h = self.t[(self.t["day"] < pd.Timestamp(cutoff)) & (season - self.t["season"] <= 1)]
+        return float(h["scrambles"].sum() / max(h["dropbacks"].sum(), 1))
+
+    def ratio(self, qb_id, cutoff, season: int, same_window: bool = False) -> float:
+        den = self.league_window(cutoff, season) if same_window else self.league(season)
+        return self.rate(qb_id, cutoff, season) / den
 
     def sneak_prior(self, cutoff, season: int) -> np.ndarray:
         key = (pd.Timestamp(cutoff), int(season))

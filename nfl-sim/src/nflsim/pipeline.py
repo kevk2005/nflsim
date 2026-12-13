@@ -89,13 +89,26 @@ def _independent_sim(ctx, team_model, mu, row, cutoff, n_sims, seed, bootstrap_r
                    "inj_margin": a.base_margin, "inj_converged": a.converged}
 
 
+def _qb_prior(ctx, qb_rush, qprior, qb_id, cutoff):
+    """R2: sneak prior for every QB; R2b: only for a starter averaging < LOW_RUN designed carries in his last
+    10 games before the cutoff (no history counts as low)."""
+    if qprior is None or qb_rush != "R2b":
+        return qprior
+    from .qb_rush import LOW_RUN
+    h = ctx.hist_by_player.get(qb_id) if isinstance(qb_id, str) else None
+    if h is None:
+        return qprior
+    h = h[h["gameday"] < pd.Timestamp(cutoff)].tail(10)
+    return qprior if h.empty or float(h["carries"].fillna(0).mean()) < LOW_RUN else None
+
+
 def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0,
                   cutoff=None, team_model: TeamModel | None = None,
                   bootstrap_rng: np.random.Generator | None = None,
                   mode: str = "independent", home_spread: float | None = None,
                   total: float | None = None, qb_exits: bool = True,
                   as_of: pd.Timestamp | None = None, pass_shock: float = 0.0,
-                  m5=None, qb_rush: str | None = None) -> SimulatedGame:
+                  m5=None, qb_rush: str | None = None, pass_tilt: bool = False) -> SimulatedGame:
     """Simulate one game. Models are fit on data dated before `cutoff`
     (default: the game day). With `bootstrap_rng`, the drive model and every
     player's usage history are bootstrap-resampled (one model-uncertainty draw).
@@ -117,7 +130,10 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
     from after kickoff are never used, whatever as_of is.
 
     qb_rush: None (default, unchanged), "R1" (per-QB scramble rate) or "R2" (R1 + QB
-    sneak-heavy designed-run yard prior); see qb_rush.py."""
+    sneak-heavy designed-run yard prior); R1b / R2b: the same with the league rate over the QB's own window,
+    R2b's prior only for QBs averaging < 1.5 designed carries over their last 10 games; see qb_rush.py.
+
+    pass_tilt: per-team fixed pass-share tilt from the team's last 16 games (pass_tilt.py); False = off."""
     from .anchor import MODES, describe, get_line, solve_anchor
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
@@ -135,7 +151,7 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
                                     m5=m5)
     pri = ctx.priors(cutoff, row["season"])
     qbr = ctx.qbr() if qb_rush else None
-    qprior = qbr.sneak_prior(cutoff, int(row["season"])) if qb_rush == "R2" else None
+    qprior = qbr.sneak_prior(cutoff, int(row["season"])) if qb_rush in ("R2", "R2b") else None
     teams = {}
     for side, t in ((0, row["home_team"]), (1, row["away_team"])):
         side_name = "home" if side == 0 else "away"
@@ -145,11 +161,16 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
                                        rng=bootstrap_rng, hist_by_player=ctx.hist_by_player,
                                        qb2_id=qb2 if isinstance(qb2, str) else None,
                                        p_play=ctx.p_play if team_model.opts.player_avail else None,
-                                       qb_bins_prior=qprior)
+                                       qb_bins_prior=_qb_prior(ctx, qb_rush, qprior, row[f"{side_name}_qb_id"], cutoff))
         if qbr is not None and teams[side].qb_id:
-            teams[side].scr_mult = qbr.ratio(teams[side].qb_id, cutoff, int(row["season"]))
+            teams[side].scr_mult = qbr.ratio(teams[side].qb_id, cutoff, int(row["season"]),
+                                             same_window=qb_rush in ("R1b", "R2b"))
     mu = replace(matchup_from_features(row, team_model), qb_exits=bool(qb_exits),
                  pass_shock=float(pass_shock))
+    if pass_tilt:
+        from .pass_tilt import team_tilt
+        mu = replace(mu, pass_tilt=(team_tilt(ctx.drives, team_model.pace, row["home_team"], cutoff),
+                                    team_tilt(ctx.drives, team_model.pace, row["away_team"], cutoff)))
     info = {"mode": "independent"}
     if mode == "market_anchored":
         grow = ctx.games[ctx.games["game_id"] == game_id].iloc[0]

@@ -45,6 +45,9 @@ class Matchup:
     # simulation, and every drive's template is drawn with pass-share tilt
     # pass_shock * z. 0 = off.
     pass_shock: float = 0.0
+    # Per-team fixed pass-share tilt (home, away), added to the shock (overnight P2,
+    # pass_tilt.py). (0, 0) = off.
+    pass_tilt: tuple = (0.0, 0.0)
     # Milestone 5 (qb_avail): P(expected starter plays), (home, away), from the
     # final injury report. Where he is ruled out pregame the backup plays the whole
     # game. 1.0 = always plays (the default, and the pre-M5 behavior).
@@ -192,6 +195,9 @@ def simulate(tm: TeamModel, mu: Matchup, n_sims: int = 2000, seed: int | None = 
     # main stream (and so the simulation with the shock off) is unchanged.
     shock = (mu.pass_shock * np.random.default_rng(None if seed is None else [seed, 7])
              .standard_normal((n, 2))) if mu.pass_shock else None
+    if tuple(mu.pass_tilt) != (0.0, 0.0):
+        base = np.broadcast_to(np.asarray(mu.pass_tilt, float), (n, 2))
+        shock = base.copy() if shock is None else shock + base
     log = []
     drv = []    # per-step (sims, offense side, outcome, start yl, template uid, half)
 

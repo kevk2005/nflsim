@@ -51,6 +51,47 @@ def reliability_note(market: str) -> str:
 # Player props get a 'Biggest gaps' card only for starters (user 2026-12-09: backups' cards lost in week 13).
 STARTER_SLOTS = {"QB1", "RB1", "WR1", "WR2", "TE1"}
 
+# Card ranking options (overnight plan 2026-12-13, item 4), off by default ("gap" = today's ranking).
+#  "uncertainty": gap / u, u = the market's 2024-25 error spread relative to the model's own claim on starters
+#                 (sqrt(mean (y - p)^2) / sqrt(mean p(1 - p)) at the walk-forward median and fixed lines,
+#                 prop_wf_props_noexits 2024-25; QB1 and other starters separately). No 2026 data.
+#  "qb_cap":      at most QB_CAP QB1 prop cards per game, the rest by gap.
+CARD_RANKS = ("gap", "uncertainty", "qb_cap")
+QB_CAP = 2
+U_MARKET = {("completions", "QB"): 1.005, ("pass attempts", "QB"): 1.006, ("passing tds", "QB"): 1.023,
+            ("passing yards", "QB"): 1.026, ("rushing yards", "QB"): 0.993, ("receiving yards", "skill"): 1.002,
+            ("receptions", "skill"): 0.999, ("rush attempts", "skill"): 0.997, ("rushing yards", "skill"): 1.012}
+
+
+def card_key(dg, pslot: dict | None, how: str = "gap"):
+    """Sort key for 'Biggest gaps' rows (higher first)."""
+    if how == "uncertainty":
+        grp = dg["player_id"].map(pslot or {}).eq("QB1").map({True: "QB", False: "skill"})
+        u = [U_MARKET.get((str(m), g), 1.0) for m, g in zip(dg["market"], grp)]
+        return dg["edge"] / u
+    return dg["edge"]
+
+
+def card_rank_option() -> str:
+    """The page's card ranking, from NFLSIM_CARD_RANK (default "gap", today's ranking)."""
+    import os
+    how = os.environ.get("NFLSIM_CARD_RANK", "gap")
+    return how if how in CARD_RANKS else "gap"
+
+
+def rank_cards(dg, pslot: dict | None, how: str = "gap"):
+    """'Biggest gaps' rows above 1 point, one per player (or label) and market, best first; with "qb_cap" at most
+    QB_CAP QB1 prop rows are kept. The caller takes the top 6."""
+    if how not in CARD_RANKS:
+        raise ValueError(f"how must be one of {CARD_RANKS}")
+    k = dg["player_id"].fillna(dg["label"]).astype(str) + "|" + dg["market"].astype(str)
+    hi = dg.assign(_k=k, _s=card_key(dg, pslot, how))[dg["edge"] > 0.01]
+    hi = hi.sort_values("_s", ascending=False, kind="stable").drop_duplicates("_k")
+    if how == "qb_cap":
+        qb = hi["player_id"].map(pslot or {}).eq("QB1")
+        hi = hi[~qb | (qb.cumsum() <= QB_CAP)]
+    return hi.drop(columns=["_k", "_s"])
+
 
 def starter_slots(teams) -> dict:
     """player_id -> QB1 / RB1 / WR1 / WR2 / TE1 for a site simulation's rosters (`PlayerSim.teams`): QB1 = the
