@@ -16,6 +16,9 @@ betmgm = "BetMGM"
 n_sims = 10000
 seed = 0
 modes = ["independent", "market_anchored"]
+# Per-game passing shock sd (simulator.PASS_SHOCK_SD = 0.4 when on); 0.0 = off. Overnight 2026-12-13 test (P1):
+# QB passing coverage 0.72-0.73 -> 0.77-0.79 on 2024-25 and 2022-23; skill-player ranges slightly wider.
+pass_shock = 0.0
 
 [job]
 # Quiet windows (UTC, "HH:MM-HH:MM", optional weekday list Mon..Sun): no simulation starts inside one.

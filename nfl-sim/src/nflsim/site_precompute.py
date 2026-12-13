@@ -216,6 +216,7 @@ def run(args) -> dict:
     bks = SO.books(cfg)
     sim_cfg, job_cfg = cfg.get("sim", {}), cfg.get("job", {})
     n, seed = int(sim_cfg.get("n_sims", 10000)), int(sim_cfg.get("seed", 0))
+    pshock = float(sim_cfg.get("pass_shock", 0.0))   # per-game passing shock sd; 0 = off (overnight P1)
     modes = list(sim_cfg.get("modes", ["independent", "market_anchored"]))
     now = pd.Timestamp(args.now) if args.now else pd.Timestamp.now(tz="UTC")
     root = Path(args.out) if args.out else SR.RESULTS
@@ -266,7 +267,7 @@ def run(args) -> dict:
         ts = time.time()
         sp, tot = t["line"]
         kw = {"home_spread": sp, "total": tot} if mode == "market_anchored" else {}
-        g = simulate_game(ctx, gid, n, seed=seed, mode=mode, qb_exits=qbx, pass_shock=0.0, **kw)
+        g = simulate_game(ctx, gid, n, seed=seed, mode=mode, qb_exits=qbx, pass_shock=pshock, **kw)
         if mode == "market_anchored":
             _label_anchor(g, bks, boards[gid])
         SR.save_sim(g, mode, root)
