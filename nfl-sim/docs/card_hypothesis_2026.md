@@ -52,3 +52,10 @@ into it. Per-card rows hold prices: they stay out of git.
   between the two is reported.
 - **Model versions:** the site's model (v1 engine, independent / market_anchored) can change during the test only
   through data refreshes. Any code change to the site's model or cards is noted in the weekly table.
+
+## Archive log (records only; the hypothesis above is unchanged)
+- 2026-12-13 07:36 UTC: archive cron live (kevin, `12,27,42,57 * * * *`); site deployed at 441f950 (starter-only
+  cards) the same minute. First snapshot 07:42 UTC: 168 cards, 14 games, 0 non-starter prop cards.
+- **Missing: 2026_14_MIN_NE** (Thursday Dec 10, kicked off 2026-12-11 01:15 UTC), before the archive started. Not
+  rebuilt; left out of the test and listed as missing in every weekly table. Every game from Sunday Dec 13 on is
+  captured.
