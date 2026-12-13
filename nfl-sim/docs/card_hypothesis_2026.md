@@ -59,3 +59,13 @@ into it. Per-card rows hold prices: they stay out of git.
 - **Missing: 2026_14_MIN_NE** (Thursday Dec 10, kicked off 2026-12-11 01:15 UTC), before the archive started. Not
   rebuilt; left out of the test and listed as missing in every weekly table. Every game from Sunday Dec 13 on is
   captured.
+
+## Model change log (user 2026-12-13; the hypothesis above is unchanged)
+Any change to the site's model or card code during the test period (weeks 14-18) is logged here with its date and
+time (UTC), commit and which Modes it affects. Each archived card carries the model version it was made with, from
+the site job's run time and this log. The weekly table then reports results by model version as well as overall.
+The decision after week 18 is still made once, on the overall cumulative row, as registered.
+
+| date (UTC) | change | commit | Modes |
+|---|---|---|---|
+| 2026-12-13 07:36 | starting version for the test: v1 drive model, starter-only cards | 441f950 | independent, market_anchored |
