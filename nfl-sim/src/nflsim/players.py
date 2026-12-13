@@ -260,6 +260,8 @@ def build_all(verbose=True):
     plays.to_parquet(PROCESSED / "drive_plays.parquet", index=False)
     player_games.to_parquet(PROCESSED / "player_games.parquet", index=False)
     roles.to_parquet(PROCESSED / "roles.parquet", index=False)
+    from .qb_rush import TABLE, build_table   # qb_rush option's table (unused unless the option is on)
+    build_table(pbp).to_parquet(TABLE, index=False)
     if verbose:
         print(f"drive_plays={len(plays)} player_games={len(player_games)} roles={len(roles)}")
     return plays, player_games, roles
@@ -302,6 +304,7 @@ class TeamPlayers:
     alpha_tgt: float | None = None
     alpha_car: float | None = None
     qb2_idx: int = -1             # backup QB (takes over after a simulated starter exit)
+    scr_mult: float = 1.0         # qb_rush R1/R2: starter's scramble rate / league rate (1 = templates as-is)
 
 
 def _role_key(pos, rank):
@@ -357,13 +360,15 @@ def fit_team_players(game_id: str, team: str, qb_id: str | None, player_games: p
                      roles: pd.DataFrame, priors: PlayerPriors, cutoff, season,
                      p: PlayerParams | None = None, rng: np.random.Generator | None = None,
                      hist_by_player: dict | None = None, qb2_id: str | None = None,
-                     p_play: dict | None = None) -> TeamPlayers:
+                     p_play: dict | None = None, qb_bins_prior: np.ndarray | None = None) -> TeamPlayers:
     """Shares/efficiency for one team in one game from games strictly before `cutoff`.
     With `rng`, each player's game history is bootstrap-resampled (model uncertainty).
 
     p_play (Milestone 5, player_avail): {(game_id, player_id): P(plays)} from the
     final injury report (availability.py). A listed player's P(active) is capped
-    at it. The expected starting QB is not capped here (qb_avail handles him)."""
+    at it. The expected starting QB is not capped here (qb_avail handles him).
+
+    qb_bins_prior (qb_rush R2): designed-run yard-bin prior for QBs in place of the QB position average."""
     p = p or PlayerParams()
     cutoff = pd.Timestamp(cutoff)
     ro = roles[(roles["game_id"] == game_id) & (roles["team"] == team)]
@@ -434,7 +439,8 @@ def fit_team_players(game_id: str, team: str, qb_id: str | None, player_games: p
         rtd_rate = (ws("rec_td") + p.k_td * pr["rec_td"]) / (rc + p.k_td)
         rtd[i] = rtd_rate / pr["rec_td"]
         ub = np.array([ws(c) for c in ubc]) if h is not None else np.zeros(NUB)
-        ubins[i] = (ub + p.k_bins * pr["rush_bins"]) / (ub.sum() + p.k_bins)
+        ub_prior = qb_bins_prior if (ps == "QB" and qb_bins_prior is not None) else pr["rush_bins"]
+        ubins[i] = (ub + p.k_bins * ub_prior) / (ub.sum() + p.k_bins)
         ca = ws("carries")
         utd[i] = ((ws("rush_td") + p.k_td * pr["rush_td"]) / (ca + p.k_td)) / pr["rush_td"]
     # Only the expected starter takes QB snaps: other QBs get no designed runs.
@@ -608,6 +614,10 @@ def simulate_players(sim, tmpl: Templates, teams: dict, rng: np.random.Generator
         sb_ = qbb[m]
         # QB on the field for each play: the backup after a simulated starter exit
         qi = np.where(so_ & (b2 >= 0), b2, q)
+        if q >= 0 and getattr(tp, "scr_mult", 1.0) != 1.0:
+            from .qb_rush import adjust_plays   # qb_rush R1/R2 (off by default)
+            sk, sy, sc, si, std = sk.copy(), sy.copy(), sc.copy(), si.copy(), std.copy()
+            adjust_plays(sk, sy, sc, si, std, qi == q, float(tp.scr_mult), rng)
         if q >= 0:
             def addq(stat, mask, val=1):
                 np.add.at(st[stat], (ss[mask], qi[mask]), val if np.isscalar(val) else val[mask])

@@ -25,6 +25,13 @@ class Context:
     hist_by_player: dict
     _priors: dict = field(default_factory=dict)
     p_play: dict = field(default_factory=dict)   # (game_id, player) -> P(plays), injury report
+    _qbr: object = None                          # qb_rush.QBRush, loaded on first use
+
+    def qbr(self):
+        if self._qbr is None:
+            from .qb_rush import QBRush, read_table
+            self._qbr = QBRush(read_table())
+        return self._qbr
 
     def priors(self, cutoff, season) -> PlayerPriors:
         key = (pd.Timestamp(cutoff), int(season))
@@ -88,7 +95,7 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
                   mode: str = "independent", home_spread: float | None = None,
                   total: float | None = None, qb_exits: bool = True,
                   as_of: pd.Timestamp | None = None, pass_shock: float = 0.0,
-                  m5=None) -> SimulatedGame:
+                  m5=None, qb_rush: str | None = None) -> SimulatedGame:
     """Simulate one game. Models are fit on data dated before `cutoff`
     (default: the game day). With `bootstrap_rng`, the drive model and every
     player's usage history are bootstrap-resampled (one model-uncertainty draw).
@@ -107,10 +114,16 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
     `--pass-shock on` uses simulator.PASS_SHOCK_SD.
 
     as_of: latest time an odds snapshot may come from (default: now). Snapshots
-    from after kickoff are never used, whatever as_of is."""
+    from after kickoff are never used, whatever as_of is.
+
+    qb_rush: None (default, unchanged), "R1" (per-QB scramble rate) or "R2" (R1 + QB
+    sneak-heavy designed-run yard prior); see qb_rush.py."""
     from .anchor import MODES, describe, get_line, solve_anchor
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
+    from .qb_rush import VARIANTS
+    if qb_rush not in VARIANTS:
+        raise ValueError(f"qb_rush must be one of {VARIANTS}")
     rows = ctx.gf[ctx.gf["game_id"] == game_id]
     if rows.empty:
         raise KeyError(f"unknown game_id {game_id}")
@@ -121,6 +134,8 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
                                     rng=bootstrap_rng, bootstrap=bootstrap_rng is not None,
                                     m5=m5)
     pri = ctx.priors(cutoff, row["season"])
+    qbr = ctx.qbr() if qb_rush else None
+    qprior = qbr.sneak_prior(cutoff, int(row["season"])) if qb_rush == "R2" else None
     teams = {}
     for side, t in ((0, row["home_team"]), (1, row["away_team"])):
         side_name = "home" if side == 0 else "away"
@@ -129,7 +144,10 @@ def simulate_game(ctx: Context, game_id: str, n_sims: int = 10000, seed: int = 0
                                        ctx.roles, pri, cutoff, int(row["season"]),
                                        rng=bootstrap_rng, hist_by_player=ctx.hist_by_player,
                                        qb2_id=qb2 if isinstance(qb2, str) else None,
-                                       p_play=ctx.p_play if team_model.opts.player_avail else None)
+                                       p_play=ctx.p_play if team_model.opts.player_avail else None,
+                                       qb_bins_prior=qprior)
+        if qbr is not None and teams[side].qb_id:
+            teams[side].scr_mult = qbr.ratio(teams[side].qb_id, cutoff, int(row["season"]))
     mu = replace(matchup_from_features(row, team_model), qb_exits=bool(qb_exits),
                  pass_shock=float(pass_shock))
     info = {"mode": "independent"}
